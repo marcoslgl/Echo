@@ -36,6 +36,7 @@ Construir **Echo**, un asistente personal por voz para mi ordenador, inspirado e
 | Voz (texto → voz) | **Piper TTS** con voz española (p. ej. `es_ES-davefx-medium`) | Gratis, local, rápido y suena bastante natural. |
 | Audio | **sounddevice** + **numpy** | Grabar y reproducir audio. |
 | Búsquedas web | **ddgs** (DuckDuckGo) | Gratis y sin API key. |
+| Spotify | **spotipy** + **python-dotenv** (API oficial, PKCE) | Gratis con mi Premium; Client ID en `.env`, permiso en `data/`. |
 | Tiempo meteorológico | **Open-Meteo** | Gratis y sin API key. |
 | Info del sistema | **psutil** | CPU, RAM, batería, etc. |
 | Atajos de teclado globales | **pynput** | Funciona en Windows, Mac y Linux (X11) sin permisos de administrador. |
@@ -199,6 +200,7 @@ echo/
   - [x] Buscar en internet y resumir resultados.
   - [x] El tiempo en mi ciudad.
   - [x] Controlar la música: reproducir, pausar, siguiente, anterior, desde el principio, aleatorio y repetir, y qué suena (panel multimedia de Windows con `winrt`). Volumen: subir, bajar, fijar %, silenciar y activar (teclas de volumen).
+  - [x] Spotify (API, Premium): poner canción, artista, álbum, playlist o mis me gusta, y añadir a la cola (`tools/spotify.py`).
   - [ ] Temporizadores y recordatorios.
   - [ ] Agenda / calendario (exámenes, citas médicas...): guardada en `data/agenda.json` (no se sube), con herramientas para añadir, consultar por rango de fechas y borrar (con confirmación). No se mete entera en el contexto: el modelo consulta solo lo que necesita.
   - [ ] Notas rápidas.
@@ -408,7 +410,7 @@ Repositorio en GitHub: **privado**. Si algún día lo hago público, revisar ant
 - **Entorno virtual:** `.venv` con Python 3.12
 - **Modelo elegido:** `qwen3:8b`. Cabe entero en la GPU (100 % GPU, ~5,6 GB) y responde en ~1 s una vez cargado.
 - **Fase actual:** Fase 2 – Herramientas (la base ya está fusionada en `main`; cada herramienta nueva irá en su propia rama)
-- **Última tarea hecha:** música y volumen (`tools/media.py`), probado con Spotify real. Antes: cerrar programas sin confirmación salvo para forzar, y el tiempo con Open-Meteo. Probado el "Listo cuando" de la Fase 2 con Steam en vez de Spotify: "abre Steam y dime qué tiempo hace mañana" funciona
+- **Última tarea hecha:** Spotify con la API oficial (`tools/spotify.py`), probado de verdad. Antes: música y volumen (`tools/media.py`); cerrar programas sin confirmación salvo para forzar, y el tiempo con Open-Meteo. Probado el "Listo cuando" de la Fase 2 con Steam en vez de Spotify: "abre Steam y dime qué tiempo hace mañana" funciona
 - **Siguiente paso:** recordatorios, agenda y notas. Pendiente opcional: repositorio privado en GitHub
 
 ## 9. Notas y problemas encontrados
@@ -434,3 +436,5 @@ _(Ir apuntando aquí errores, soluciones y cosas a recordar.)_
 - **"Anterior" en Spotify:** si la canción lleva más de ~3 s, la primera pulsación solo la reinicia. `media.py` mira la posición y pulsa dos veces si hace falta.
 - **Teclas de volumen:** cada pulsación cambia un 2 %. Subir el volumen siempre quita el silencio (truco para silenciar/activar sin saber el estado). Si se pulsan varias teclas muy seguidas, Windows se salta alguna: hace falta una pausa entre ellas.
 - **Contexto de Ollama:** usa 4096 tokens por defecto. Con muchas herramientas y un historial largo podría quedarse corto (en una prueba larga el modelo empezó a acabar todo con "¿Necesitas algo más?" y Ollama dio un error 500 puntual). Vigilarlo; si pasa más, subir `num_ctx`.
+- **Spotify, modo desarrollo (cambios de febrero de 2026):** dueño con Premium, máx. 5 usuarios, búsqueda con máximo 10 resultados y varios endpoints retirados. `market="from_token"` en la búsqueda da 403 "Insufficient client scope" (necesitaría `user-read-private`): se quita y Spotify usa el país de la cuenta igualmente.
+- **Spotify en Windows:** `start_playback(uris=[canción])` no suena en la app de la Store; se pone la canción dentro de su álbum (`context_uri` + `offset`). La app del PC no aparece en `devices()` hasta que está abierta: `spotify.py` la abre y espera, y nunca elige un móvil inactivo.

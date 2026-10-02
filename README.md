@@ -22,6 +22,7 @@ Por ahora, por texto en la terminal:
 | El tiempo | "¿Qué tiempo hace?", "¿Va a llover mañana?", "¿Qué tiempo hará el lunes en Barcelona?" |
 | Música | "Pon música", "Pausa", "Siguiente canción", "Vuelve a la anterior", "Activa el aleatorio", "Repite esta canción" (Spotify, YouTube...) |
 | Qué suena | "¿Qué canción es esta?" |
+| Spotify | "Pon Scarface de James Gabarres", "Pon música de Camin", "Pon mi playlist de gym", "Pon mis me gusta", "Añade Santo a la cola" (necesita configurarlo, ver abajo) |
 | Volumen | "Sube el volumen", "Ponlo al 30 %", "Silencia el ordenador", "Activa el sonido" |
 
 Además recuerda lo dicho durante la sesión y sabe la fecha de hoy.
@@ -36,6 +37,23 @@ en `config.local.yaml`.
 Las búsquedas usan DuckDuckGo y el tiempo usa [Open-Meteo](https://open-meteo.com/):
 los dos son gratis y sin API key, pero necesitan conexión a internet. Si no dices
 ciudad, Echo usa `ubicacion.ciudad` de tu `config.local.yaml`.
+
+### Spotify (opcional, necesita Premium)
+
+Para que Echo ponga canciones, artistas, álbumes o playlists concretos usa la API
+oficial de Spotify. Pausar, pasar de canción o el volumen funcionan sin esto.
+
+1. Entra en <https://developer.spotify.com/dashboard> con tu cuenta Premium y pulsa
+   **Create app**. Redirect URI: `http://127.0.0.1:8888/callback` (con `127.0.0.1`,
+   Spotify no admite `localhost`). API: **Web API**.
+2. Copia el **Client ID** (el *Client Secret* no hace falta) y ponlo en `.env`:
+   `SPOTIFY_CLIENT_ID=...`
+3. La primera vez que pidas algo, se abrirá el navegador para dar permiso a Echo. El
+   permiso se guarda en `data/spotify_token.json` y se renueva solo.
+
+Límites del modo desarrollo de Spotify: la cuenta dueña de la app debe ser Premium y
+como mucho 5 usuarios. **Privacidad:** las búsquedas y órdenes de Spotify salen a sus
+servidores. Si la música no sale en este ordenador, abre Spotify y repítelo.
 
 ### Programas y navegador
 
@@ -89,7 +107,7 @@ navegador: chrome             # navegador para las webs (vacío = el del sistema
    ```
 4. **Crea tu configuración personal** (no se sube a git):
    - Crea `config.local.yaml` con los valores de `config.yaml` que quieras cambiar (tu nombre, tu ciudad...).
-   - Copia `.env.example` como `.env` (ahora mismo no hace falta ninguna clave).
+   - Copia `.env.example` como `.env`. Solo hace falta rellenarlo si usas Spotify.
 5. **Activa las comprobaciones automáticas de git:**
    ```bash
    pre-commit install --hook-type pre-commit --hook-type commit-msg
