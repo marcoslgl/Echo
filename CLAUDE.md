@@ -139,6 +139,7 @@ echo/
 │   ├── __init__.py
 │   ├── config.py          ← carga config.yaml + config.local.yaml
 │   ├── brain.py           ← conexión con Ollama, historial y bucle de herramientas
+│   ├── notificar.py       ← sonido y notificación de Windows para los avisos
 │   ├── ears.py            ← grabación + faster-whisper
 │   ├── wake.py            ← openWakeWord
 │   ├── voice.py           ← Piper TTS
@@ -200,7 +201,7 @@ echo/
   - [x] El tiempo en mi ciudad.
   - [x] Controlar la música: reproducir, pausar, siguiente, anterior, desde el principio, aleatorio y repetir, y qué suena (panel multimedia de Windows con `winrt`). Volumen: subir, bajar, fijar %, silenciar y activar (teclas de volumen).
   - [x] Spotify (API, Premium): poner canción, artista, álbum, playlist o mis me gusta, y añadir a la cola (`tools/spotify.py`).
-  - [ ] Temporizadores y recordatorios.
+  - [x] Temporizadores y recordatorios (`tools/reminders.py` + `notificar.py`): guardados en `data/recordatorios.json`, avisan en el chat, con sonido y con notificación de Windows; borrar pide confirmación.
   - [ ] Agenda / calendario (exámenes, citas médicas...): guardada en `data/agenda.json` (no se sube), con herramientas para añadir, consultar por rango de fechas y borrar (con confirmación). No se mete entera en el contexto: el modelo consulta solo lo que necesita.
   - [ ] Notas rápidas.
 - [x] Sistema de confirmación para acciones sensibles (`@requiere_confirmacion`; sin confirmación, no se ejecuta).
@@ -409,8 +410,8 @@ Repositorio en GitHub: **privado**. Si algún día lo hago público, revisar ant
 - **Entorno virtual:** `.venv` con Python 3.12
 - **Modelo elegido:** `qwen3:8b`. Cabe entero en la GPU (100 % GPU, ~5,6 GB) y responde en ~1 s una vez cargado.
 - **Fase actual:** Fase 2 – Herramientas (la base ya está fusionada en `main`; cada herramienta nueva irá en su propia rama)
-- **Última tarea hecha:** Spotify con la API oficial (`tools/spotify.py`), probado de verdad. Antes: música y volumen (`tools/media.py`); cerrar programas sin confirmación salvo para forzar, y el tiempo con Open-Meteo. Probado el "Listo cuando" de la Fase 2 con Steam en vez de Spotify: "abre Steam y dime qué tiempo hace mañana" funciona
-- **Siguiente paso:** recordatorios, agenda y notas. Pendiente opcional: repositorio privado en GitHub
+- **Última tarea hecha:** temporizadores y recordatorios; contexto del modelo ampliado a 8192. Antes: Spotify con la API oficial; música y volumen (`tools/media.py`); cerrar programas sin confirmación salvo para forzar, y el tiempo con Open-Meteo. Probado el "Listo cuando" de la Fase 2 con Steam en vez de Spotify: "abre Steam y dime qué tiempo hace mañana" funciona
+- **Siguiente paso:** agenda y notas. Pendiente opcional: repositorio privado en GitHub
 
 ## 9. Notas y problemas encontrados
 
@@ -434,7 +435,10 @@ _(Ir apuntando aquí errores, soluciones y cosas a recordar.)_
 - **Música en Windows (SMTC):** el panel multimedia de Windows (`winrt-Windows.Media.Control`) da título, artista, estado y posición de cualquier reproductor. Para repetir se pasa el número del modo (0 no, 1 canción, 2 lista) y así no hace falta el paquete `winrt-Windows.Media`.
 - **"Anterior" en Spotify:** si la canción lleva más de ~3 s, la primera pulsación solo la reinicia. `media.py` mira la posición y pulsa dos veces si hace falta.
 - **Teclas de volumen:** cada pulsación cambia un 2 %. Subir el volumen siempre quita el silencio (truco para silenciar/activar sin saber el estado). Si se pulsan varias teclas muy seguidas, Windows se salta alguna: hace falta una pausa entre ellas.
-- **Contexto de Ollama:** usa 4096 tokens por defecto. Con muchas herramientas y un historial largo podría quedarse corto (en una prueba larga el modelo empezó a acabar todo con "¿Necesitas algo más?" y Ollama dio un error 500 puntual). Vigilarlo; si pasa más, subir `num_ctx`.
+- **Contexto de Ollama:** usa 4096 tokens por defecto, y solo la personalidad + 17 herramientas ocupan ~2700. Al llenarse, Ollama recorta por el principio y se perdía la personalidad (empezaba a usar emojis, listas...). Ahora `cerebro.contexto: 8192` (`num_ctx`): cabe entero en la GPU (6,2 GB). Con 12288 ya no cabe y pasa en parte a la CPU.
 - **Spotify, modo desarrollo (cambios de febrero de 2026):** dueño con Premium, máx. 5 usuarios, búsqueda con máximo 10 resultados y varios endpoints retirados. `market="from_token"` en la búsqueda da 403 "Insufficient client scope" (necesitaría `user-read-private`): se quita y Spotify usa el país de la cuenta igualmente.
 - **Spotify en Windows:** `start_playback(uris=[canción])` no suena en la app de la Store; se pone la canción dentro de su álbum (`context_uri` + `offset`). La app del PC no aparece en `devices()` hasta que está abierta: `spotify.py` la abre y espera, y nunca elige un móvil inactivo.
 - **Lanzar Echo en Windows:** un `.bat` hace que Ctrl+C pregunte "¿Desea terminar el trabajo por lotes?". Por eso el acceso directo del escritorio apunta directamente a `.venv\Scripts\python.exe main.py` (iniciar en la carpeta del proyecto) y se quitó `iniciar_echo.bat`.
+- **Parámetros que el modelo omite:** si un parámetro vale 0 o vacío, el modelo a veces no lo manda y Python falla ("missing required argument"). Toda herramienta debe tener valores por defecto en los parámetros opcionales.
+- **Fechas relativas:** el modelo calcula mal "el lunes" (puso sábado 10 en vez de lunes 5). `crear_recordatorio` recibe el día con palabras ("lunes", "mañana"...) y la fecha la calcula el código. Ojo: quitar tildes no toca la ñ ("mañana").
+- **Emojis y listas:** incluso viendo todo el system prompt, Qwen3 8B a veces los usa. Quitarlos por código en la Fase 3 antes de leer en voz alta.
