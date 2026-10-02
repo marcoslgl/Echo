@@ -8,6 +8,7 @@ PyYAML          # leer config.yaml
 
 # --- Herramientas ---
 psutil          # estado del ordenador: CPU, RAM, batería
+ddgs            # búsquedas en internet con DuckDuckGo (sin API key)
 
 # --- Desarrollo ---
 pre-commit      # revisa el código automáticamente antes de cada commit
