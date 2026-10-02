@@ -14,6 +14,19 @@ cerebro:
   host: http://localhost:11434   # dirección del servidor de Ollama
   historial_max: 20              # mensajes que recuerda de la conversación (tuyos + suyos)
 
+# Programas que Echo puede abrir (lista blanca: nada fuera de aquí).
+# Formato -> nombre con el que lo pides: lo que se abre (programa o protocolo).
+# Añade los tuyos en config.local.yaml; se suman a estos.
+aplicaciones:
+  calculadora: calc
+  bloc de notas: notepad
+  explorador de archivos: explorer
+  configuración: "ms-settings:"
+
+# Navegador para abrir webs (nombre de la lista de arriba o del sistema, p. ej. chrome).
+# Vacío = el navegador predeterminado del sistema.
+navegador: ""
+
 # Datos para herramientas como el tiempo
 ubicacion:
   ciudad: ""                     # se rellena en config.local.yaml
