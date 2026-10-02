@@ -135,7 +135,6 @@ echo/
 ├── config.yaml                ← ajustes por defecto, sin datos personales
 ├── config.local.yaml          ← mis ajustes personales (NO se sube)
 ├── main.py                    ← punto de entrada
-├── iniciar_echo.bat           ← lanzador para Windows (doble clic)
 ├── echo/
 │   ├── __init__.py
 │   ├── config.py          ← carga config.yaml + config.local.yaml
@@ -438,3 +437,4 @@ _(Ir apuntando aquí errores, soluciones y cosas a recordar.)_
 - **Contexto de Ollama:** usa 4096 tokens por defecto. Con muchas herramientas y un historial largo podría quedarse corto (en una prueba larga el modelo empezó a acabar todo con "¿Necesitas algo más?" y Ollama dio un error 500 puntual). Vigilarlo; si pasa más, subir `num_ctx`.
 - **Spotify, modo desarrollo (cambios de febrero de 2026):** dueño con Premium, máx. 5 usuarios, búsqueda con máximo 10 resultados y varios endpoints retirados. `market="from_token"` en la búsqueda da 403 "Insufficient client scope" (necesitaría `user-read-private`): se quita y Spotify usa el país de la cuenta igualmente.
 - **Spotify en Windows:** `start_playback(uris=[canción])` no suena en la app de la Store; se pone la canción dentro de su álbum (`context_uri` + `offset`). La app del PC no aparece en `devices()` hasta que está abierta: `spotify.py` la abre y espera, y nunca elige un móvil inactivo.
+- **Lanzar Echo en Windows:** un `.bat` hace que Ctrl+C pregunte "¿Desea terminar el trabajo por lotes?". Por eso el acceso directo del escritorio apunta directamente a `.venv\Scripts\python.exe main.py` (iniciar en la carpeta del proyecto) y se quitó `iniciar_echo.bat`.

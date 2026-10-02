@@ -115,13 +115,15 @@ navegador: chrome             # navegador para las webs (vacío = el del sistema
 
 ## Uso
 
-Con Ollama abierto, la forma más fácil en Windows es **doble clic en `iniciar_echo.bat`**
-(o escribir su ruta en cualquier cmd). Se encarga de ir a la carpeta del proyecto y de
-usar el Python del entorno virtual.
+Con Ollama abierto, la forma más cómoda en Windows es un **acceso directo en el
+escritorio** llamado **Echo** (clic derecho en el escritorio → *Nuevo* → *Acceso directo*) con:
 
-Para tenerlo en el escritorio: clic derecho en `iniciar_echo.bat` → *Enviar a* →
-*Escritorio (crear acceso directo)* y llámalo **Echo**. Echo ignora ese acceso directo
-en su lista de programas, para no abrirse a sí mismo.
+- **Destino:** `<carpeta del proyecto>\.venv\Scripts\python.exe main.py`
+- **Iniciar en:** `<carpeta del proyecto>`
+
+Usa directamente el Python del entorno virtual (no hace falta activarlo) y se cierra
+con **Ctrl+C** o `/salir`. Echo ignora el acceso directo llamado "Echo" en su lista de
+programas, para no abrirse a sí mismo.
 
 A mano, desde la carpeta del proyecto:
 
@@ -145,7 +147,6 @@ La primera respuesta tarda unos segundos porque Ollama carga el modelo en memori
 
 ```
 ├── main.py                  punto de entrada (chat por texto)
-├── iniciar_echo.bat         lanzador para Windows (doble clic)
 ├── echo/
 │   ├── config.py            lee config.yaml + config.local.yaml
 │   ├── brain.py             conexión con Ollama, personalidad, historial y herramientas
