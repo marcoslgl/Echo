@@ -57,6 +57,7 @@ class Cerebro:
         cerebro = config["cerebro"]
         self.modelo = cerebro["modelo"]
         self.historial_max = cerebro.get("historial_max", 20)
+        self.contexto = cerebro.get("contexto", 8192)
         self.cliente = Client(host=cerebro["host"])
 
         # Función opcional para avisar cuando se usa una herramienta
@@ -111,6 +112,9 @@ class Cerebro:
                     tools=list(HERRAMIENTAS.values()),
                     stream=True,  # recibir la respuesta poco a poco
                     think=False,  # sin "pensar en voz alta": responde más rápido
+                    # Memoria de trabajo: si se llena, Ollama recorta por el
+                    # principio y se perdería la personalidad de Echo.
+                    options={"num_ctx": self.contexto},
                 )
                 for trozo in trozos:
                     if trozo.message.content:
