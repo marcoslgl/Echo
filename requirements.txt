@@ -10,5 +10,10 @@ PyYAML          # leer config.yaml
 psutil          # estado del ordenador: CPU, RAM, batería
 ddgs            # búsquedas en internet con DuckDuckGo (sin API key)
 
+# Control de la música desde el panel multimedia de Windows (solo Windows)
+winrt-runtime; sys_platform == "win32"
+winrt-Windows.Foundation; sys_platform == "win32"
+winrt-Windows.Media.Control; sys_platform == "win32"
+
 # --- Desarrollo ---
 pre-commit      # revisa el código automáticamente antes de cada commit
