@@ -1,0 +1,115 @@
+"""Utilidades de fechas que comparten varias herramientas (recordatorios, agenda...).
+
+Regla de oro: las fechas las calcula el código, no el modelo. Los modelos
+pequeños se equivocan a menudo contando días ("el lunes" -> sábado 10).
+"""
+
+from datetime import date, datetime, time, timedelta
+
+# Nombres en español escritos a mano, para no depender del idioma de Windows.
+DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
+MESES = [
+    "enero",
+    "febrero",
+    "marzo",
+    "abril",
+    "mayo",
+    "junio",
+    "julio",
+    "agosto",
+    "septiembre",
+    "octubre",
+    "noviembre",
+    "diciembre",
+]
+
+
+def ahora() -> datetime:
+    """La hora actual, con la zona horaria del ordenador (tiene en cuenta el
+    cambio de hora de verano)."""
+    return datetime.now().astimezone()
+
+
+def hoy() -> date:
+    return ahora().date()
+
+
+def numero(valor) -> int:
+    """El modelo a veces manda los números como texto ("15"): los convertimos."""
+    try:
+        return max(0, int(float(valor or 0)))
+    except (TypeError, ValueError):
+        return 0
+
+
+def sin_tildes(texto: str) -> str:
+    """Quita las tildes (la ñ se queda: "mañana" sigue siendo "mañana")."""
+    return texto.translate(str.maketrans("áéíóú", "aeiou"))
+
+
+def leer_hora(texto: str) -> time | None:
+    """'09:30' o '9:30' -> time(9, 30). None si no es una hora válida."""
+    try:
+        horas, minutos = (texto or "").strip().split(":")
+        return time(int(horas), int(minutos))
+    except ValueError:
+        return None
+
+
+def calcular_dia(dia: str, hora_del_dia: time | None = None) -> date | None:
+    """Convierte 'hoy', 'mañana', 'pasado mañana', 'lunes'... o una fecha
+    ('2026-10-15', '15/10', '15/10/2026') en un día concreto. None si no se entiende.
+
+    Con un día de la semana se elige el próximo con ese nombre. Si es hoy y
+    la hora ya ha pasado, el de la semana que viene.
+    """
+    dia = sin_tildes((dia or "hoy").strip().lower()).removeprefix("el ")
+    # "próximo martes" y "martes que viene" = el próximo martes
+    dia = dia.removeprefix("proximo ").removesuffix(" que viene")
+    dia_de_hoy = hoy()
+    if dia in ("", "hoy"):
+        return dia_de_hoy
+    if dia == "mañana":
+        return dia_de_hoy + timedelta(days=1)
+    if dia == "pasado mañana":
+        return dia_de_hoy + timedelta(days=2)
+    dias_semana = [sin_tildes(d) for d in DIAS]
+    if dia in dias_semana:
+        faltan = (dias_semana.index(dia) - dia_de_hoy.weekday()) % 7
+        if faltan == 0 and hora_del_dia is not None and hora_del_dia <= ahora().time():
+            faltan = 7
+        return dia_de_hoy + timedelta(days=faltan)
+    try:
+        if "-" in dia:  # 2026-10-15
+            return date.fromisoformat(dia)
+        partes = [int(p) for p in dia.split("/")]  # 15/10 o 15/10/2026
+        if len(partes) == 3:
+            return date(partes[2], partes[1], partes[0])
+        if len(partes) == 2:  # sin año: este año, o el que viene si ya pasó
+            fecha = date(dia_de_hoy.year, partes[1], partes[0])
+            return (
+                fecha
+                if fecha >= dia_de_hoy
+                else fecha.replace(year=dia_de_hoy.year + 1)
+            )
+    except ValueError:
+        pass
+    return None
+
+
+def nombre_dia(fecha: date) -> str:
+    """'hoy' / 'mañana' / 'el jueves 15 de octubre' (con el año si no es este)."""
+    dia_de_hoy = hoy()
+    if fecha == dia_de_hoy:
+        return "hoy"
+    if fecha == dia_de_hoy + timedelta(days=1):
+        return "mañana"
+    texto = f"el {DIAS[fecha.weekday()]} {fecha.day} de {MESES[fecha.month - 1]}"
+    if fecha.year != dia_de_hoy.year:
+        texto += f" de {fecha.year}"
+    return texto
+
+
+def describir_momento(momento: datetime) -> str:
+    """'hoy a las 18:30' / 'mañana a las 10:00' / 'el lunes 5 de octubre a las 09:00'."""
+    return f"{nombre_dia(momento.date())} a las {momento:%H:%M}"

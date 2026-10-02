@@ -12,11 +12,11 @@ el mismo sistema:
 import json
 import threading
 from collections.abc import Callable
-from datetime import date, datetime, time, timedelta
+from datetime import datetime, timedelta
 
 from echo.config import RAIZ
+from echo.fechas import ahora, calcular_dia, describir_momento, leer_hora, numero
 from echo.tools import herramienta, requiere_confirmacion
-from echo.tools.system import DIAS, MESES
 
 ARCHIVO = RAIZ / "data" / "recordatorios.json"
 
@@ -27,12 +27,6 @@ _recordatorios: list[dict] = []
 
 
 # ---------------------------------------------------------------- guardar y cargar
-
-
-def _ahora() -> datetime:
-    """La hora actual, con la zona horaria del ordenador (tiene en cuenta el
-    cambio de hora de verano)."""
-    return datetime.now().astimezone()
 
 
 def _cargar() -> None:
@@ -52,19 +46,9 @@ def _cuando(recordatorio: dict) -> datetime:
     return datetime.fromisoformat(recordatorio["cuando"])
 
 
-def _describir_momento(momento: datetime) -> str:
-    """'hoy a las 18:30' / 'mañana a las 10:00' / 'el lunes 5 de octubre a las 9:00'."""
-    hoy = _ahora().date()
-    hora = f"a las {momento:%H:%M}"
-    if momento.date() == hoy:
-        return f"hoy {hora}"
-    if momento.date() == hoy + timedelta(days=1):
-        return f"mañana {hora}"
-    fecha = f"{DIAS[momento.weekday()]} {momento.day} de {MESES[momento.month - 1]}"
-    return f"el {fecha} {hora}"
-
-
-def _anadir(texto: str, momento: datetime) -> dict:
+def programar_aviso(texto: str, momento: datetime) -> dict:
+    """Guarda un aviso para un momento concreto. La usan las herramientas de
+    aquí y también otras (p. ej. la agenda, para avisar antes de un evento)."""
     with _candado:
         nuevo_id = max((r["id"] for r in _recordatorios), default=0) + 1
         recordatorio = {
@@ -89,20 +73,20 @@ def iniciar_avisos(avisar: Callable[[str], None]) -> None:
 
     def vigilar() -> None:
         while True:
-            ahora = _ahora()
+            momento_actual = ahora()
             with _candado:
-                pendientes = [r for r in _recordatorios if _cuando(r) <= ahora]
+                pendientes = [r for r in _recordatorios if _cuando(r) <= momento_actual]
                 if pendientes:
                     _recordatorios[:] = [
                         r for r in _recordatorios if r not in pendientes
                     ]
                     _guardar()
             for r in pendientes:
-                retraso = ahora - _cuando(r)
+                retraso = momento_actual - _cuando(r)
                 # Si se pasó con Echo cerrado, lo decimos.
                 aviso = r["texto"]
                 if retraso > timedelta(minutes=1):
-                    aviso += f" (era para {_describir_momento(_cuando(r))})"
+                    aviso += f" (era para {describir_momento(_cuando(r))})"
                 avisar(aviso)
             threading.Event().wait(1)  # esperar 1 segundo
 
@@ -111,52 +95,6 @@ def iniciar_avisos(avisar: Callable[[str], None]) -> None:
 
 
 # ---------------------------------------------------------------- herramientas
-
-
-def _numero(valor) -> int:
-    """El modelo a veces manda los números como texto ("15"): los convertimos."""
-    try:
-        return max(0, int(float(valor or 0)))
-    except (TypeError, ValueError):
-        return 0
-
-
-def _sin_tildes(texto: str) -> str:
-    return texto.translate(str.maketrans("áéíóú", "aeiou"))
-
-
-def _calcular_dia(dia: str, hora_del_dia: time) -> date | None:
-    """Convierte 'hoy', 'mañana', 'pasado mañana', 'lunes'... o '2026-10-15' en
-    una fecha. Lo calcula el código, no el modelo: los modelos pequeños se
-    equivocan a menudo contando días."""
-    dia = _sin_tildes((dia or "hoy").strip().lower()).removeprefix("el ")
-    hoy = _ahora().date()
-    if dia in ("", "hoy"):
-        return hoy
-    if dia == "mañana":
-        return hoy + timedelta(days=1)
-    if dia == "pasado mañana":
-        return hoy + timedelta(days=2)
-    dias_semana = [_sin_tildes(d) for d in DIAS]
-    if dia in dias_semana:
-        # El próximo día con ese nombre. Si es hoy y la hora ya ha pasado,
-        # el de la semana que viene.
-        faltan = (dias_semana.index(dia) - hoy.weekday()) % 7
-        if faltan == 0 and hora_del_dia <= _ahora().time():
-            faltan = 7
-        return hoy + timedelta(days=faltan)
-    try:
-        if "-" in dia:  # 2026-10-15
-            return date.fromisoformat(dia)
-        partes = [int(p) for p in dia.split("/")]  # 15/10 o 15/10/2026
-        if len(partes) == 3:
-            return date(partes[2], partes[1], partes[0])
-        if len(partes) == 2:  # sin año: este año, o el que viene si ya pasó
-            fecha = date(hoy.year, partes[1], partes[0])
-            return fecha if fecha >= hoy else fecha.replace(year=hoy.year + 1)
-    except ValueError:
-        pass
-    return None
 
 
 @herramienta
@@ -172,13 +110,13 @@ def poner_temporizador(
         nombre: Para qué es, por ejemplo "pasta". Vacío ("") si no lo dicen.
     """
     duracion = timedelta(
-        hours=_numero(horas), minutes=_numero(minutos), seconds=_numero(segundos)
+        hours=numero(horas), minutes=numero(minutos), seconds=numero(segundos)
     )
     if not timedelta(0) < duracion <= timedelta(hours=24):
         return "El temporizador tiene que durar entre 1 segundo y 24 horas."
-    momento = _ahora() + duracion
+    momento = ahora() + duracion
     texto = f"Temporizador de {nombre}" if nombre and nombre.strip() else "Temporizador"
-    _anadir(texto, momento)
+    programar_aviso(texto, momento)
     return f"Temporizador de {duracion} puesto: avisaré a las {momento:%H:%M:%S}."
 
 
@@ -198,25 +136,23 @@ def crear_recordatorio(
     if not texto:
         return "Falta qué hay que recordar."
 
-    minutos = _numero(en_minutos)
+    minutos = numero(en_minutos)
     if minutos > 0:
-        momento = _ahora() + timedelta(minutes=minutos)
+        momento = ahora() + timedelta(minutes=minutos)
     else:
-        try:
-            horas, minutos_hora = (hora or "").strip().split(":")
-            hora_del_dia = time(int(horas), int(minutos_hora))
-        except ValueError:
+        hora_del_dia = leer_hora(hora)
+        if hora_del_dia is None:
             return "Falta la hora (formato HH:MM). Pregunta al usuario a qué hora."
-        fecha = _calcular_dia(dia, hora_del_dia)
+        fecha = calcular_dia(dia, hora_del_dia)
         if fecha is None:
             return f"No entiendo el día '{dia}'. Pregunta al usuario qué día."
         # Hora local del ordenador, con su zona horaria.
         momento = datetime.combine(fecha, hora_del_dia).astimezone()
-        if momento <= _ahora():
+        if momento <= ahora():
             return "Esa hora ya ha pasado. Pregunta al usuario para cuándo lo quiere."
 
-    _anadir(texto, momento)
-    return f"Recordatorio guardado para {_describir_momento(momento)}: {texto}."
+    programar_aviso(texto, momento)
+    return f"Recordatorio guardado para {describir_momento(momento)}: {texto}."
 
 
 @herramienta
@@ -227,7 +163,7 @@ def ver_recordatorios() -> str:
     if not pendientes:
         return "No hay recordatorios pendientes."
     lineas = [
-        f"Número {r['id']}: {r['texto']}, {_describir_momento(_cuando(r))}."
+        f"Número {r['id']}: {r['texto']}, {describir_momento(_cuando(r))}."
         for r in pendientes
     ]
     return "\n".join(lineas)
@@ -238,7 +174,7 @@ def _pregunta_borrar(numero: int) -> str:
         r = next((r for r in _recordatorios if str(r["id"]) == str(numero)), None)
     if r is None:
         return f"¿Borro el recordatorio número {numero}?"
-    return f"¿Borro el recordatorio '{r['texto']}' ({_describir_momento(_cuando(r))})?"
+    return f"¿Borro el recordatorio '{r['texto']}' ({describir_momento(_cuando(r))})?"
 
 
 @herramienta

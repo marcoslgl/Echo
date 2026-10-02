@@ -4,24 +4,8 @@ from datetime import datetime
 
 import psutil
 
+from echo.fechas import DIAS, MESES
 from echo.tools import herramienta
-
-# Nombres en español escritos a mano, para no depender del idioma de Windows.
-DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
-MESES = [
-    "enero",
-    "febrero",
-    "marzo",
-    "abril",
-    "mayo",
-    "junio",
-    "julio",
-    "agosto",
-    "septiembre",
-    "octubre",
-    "noviembre",
-    "diciembre",
-]
 
 
 def fecha_de_hoy() -> str:

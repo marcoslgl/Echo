@@ -13,8 +13,8 @@ from datetime import date
 from functools import cache
 
 from echo.config import cargar_config
+from echo.fechas import DIAS, MESES
 from echo.tools import herramienta
-from echo.tools.system import DIAS, MESES
 
 URL_GEOCODIFICAR = "https://geocoding-api.open-meteo.com/v1/search"
 URL_PRONOSTICO = "https://api.open-meteo.com/v1/forecast"
