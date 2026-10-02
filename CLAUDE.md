@@ -198,7 +198,7 @@ echo/
   - [x] Abrir programas y páginas web.
   - [x] Buscar en internet y resumir resultados.
   - [x] El tiempo en mi ciudad.
-  - [ ] Controlar la música (play/pausa, siguiente, anterior).
+  - [x] Controlar la música: reproducir, pausar, siguiente, anterior, desde el principio, aleatorio y repetir, y qué suena (panel multimedia de Windows con `winrt`). Volumen: subir, bajar, fijar %, silenciar y activar (teclas de volumen).
   - [ ] Temporizadores y recordatorios.
   - [ ] Agenda / calendario (exámenes, citas médicas...): guardada en `data/agenda.json` (no se sube), con herramientas para añadir, consultar por rango de fechas y borrar (con confirmación). No se mete entera en el contexto: el modelo consulta solo lo que necesita.
   - [ ] Notas rápidas.
@@ -408,8 +408,8 @@ Repositorio en GitHub: **privado**. Si algún día lo hago público, revisar ant
 - **Entorno virtual:** `.venv` con Python 3.12
 - **Modelo elegido:** `qwen3:8b`. Cabe entero en la GPU (100 % GPU, ~5,6 GB) y responde en ~1 s una vez cargado.
 - **Fase actual:** Fase 2 – Herramientas (la base ya está fusionada en `main`; cada herramienta nueva irá en su propia rama)
-- **Última tarea hecha:** cerrar programas sin pedir confirmación para el cierre normal; solo pregunta si hay que forzarlo. Antes: el tiempo con Open-Meteo (`tools/weather.py`, sin dependencias nuevas). Probado el "Listo cuando" de la Fase 2 con Steam en vez de Spotify: "abre Steam y dime qué tiempo hace mañana" funciona
-- **Siguiente paso:** música, recordatorios, agenda y notas. Pendiente opcional: repositorio privado en GitHub
+- **Última tarea hecha:** música y volumen (`tools/media.py`), probado con Spotify real. Antes: cerrar programas sin confirmación salvo para forzar, y el tiempo con Open-Meteo. Probado el "Listo cuando" de la Fase 2 con Steam en vez de Spotify: "abre Steam y dime qué tiempo hace mañana" funciona
+- **Siguiente paso:** recordatorios, agenda y notas. Pendiente opcional: repositorio privado en GitHub
 
 ## 9. Notas y problemas encontrados
 
@@ -430,3 +430,7 @@ _(Ir apuntando aquí errores, soluciones y cosas a recordar.)_
 - **Alucinaciones con herramientas:** si los resultados no traen el dato, el modelo tiende a rellenarlo de memoria (se inventó la final del Mundial 2026 copiando la de 2022). Mitigado con una regla en el system prompt y docstrings que dicen cuándo usar cada búsqueda. Comprobar siempre las respuestas con datos concretos.
 - **Cerrar programas en Windows:** el nombre del proceso no siempre coincide con el del programa (VS Code = `Code.exe`, calculadora = `CalculatorApp.exe`). `cerrar.py` lee a qué apunta cada `.lnk` con PowerShell (`WScript.Shell`) y compara con `psutil`. Discord, Steam, etc. se esconden junto al reloj en vez de cerrarse con la X.
 - **Barras invertidas en scripts:** al escribir rutas de Windows desde bash + Python, `\a` se convirtió en un carácter invisible. Para editar texto con rutas, usar un script en archivo o el editor.
+- **Música en Windows (SMTC):** el panel multimedia de Windows (`winrt-Windows.Media.Control`) da título, artista, estado y posición de cualquier reproductor. Para repetir se pasa el número del modo (0 no, 1 canción, 2 lista) y así no hace falta el paquete `winrt-Windows.Media`.
+- **"Anterior" en Spotify:** si la canción lleva más de ~3 s, la primera pulsación solo la reinicia. `media.py` mira la posición y pulsa dos veces si hace falta.
+- **Teclas de volumen:** cada pulsación cambia un 2 %. Subir el volumen siempre quita el silencio (truco para silenciar/activar sin saber el estado). Si se pulsan varias teclas muy seguidas, Windows se salta alguna: hace falta una pausa entre ellas.
+- **Contexto de Ollama:** usa 4096 tokens por defecto. Con muchas herramientas y un historial largo podría quedarse corto (en una prueba larga el modelo empezó a acabar todo con "¿Necesitas algo más?" y Ollama dio un error 500 puntual). Vigilarlo; si pasa más, subir `num_ctx`.

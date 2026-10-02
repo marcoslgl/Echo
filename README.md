@@ -20,6 +20,9 @@ Por ahora, por texto en la terminal:
 | Buscar en internet | "¿Quién ganó el último Mundial?", "¿Cuánto mide la torre Eiffel?" |
 | Noticias | "¿Qué noticias hay sobre inteligencia artificial?" |
 | El tiempo | "¿Qué tiempo hace?", "¿Va a llover mañana?", "¿Qué tiempo hará el lunes en Barcelona?" |
+| Música | "Pon música", "Pausa", "Siguiente canción", "Vuelve a la anterior", "Activa el aleatorio", "Repite esta canción" (Spotify, YouTube...) |
+| Qué suena | "¿Qué canción es esta?" |
+| Volumen | "Sube el volumen", "Ponlo al 30 %", "Silencia el ordenador", "Activa el sonido" |
 
 Además recuerda lo dicho durante la sesión y sabe la fecha de hoy.
 
