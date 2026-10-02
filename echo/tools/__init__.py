@@ -93,6 +93,7 @@ from echo.tools import (  # noqa: F401
     apps,
     cerrar,
     media,
+    notes,
     reminders,
     spotify,
     system,
