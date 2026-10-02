@@ -404,7 +404,7 @@ Repositorio en GitHub: **privado**. Si algún día lo hago público, revisar ant
 - **Software instalado:** Python 3.12.10 (por defecto en `python`) y 3.14.7 (por defecto en `py`) · git 2.55 · Ollama 0.35.0 · pre-commit 4.6 (dentro de `.venv`)
 - **Entorno virtual:** `.venv` con Python 3.12
 - **Modelo elegido:** `qwen3:8b`. Cabe entero en la GPU (100 % GPU, ~5,6 GB) y responde en ~1 s una vez cargado.
-- **Fase actual:** Fase 2 – Herramientas (rama `feat/herramientas-base`)
+- **Fase actual:** Fase 2 – Herramientas (la base ya está fusionada en `main`; cada herramienta nueva irá en su propia rama)
 - **Última tarea hecha:** registro de herramientas, bucle de *tool calling*, y herramientas de fecha/hora, estado del ordenador y abrir programas/webs (lista blanca `aplicaciones` en la config)
 - **Siguiente paso:** buscar en internet (ddgs), el tiempo (Open-Meteo), música, recordatorios, agenda, notas y sistema de confirmación. Pendiente opcional: repositorio privado en GitHub
 
