@@ -7,6 +7,7 @@ __pycache__/
 # Datos personales y secretos
 .env
 config.local.yaml
+CLAUDE.local.md
 data/
 logs/
 *.log

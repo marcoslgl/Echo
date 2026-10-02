@@ -38,7 +38,7 @@ repos:
   - repo: local
     hooks:
       - id: bloquear-datos-personales
-        name: bloquear datos personales (data/, logs/, models/, .env, config.local.yaml)
+        name: bloquear datos personales (data/, logs/, models/, .env, config.local.yaml, CLAUDE.local.md)
         language: fail
         entry: "Este archivo es personal y no puede subirse a git:"
-        files: ^(data|logs|models)/|(^|/)\.env$|(^|/)config\.local\.yaml$
+        files: ^(data|logs|models)/|(^|/)\.env$|(^|/)config\.local\.yaml$|(^|/)CLAUDE\.local\.md$
