@@ -17,3 +17,7 @@ winrt-Windows.Media.Control; sys_platform == "win32"
 
 # --- Desarrollo ---
 pre-commit      # revisa el código automáticamente antes de cada commit
+
+# Spotify: poner canciones, artistas, playlists... (API oficial, necesita Premium)
+spotipy         # cliente de la API de Spotify (inicio de sesión y renovación del permiso)
+python-dotenv   # lee las claves del archivo .env
