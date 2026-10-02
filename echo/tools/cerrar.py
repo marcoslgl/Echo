@@ -1,4 +1,8 @@
-"""Herramienta para cerrar programas (siempre con confirmación).
+"""Herramienta para cerrar programas.
+
+Primero intenta cerrarlo por las buenas (como pulsar la X), sin preguntar:
+si hay algo sin guardar, el propio programa lo pregunta. Si no se cierra,
+me pregunta si lo fuerza; forzar nunca ocurre sin un sí mío.
 
 Solo cierra programas de la misma lista blanca que se pueden abrir.
 El problema es saber qué proceso (.exe) corresponde a cada nombre: por ejemplo
@@ -15,7 +19,7 @@ from pathlib import Path
 
 import psutil
 
-from echo.tools import herramienta, requiere_confirmacion
+from echo.tools import herramienta, preguntar_al_usuario
 from echo.tools.apps import APLICACIONES
 
 # Procesos que nunca se cierran: el Explorador (se iría la barra de tareas),
@@ -113,26 +117,26 @@ def _buscar_procesos(nombre: str) -> list[psutil.Process]:
     return encontrados
 
 
-def _es_si(valor) -> bool:
-    """El modelo a veces manda "true"/"false" como texto; solo vale un sí claro."""
-    return valor is True or str(valor).lower() == "true"
+def _taskkill(procesos: list[psutil.Process], forzar: bool) -> list[psutil.Process]:
+    """Pide a Windows que cierre los procesos y devuelve los que siguen abiertos.
 
-
-def _pregunta(nombre: str, forzar: bool = False) -> str:
-    """La pregunta de confirmación que me hace Echo antes de cerrar."""
-    if _es_si(forzar):
-        return f"¿Cierro {nombre} A LA FUERZA? Se perderá lo que no esté guardado"
-    return f"¿Cierro {nombre}?"
+    Sin /F es como pulsar la X: el programa puede preguntar si guardar.
+    Con /F se cierra en seco y se pierde lo que no esté guardado.
+    """
+    for exe in {p.info["name"] for p in procesos}:
+        orden = ["taskkill", "/IM", exe, "/T"] + (["/F"] if forzar else [])
+        subprocess.run(orden, capture_output=True, check=False)
+    # Esperamos un poco y miramos si de verdad se ha cerrado.
+    _, siguen = psutil.wait_procs(procesos, timeout=ESPERA_CIERRE)
+    return siguen
 
 
 @herramienta
-@requiere_confirmacion(_pregunta)
-def cerrar_programa(nombre: str, forzar: bool = False) -> str:
-    """Cierra un programa abierto. Solo puede cerrar los de la lista de programas disponibles. Pide confirmación al usuario automáticamente.
+def cerrar_programa(nombre: str) -> str:
+    """Cierra un programa abierto. Solo puede cerrar los de la lista de programas disponibles. Si no se cierra, la herramienta ya pregunta al usuario si forzarlo.
 
     Args:
         nombre: Nombre del programa tal y como aparece en la lista de disponibles.
-        forzar: false normalmente. true solo si el usuario pide expresamente cerrarlo a la fuerza.
     """
     clave = nombre.strip().lower()
     if clave not in APLICACIONES or clave == "explorador de archivos":
@@ -142,23 +146,24 @@ def cerrar_programa(nombre: str, forzar: bool = False) -> str:
     if not procesos:
         return f"{nombre} no está abierto (o no he encontrado su proceso)."
 
-    forzar = _es_si(forzar)
-
-    # taskkill sin /F = como pulsar la X: el programa puede preguntar si guardar.
-    # Con /F se cierra en seco.
-    for exe in {p.info["name"] for p in procesos}:
-        orden = ["taskkill", "/IM", exe, "/T"] + (["/F"] if forzar else [])
-        subprocess.run(orden, capture_output=True, check=False)
-
-    # Esperamos un poco y miramos si de verdad se ha cerrado.
-    _, siguen = psutil.wait_procs(procesos, timeout=ESPERA_CIERRE)
+    # 1º por las buenas, sin preguntar.
+    siguen = _taskkill(procesos, forzar=False)
     if not siguen:
         return f"He cerrado {nombre}."
-    return (
-        f"{nombre} sigue abierto: puede que esté preguntando si guardar algo o que se "
-        "haya escondido junto al reloj. Díselo al usuario y pregúntale si quiere "
-        "cerrarlo a la fuerza (forzar=true), avisando de que perdería lo no guardado."
-    )
+
+    # No se ha cerrado (está preguntando si guardar o se ha escondido junto
+    # al reloj). Forzar solo si yo digo que sí.
+    if not preguntar_al_usuario(
+        f"{nombre} no se ha cerrado. ¿Lo cierro a la fuerza? "
+        "Se perderá lo que no esté guardado"
+    ):
+        return (
+            f"{nombre} sigue abierto y el usuario no quiere forzarlo. "
+            "Puede que esté preguntando si guardar algo. No lo intentes otra vez."
+        )
+    if _taskkill(siguen, forzar=True):
+        return f"Ni a la fuerza he podido cerrar {nombre}."
+    return f"He cerrado {nombre} a la fuerza."
 
 
 # Igual que en abrir_programa: el modelo necesita ver la lista de nombres.

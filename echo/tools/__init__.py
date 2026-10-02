@@ -8,14 +8,20 @@ Cómo escribir una herramienta (en su propio archivo dentro de echo/tools/):
 - Docstring claro: la primera línea dice qué hace y cuándo usarla.
 - Parámetros con tipo (str, int...) y explicados en la sección "Args:".
 - Devuelve siempre un texto (str) con el resultado, que leerá el modelo.
-- Si la acción es peligrosa (cerrar, borrar, enviar...), añade también
+- Si la acción es peligrosa (borrar, enviar...), añade también
   @requiere_confirmacion para que Echo me pregunte antes de hacerla.
+- Si la duda surge a mitad (p. ej. "no se ha cerrado, ¿lo fuerzo?"), usa
+  preguntar_al_usuario() dentro de la herramienta.
 """
 
 from collections.abc import Callable
 
 # Todas las herramientas registradas: nombre -> función.
 HERRAMIENTAS: dict[str, Callable[..., str]] = {}
+
+# Función que me pregunta sí/no mientras se ejecuta una herramienta.
+# La pone ejecutar() justo antes de llamar a la herramienta.
+_confirmar_actual: Callable[[str], bool] | None = None
 
 
 def herramienta(funcion: Callable[..., str]) -> Callable[..., str]:
@@ -39,6 +45,16 @@ def requiere_confirmacion(pregunta: Callable[..., str]):
     return marcar
 
 
+def preguntar_al_usuario(pregunta: str) -> bool:
+    """Me hace una pregunta de sí o no desde dentro de una herramienta.
+
+    La pregunta la hace el código, no el modelo, así que siempre llega igual
+    y el modelo no puede contestarla por mí. Si no hay forma de preguntarme,
+    la respuesta es no: ante la duda, no se hace.
+    """
+    return _confirmar_actual is not None and _confirmar_actual(pregunta)
+
+
 def ejecutar(
     nombre: str,
     argumentos: dict,
@@ -53,6 +69,9 @@ def ejecutar(
     Si algo sale mal, no rompemos el programa: devolvemos el error como texto
     para que el modelo se lo pueda explicar al usuario.
     """
+    global _confirmar_actual
+    _confirmar_actual = confirmar
+
     funcion = HERRAMIENTAS.get(nombre)
     if funcion is None:
         return f"Error: no existe ninguna herramienta llamada '{nombre}'."
