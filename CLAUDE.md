@@ -412,7 +412,7 @@ Repositorio en GitHub: **privado**. Si algún día lo hago público, revisar ant
 - **Entorno virtual:** `.venv` con Python 3.12
 - **Modelo elegido:** `qwen3:8b`. Cabe entero en la GPU (100 % GPU, ~5,6 GB) y responde en ~1 s una vez cargado.
 - **Fase actual:** Fase 2 – Herramientas ✅ terminada (`v0.2.0`)
-- **Última tarea hecha:** notas rápidas; "Listo cuando" de la Fase 2 probado tal cual con Spotify ("abre Spotify y dime qué tiempo hace mañana"). Antes: agenda y `echo/fechas.py`; temporizadores y recordatorios; contexto ampliado a 8192; Spotify con la API oficial; música y volumen (`tools/media.py`); cerrar programas sin confirmación salvo para forzar, y el tiempo con Open-Meteo. Probado el "Listo cuando" de la Fase 2 con Steam en vez de Spotify: "abre Steam y dime qué tiempo hace mañana" funciona
+- **Última tarea hecha:** borrar recordatorios y eventos por nombre; el modelo resume siempre lo que ha hecho con herramientas (`v0.2.1`). Antes: notas rápidas; "Listo cuando" de la Fase 2 probado tal cual con Spotify ("abre Spotify y dime qué tiempo hace mañana"). Antes: agenda y `echo/fechas.py`; temporizadores y recordatorios; contexto ampliado a 8192; Spotify con la API oficial; música y volumen (`tools/media.py`); cerrar programas sin confirmación salvo para forzar, y el tiempo con Open-Meteo. Probado el "Listo cuando" de la Fase 2 con Steam en vez de Spotify: "abre Steam y dime qué tiempo hace mañana" funciona
 - **Siguiente paso:** Fase 3 (oído y voz) cuando yo lo diga. Pendiente opcional: repositorio privado en GitHub
 
 ## 9. Notas y problemas encontrados
@@ -444,6 +444,8 @@ _(Ir apuntando aquí errores, soluciones y cosas a recordar.)_
 - **Parámetros que el modelo omite:** si un parámetro vale 0 o vacío, el modelo a veces no lo manda y Python falla ("missing required argument"). Toda herramienta debe tener valores por defecto en los parámetros opcionales.
 - **Fechas relativas:** el modelo calcula mal "el lunes" (puso sábado 10 en vez de lunes 5). `crear_recordatorio` recibe el día con palabras ("lunes", "mañana"...) y la fecha la calcula el código. Ojo: quitar tildes no toca la ñ ("mañana").
 - **Emojis y listas:** incluso viendo todo el system prompt, Qwen3 8B a veces los usa. Quitarlos por código en la Fase 3 antes de leer en voz alta.
-- **Borrar por número es peligroso:** al pedir "borra la nota del wifi" el modelo mandó el número de otra nota (lo paró la confirmación, que muestra el título). Las notas se borran por título; agenda y recordatorios aún van por número, pero la confirmación muestra qué se borra.
+- **Borrar por número es peligroso:** al pedir "borra la nota del wifi" el modelo mandó el número de otra nota (lo paró la confirmación, que muestra el título). Notas, agenda y recordatorios se borran por nombre: si hay varios parecidos, la herramienta no borra nada y el modelo pregunta cuál. Las listas ya no muestran números.
 - **El tiempo de "mañana":** si el modelo pedía 1 día de pronóstico, contaba el de hoy como si fuera el de mañana. `consultar_tiempo` da siempre al menos 3 días.
 - **Spotify como programa:** la app de la Store no tiene acceso directo; para abrirla/cerrarla está en `aplicaciones` de mi `config.local.yaml` como `"spotify:"`.
+- **Varias herramientas a la vez:** cuando el modelo pedía dos herramientas en la misma ronda, respondía solo "¿Hay algo más...?" sin decir qué había hecho. Arreglado con una regla en el system prompt: después de usar herramientas, decir siempre qué se ha hecho.
+- **El modelo se inventa datos de los parámetros:** horas ("09:00", "00:00") cuando no las digo y ciudades ("Madrid"). Remedios: decirlo en el docstring, tratar "00:00" como sin hora y meter mi ciudad en el docstring del tiempo al arrancar (sin escribirla en el código).
