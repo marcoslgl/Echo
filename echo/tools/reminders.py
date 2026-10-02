@@ -15,8 +15,15 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 
 from echo.config import RAIZ
-from echo.fechas import ahora, calcular_dia, describir_momento, leer_hora, numero
-from echo.tools import herramienta, requiere_confirmacion
+from echo.fechas import (
+    ahora,
+    calcular_dia,
+    describir_momento,
+    leer_hora,
+    numero,
+    sin_tildes,
+)
+from echo.tools import herramienta, preguntar_al_usuario
 
 ARCHIVO = RAIZ / "data" / "recordatorios.json"
 
@@ -157,38 +164,45 @@ def crear_recordatorio(
 
 @herramienta
 def ver_recordatorios() -> str:
-    """Lista los recordatorios y temporizadores pendientes, con su número. Úsala cuando pregunten qué recordatorios tienen o antes de borrar uno."""
+    """Lista los recordatorios y temporizadores pendientes. Úsala cuando pregunten qué recordatorios tienen."""
     with _candado:
         pendientes = sorted(_recordatorios, key=_cuando)
     if not pendientes:
         return "No hay recordatorios pendientes."
-    lineas = [
-        f"Número {r['id']}: {r['texto']}, {describir_momento(_cuando(r))}."
-        for r in pendientes
-    ]
-    return "\n".join(lineas)
-
-
-def _pregunta_borrar(numero: int) -> str:
-    with _candado:
-        r = next((r for r in _recordatorios if str(r["id"]) == str(numero)), None)
-    if r is None:
-        return f"¿Borro el recordatorio número {numero}?"
-    return f"¿Borro el recordatorio '{r['texto']}' ({describir_momento(_cuando(r))})?"
+    return "\n".join(
+        f"{r['texto']}, {describir_momento(_cuando(r))}." for r in pendientes
+    )
 
 
 @herramienta
-@requiere_confirmacion(_pregunta_borrar)
-def borrar_recordatorio(numero: int) -> str:
-    """Borra o cancela un recordatorio o temporizador pendiente. Antes usa ver_recordatorios para saber su número. Pide confirmación al usuario automáticamente.
+def borrar_recordatorio(texto: str) -> str:
+    """Borra o cancela un recordatorio o temporizador pendiente, buscándolo por lo que dice. Pide confirmación al usuario automáticamente.
 
     Args:
-        numero: Número del recordatorio, tal y como sale en ver_recordatorios.
+        texto: Palabras del recordatorio, por ejemplo "médico" o "temporizador".
     """
+    buscado = sin_tildes((texto or "").strip().lower())
+    if not buscado:
+        return "Falta qué recordatorio borrar."
     with _candado:
-        r = next((r for r in _recordatorios if str(r["id"]) == str(numero)), None)
-        if r is None:
-            return f"No hay ningún recordatorio con el número {numero}."
-        _recordatorios.remove(r)
-        _guardar()
+        coincidencias = [
+            r for r in _recordatorios if buscado in sin_tildes(r["texto"].lower())
+        ]
+    if not coincidencias:
+        return f"No hay ningún recordatorio con '{texto}'."
+    if len(coincidencias) > 1:
+        opciones = "; ".join(
+            f"{r['texto']} ({describir_momento(_cuando(r))})" for r in coincidencias
+        )
+        return f"Hay varios recordatorios con '{texto}': {opciones}. Pregunta al usuario cuál."
+
+    r = coincidencias[0]
+    if not preguntar_al_usuario(
+        f"¿Borro el recordatorio '{r['texto']}' ({describir_momento(_cuando(r))})?"
+    ):
+        return "Acción cancelada: el usuario no la ha confirmado. No la repitas."
+    with _candado:
+        if r in _recordatorios:  # por si el aviso saltó mientras preguntaba
+            _recordatorios.remove(r)
+            _guardar()
     return f"Borrado: {r['texto']}."

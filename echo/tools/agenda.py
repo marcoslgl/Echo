@@ -20,7 +20,7 @@ from echo.fechas import (
     nombre_dia,
     sin_tildes,
 )
-from echo.tools import herramienta, preguntar_al_usuario, requiere_confirmacion
+from echo.tools import herramienta, preguntar_al_usuario
 from echo.tools.reminders import programar_aviso
 
 ARCHIVO = RAIZ / "data" / "agenda.json"
@@ -57,17 +57,17 @@ def _orden(evento: dict) -> tuple:
 
 
 def _describir(evento: dict) -> str:
-    """'Número 3: Examen de física, el jueves 15 de octubre a las 09:00.'"""
+    """'Examen de física, el jueves 15 de octubre a las 09:00'."""
     cuando = nombre_dia(_fecha(evento))
     if evento["hora"]:
         cuando += f" a las {evento['hora']}"
-    return f"Número {evento['id']}: {evento['titulo']}, {cuando}."
+    return f"{evento['titulo']}, {cuando}"
 
 
 def _listar(eventos: list[dict], vacio: str) -> str:
     if not eventos:
         return vacio
-    return "\n".join(_describir(e) for e in sorted(eventos, key=_orden))
+    return "\n".join(_describir(e) + "." for e in sorted(eventos, key=_orden))
 
 
 # ---------------------------------------------------------------- periodos
@@ -110,7 +110,7 @@ def anadir_evento(titulo: str, dia: str = "", hora: str = "") -> str:
     Args:
         titulo: Qué es, por ejemplo "Examen de física" o "Cita con el dentista".
         dia: Tal cual lo dicen: "mañana", "pasado mañana", un día de la semana ("lunes") o una fecha ("2026-10-15" o "15/10").
-        hora: Hora en formato 24 h "HH:MM", por ejemplo "09:00". Vacío ("") si no dicen hora.
+        hora: Hora en formato 24 h "HH:MM", por ejemplo "09:00", SOLO si la dicen. Si no dicen hora, vacío (""): nunca te la inventes.
     """
     titulo = (titulo or "").strip()
     if not titulo:
@@ -118,6 +118,10 @@ def anadir_evento(titulo: str, dia: str = "", hora: str = "") -> str:
     if not (dia or "").strip():
         return "Falta el día. Pregunta al usuario qué día es."
 
+    # El modelo a veces pone "00:00" cuando no le he dicho hora: nadie tiene
+    # un examen a medianoche, así que lo tratamos como "sin hora".
+    if (hora or "").strip() in ("00:00", "0:00"):
+        hora = ""
     hora_del_dia = None
     if (hora or "").strip():
         hora_del_dia = leer_hora(hora)
@@ -136,7 +140,7 @@ def anadir_evento(titulo: str, dia: str = "", hora: str = "") -> str:
     }
     eventos.append(evento)
     _guardar(eventos)
-    resultado = f"Apuntado en la agenda: {_describir(evento).split(': ', 1)[1]}"
+    resultado = f"Apuntado en la agenda: {_describir(evento)}."
 
     # Si tiene hora y aún da tiempo, ofrecer un aviso antes (lo pregunta el código).
     if hora_del_dia:
@@ -187,25 +191,29 @@ def buscar_en_agenda(texto: str) -> str:
     return texto_resultado.strip()
 
 
-def _pregunta_borrar(numero: int) -> str:
-    evento = next((e for e in _cargar() if str(e["id"]) == str(numero)), None)
-    if evento is None:
-        return f"¿Borro el evento número {numero} de la agenda?"
-    return f"¿Borro de la agenda '{_describir(evento).split(': ', 1)[1].rstrip('.')}'?"
-
-
 @herramienta
-@requiere_confirmacion(_pregunta_borrar)
-def borrar_evento(numero: int) -> str:
-    """Borra un evento de la agenda. Antes usa ver_agenda o buscar_en_agenda para saber su número. Pide confirmación al usuario automáticamente.
+def borrar_evento(texto: str) -> str:
+    """Borra un evento de la agenda, buscándolo por su nombre. Pide confirmación al usuario automáticamente.
 
     Args:
-        numero: Número del evento, tal y como sale en ver_agenda o buscar_en_agenda.
+        texto: Palabras del evento tal y como las dice el usuario, por ejemplo "dentista" o "examen de física". Si hay varios parecidos, la herramienta lo dirá y tendrás que preguntar cuál.
     """
+    buscado = sin_tildes((texto or "").strip().lower())
+    if not buscado:
+        return "Falta qué evento borrar."
     eventos = _cargar()
-    evento = next((e for e in eventos if str(e["id"]) == str(numero)), None)
-    if evento is None:
-        return f"No hay ningún evento con el número {numero}."
+    coincidencias = [e for e in eventos if buscado in sin_tildes(e["titulo"].lower())]
+    if not coincidencias:
+        return f"No hay ningún evento con '{texto}' en la agenda."
+    if len(coincidencias) > 1:
+        opciones = "; ".join(_describir(e) for e in sorted(coincidencias, key=_orden))
+        return (
+            f"Hay varios eventos con '{texto}': {opciones}. Pregunta al usuario cuál."
+        )
+
+    evento = coincidencias[0]
+    if not preguntar_al_usuario(f"¿Borro de la agenda '{_describir(evento)}'?"):
+        return "Acción cancelada: el usuario no la ha confirmado. No la repitas."
     eventos.remove(evento)
     _guardar(eventos)
     return f"Borrado de la agenda: {evento['titulo']}."
