@@ -173,7 +173,7 @@ echo/
 - [x] Crear `.gitignore`, `.gitattributes` y `.pre-commit-config.yaml`.
 - [x] Instalar los hooks: `pre-commit install --hook-type pre-commit --hook-type commit-msg`.
 - [x] Crear un `README.md` inicial y un `CHANGELOG.md` vacío.
-- [ ] Primer commit: `chore: configuración inicial del proyecto`.
+- [x] Primer commit: `chore: configuración inicial del proyecto`.
 - [ ] (Opcional) Crear un repositorio **privado** en GitHub y conectarlo.
 
 **Listo cuando:** puedo hablar con Qwen3 desde la terminal y el repositorio rechaza un commit con un mensaje mal escrito.
@@ -402,9 +402,9 @@ Repositorio en GitHub: **privado**. Si algún día lo hago público, revisar ant
 - **Software instalado:** Python 3.12.10 (por defecto en `python`) y 3.14.7 (por defecto en `py`) · git 2.55 · Ollama 0.35.0 · pre-commit 4.6 (dentro de `.venv`)
 - **Entorno virtual:** `.venv` con Python 3.12
 - **Modelo elegido:** `qwen3:8b`. Cabe entero en la GPU (100 % GPU, ~5,6 GB) y responde en ~1 s una vez cargado.
-- **Fase actual:** Fase 0 – Preparar el entorno (falta solo el primer commit)
-- **Última tarea hecha:** entorno, configuración, README, CHANGELOG y hooks de pre-commit (incluido `commit-msg`) instalados y probados
-- **Siguiente paso:** crear el primer commit `chore: configuración inicial del proyecto`; después, cuando yo lo diga, la Fase 1
+- **Fase actual:** Fase 0 – Preparar el entorno ✅ terminada
+- **Última tarea hecha:** primer commit `chore: configuración inicial del proyecto` (autor de git en este repo: mi usuario, email noreply de GitHub)
+- **Siguiente paso:** empezar la Fase 1 cuando yo lo diga. Pendiente opcional de la Fase 0: crear el repositorio privado en GitHub
 
 ## 9. Notas y problemas encontrados
 
