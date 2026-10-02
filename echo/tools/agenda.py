@@ -1,0 +1,211 @@
+"""Agenda: eventos con fecha (exámenes, citas médicas...) para consultarlos.
+
+Diferencia con los recordatorios: un recordatorio AVISA a una hora y desaparece;
+la agenda GUARDA eventos para preguntar por ellos ("¿qué tengo esta semana?").
+
+- Se guarda en data/agenda.json (no se sube a git).
+- El modelo nunca ve la agenda entera: solo lo que consulta con las herramientas.
+- Al añadir un evento con hora, Echo pregunta si quiero un aviso antes.
+"""
+
+import json
+from datetime import date, datetime, timedelta
+
+from echo.config import RAIZ, cargar_config
+from echo.fechas import (
+    calcular_dia,
+    describir_momento,
+    hoy,
+    leer_hora,
+    nombre_dia,
+    sin_tildes,
+)
+from echo.tools import herramienta, preguntar_al_usuario, requiere_confirmacion
+from echo.tools.reminders import programar_aviso
+
+ARCHIVO = RAIZ / "data" / "agenda.json"
+
+# Cuánto antes avisar de un evento con hora (si digo que sí). Se cambia en la config.
+MINUTOS_AVISO = cargar_config().get("agenda", {}).get("aviso_minutos_antes", 60)
+
+
+# ---------------------------------------------------------------- guardar y cargar
+# Cada evento: {"id": 1, "titulo": "Examen de física", "fecha": "2026-10-15", "hora": "09:00"}
+# "hora" es "" si es de día completo.
+
+
+def _cargar() -> list[dict]:
+    if ARCHIVO.exists():
+        return json.loads(ARCHIVO.read_text(encoding="utf-8"))
+    return []
+
+
+def _guardar(eventos: list[dict]) -> None:
+    ARCHIVO.parent.mkdir(exist_ok=True)
+    ARCHIVO.write_text(
+        json.dumps(eventos, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+
+
+def _fecha(evento: dict) -> date:
+    return date.fromisoformat(evento["fecha"])
+
+
+def _orden(evento: dict) -> tuple:
+    """Para ordenar: por fecha y, dentro del día, primero los de día completo."""
+    return (evento["fecha"], evento["hora"] or "00:00")
+
+
+def _describir(evento: dict) -> str:
+    """'Número 3: Examen de física, el jueves 15 de octubre a las 09:00.'"""
+    cuando = nombre_dia(_fecha(evento))
+    if evento["hora"]:
+        cuando += f" a las {evento['hora']}"
+    return f"Número {evento['id']}: {evento['titulo']}, {cuando}."
+
+
+def _listar(eventos: list[dict], vacio: str) -> str:
+    if not eventos:
+        return vacio
+    return "\n".join(_describir(e) for e in sorted(eventos, key=_orden))
+
+
+# ---------------------------------------------------------------- periodos
+
+
+def _calcular_periodo(periodo: str) -> tuple[date, date] | None:
+    """'esta semana' -> (hoy, domingo). Devuelve (desde, hasta), ambos incluidos."""
+    texto = sin_tildes((periodo or "").strip().lower()).replace("_", " ")
+    dia_de_hoy = hoy()
+    lunes = dia_de_hoy - timedelta(days=dia_de_hoy.weekday())
+    primero_de_mes = dia_de_hoy.replace(day=1)
+    primero_del_siguiente = (primero_de_mes + timedelta(days=32)).replace(day=1)
+
+    if texto in ("", "proximos dias", "lo proximo", "proximamente"):
+        return dia_de_hoy, dia_de_hoy + timedelta(days=30)
+    if texto in ("esta semana", "semana"):
+        return dia_de_hoy, lunes + timedelta(days=6)
+    if texto in ("proxima semana", "semana que viene"):
+        return lunes + timedelta(days=7), lunes + timedelta(days=13)
+    if texto in ("fin de semana", "este fin de semana"):
+        sabado = lunes + timedelta(days=5)
+        return max(sabado, dia_de_hoy), lunes + timedelta(days=6)
+    if texto in ("este mes", "mes"):
+        return dia_de_hoy, primero_del_siguiente - timedelta(days=1)
+    if texto in ("proximo mes", "mes que viene"):
+        despues = (primero_del_siguiente + timedelta(days=32)).replace(day=1)
+        return primero_del_siguiente, despues - timedelta(days=1)
+    # Un día suelto: "hoy", "mañana", "lunes", "15/10"...
+    dia = calcular_dia(periodo)
+    return (dia, dia) if dia else None
+
+
+# ---------------------------------------------------------------- herramientas
+
+
+@herramienta
+def anadir_evento(titulo: str, dia: str = "", hora: str = "") -> str:
+    """Apunta un evento en la agenda (examen, cita médica, cumpleaños...). Úsala cuando digan "apunta", "tengo un examen el...", "añade a la agenda"...
+
+    Args:
+        titulo: Qué es, por ejemplo "Examen de física" o "Cita con el dentista".
+        dia: Tal cual lo dicen: "mañana", "pasado mañana", un día de la semana ("lunes") o una fecha ("2026-10-15" o "15/10").
+        hora: Hora en formato 24 h "HH:MM", por ejemplo "09:00". Vacío ("") si no dicen hora.
+    """
+    titulo = (titulo or "").strip()
+    if not titulo:
+        return "Falta qué evento es."
+    if not (dia or "").strip():
+        return "Falta el día. Pregunta al usuario qué día es."
+
+    hora_del_dia = None
+    if (hora or "").strip():
+        hora_del_dia = leer_hora(hora)
+        if hora_del_dia is None:
+            return "Hora no válida (formato HH:MM). Pregunta al usuario a qué hora es."
+    fecha = calcular_dia(dia, hora_del_dia)
+    if fecha is None:
+        return f"No entiendo el día '{dia}'. Pregunta al usuario qué día es."
+
+    eventos = _cargar()
+    evento = {
+        "id": max((e["id"] for e in eventos), default=0) + 1,
+        "titulo": titulo,
+        "fecha": fecha.isoformat(),
+        "hora": f"{hora_del_dia:%H:%M}" if hora_del_dia else "",
+    }
+    eventos.append(evento)
+    _guardar(eventos)
+    resultado = f"Apuntado en la agenda: {_describir(evento).split(': ', 1)[1]}"
+
+    # Si tiene hora y aún da tiempo, ofrecer un aviso antes (lo pregunta el código).
+    if hora_del_dia:
+        momento = datetime.combine(fecha, hora_del_dia).astimezone()
+        aviso = momento - timedelta(minutes=MINUTOS_AVISO)
+        if aviso > datetime.now().astimezone() and preguntar_al_usuario(
+            f"¿Quieres que te avise {MINUTOS_AVISO} minutos antes?"
+        ):
+            programar_aviso(f"{titulo} a las {hora_del_dia:%H:%M}", aviso)
+            resultado += f" También he puesto un aviso {describir_momento(aviso)}."
+    return resultado
+
+
+@herramienta
+def ver_agenda(periodo: str = "") -> str:
+    """Dice qué eventos hay en la agenda en un periodo. Úsala para "¿qué tengo hoy?", "¿qué tengo esta semana?", "¿tengo algo el lunes?"...
+
+    Args:
+        periodo: Uno de: "hoy", "mañana", "esta semana", "próxima semana", "fin de semana", "este mes", "próximo mes", un día ("lunes", "15/10"), o vacío ("") para los próximos 30 días.
+    """
+    rango = _calcular_periodo(periodo)
+    if rango is None:
+        return f"No entiendo el periodo '{periodo}'."
+    desde, hasta = rango
+    eventos = [e for e in _cargar() if desde <= _fecha(e) <= hasta]
+    return _listar(eventos, "No hay nada en la agenda en ese periodo.")
+
+
+@herramienta
+def buscar_en_agenda(texto: str) -> str:
+    """Busca eventos de la agenda por su nombre. Úsala para "¿cuándo es el examen de física?", "¿cuándo tenía el dentista?"...
+
+    Args:
+        texto: Palabra o palabras a buscar, por ejemplo "física" o "dentista".
+    """
+    buscado = sin_tildes((texto or "").strip().lower())
+    if not buscado:
+        return "Falta qué buscar."
+    eventos = [e for e in _cargar() if buscado in sin_tildes(e["titulo"].lower())]
+    # Primero los que aún no han pasado.
+    futuros = [e for e in eventos if _fecha(e) >= hoy()]
+    pasados = [e for e in eventos if _fecha(e) < hoy()]
+    if not eventos:
+        return f"No hay nada en la agenda con '{texto}'."
+    texto_resultado = _listar(futuros, "")
+    if pasados:
+        texto_resultado += "\nYa pasados:\n" + _listar(pasados, "")
+    return texto_resultado.strip()
+
+
+def _pregunta_borrar(numero: int) -> str:
+    evento = next((e for e in _cargar() if str(e["id"]) == str(numero)), None)
+    if evento is None:
+        return f"¿Borro el evento número {numero} de la agenda?"
+    return f"¿Borro de la agenda '{_describir(evento).split(': ', 1)[1].rstrip('.')}'?"
+
+
+@herramienta
+@requiere_confirmacion(_pregunta_borrar)
+def borrar_evento(numero: int) -> str:
+    """Borra un evento de la agenda. Antes usa ver_agenda o buscar_en_agenda para saber su número. Pide confirmación al usuario automáticamente.
+
+    Args:
+        numero: Número del evento, tal y como sale en ver_agenda o buscar_en_agenda.
+    """
+    eventos = _cargar()
+    evento = next((e for e in eventos if str(e["id"]) == str(numero)), None)
+    if evento is None:
+        return f"No hay ningún evento con el número {numero}."
+    eventos.remove(evento)
+    _guardar(eventos)
+    return f"Borrado de la agenda: {evento['titulo']}."

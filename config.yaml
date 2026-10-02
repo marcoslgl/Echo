@@ -42,6 +42,10 @@ abrir_escritorio: true
 # Vacío = el navegador predeterminado del sistema.
 navegador: ""
 
+# Agenda: cuántos minutos antes avisar de un evento con hora (si dices que sí)
+agenda:
+  aviso_minutos_antes: 60
+
 # Datos para herramientas como el tiempo
 ubicacion:
   ciudad: "" # se rellena en config.local.yaml
