@@ -6,5 +6,8 @@
 ollama          # cliente de Python para hablar con el servidor de Ollama
 PyYAML          # leer config.yaml
 
+# --- Herramientas ---
+psutil          # estado del ordenador: CPU, RAM, batería
+
 # --- Desarrollo ---
 pre-commit      # revisa el código automáticamente antes de cada commit
