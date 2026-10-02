@@ -1,14 +1,16 @@
 """Herramientas para abrir programas y páginas web.
 
-Por seguridad, solo se abren programas de la lista blanca "aplicaciones" de la
-configuración, y solo webs que empiecen por http:// o https://. Así el modelo
-nunca puede ejecutar algo que se haya inventado.
+Por seguridad, solo se abren programas de la lista blanca: la lista
+"aplicaciones" de la configuración y los accesos directos del escritorio.
+Las webs solo si empiezan por http:// o https://. Así el modelo nunca puede
+ejecutar algo que se haya inventado.
 """
 
 import os
 import subprocess
 import sys
 import webbrowser
+from pathlib import Path
 from urllib.parse import urlparse
 
 from echo.config import cargar_config
@@ -16,11 +18,44 @@ from echo.tools import herramienta
 
 _CONFIG = cargar_config()
 
+
+def _accesos_del_escritorio() -> dict[str, str]:
+    """Busca los accesos directos (.lnk y .url) de mi escritorio y del público.
+
+    Devuelve nombre en minúsculas -> ruta del acceso directo.
+    Abrir un acceso directo es lo mismo que hacerle doble clic.
+    """
+    escritorios = [
+        Path.home() / "Desktop",
+        Path.home() / "OneDrive" / "Desktop",  # si OneDrive sincroniza el escritorio
+        Path(os.environ.get("PUBLIC", r"C:\Users\Public")) / "Desktop",
+    ]
+    accesos = {}
+    for carpeta in escritorios:
+        if not carpeta.is_dir():
+            continue
+        for archivo in carpeta.iterdir():
+            # Se salta el acceso directo del propio Echo, para que no se abra a sí mismo.
+            if (
+                archivo.suffix.lower() in (".lnk", ".url")
+                and archivo.stem.lower() != "echo"
+            ):
+                accesos[archivo.stem.lower()] = str(archivo)
+    return accesos
+
+
 # Lista blanca: nombre en minúsculas -> lo que se abre.
-APLICACIONES = {
-    nombre.lower(): destino
-    for nombre, destino in _CONFIG.get("aplicaciones", {}).items()
-}
+# Primero el escritorio y después la configuración, para que si un nombre
+# está en los dos sitios gane lo que yo he puesto en la configuración.
+APLICACIONES = {}
+if _CONFIG.get("abrir_escritorio") and sys.platform == "win32":
+    APLICACIONES.update(_accesos_del_escritorio())
+APLICACIONES.update(
+    {
+        nombre.lower(): destino
+        for nombre, destino in _CONFIG.get("aplicaciones", {}).items()
+    }
+)
 
 # Navegador elegido para las webs. Si está en la lista blanca usamos su destino
 # ("chrome" -> chrome); si no, el nombre tal cual. Vacío = predeterminado del sistema.

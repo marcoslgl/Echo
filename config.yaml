@@ -5,14 +5,14 @@
 
 # Cómo dirigirse al usuario
 usuario:
-  nombre: ""                     # se rellena en config.local.yaml
+  nombre: "" # se rellena en config.local.yaml
   idioma: es
 
 # Cerebro (Ollama)
 cerebro:
-  modelo: qwen3:8b               # alternativa más ligera: qwen3:4b
-  host: http://localhost:11434   # dirección del servidor de Ollama
-  historial_max: 20              # mensajes que recuerda de la conversación (tuyos + suyos)
+  modelo: qwen3:8b # alternativa más ligera: qwen3:4b
+  host: http://localhost:11434 # dirección del servidor de Ollama
+  historial_max: 20 # mensajes que recuerda de la conversación (tuyos + suyos)
 
 # Programas que Echo puede abrir (lista blanca: nada fuera de aquí).
 # Formato -> nombre con el que lo pides: lo que se abre (programa o protocolo).
@@ -22,6 +22,14 @@ aplicaciones:
   bloc de notas: notepad
   explorador de archivos: explorer
   configuración: "ms-settings:"
+  paint: mspaint
+  recortes: snippingtool
+  administrador de tareas: taskmgr
+  panel de control: control
+
+# Añadir también los accesos directos del escritorio (.lnk y .url) a la lista
+# blanca, con el nombre del archivo (p. ej. "Discord.url" -> "discord").
+abrir_escritorio: true
 
 # Navegador para abrir webs (nombre de la lista de arriba o del sistema, p. ej. chrome).
 # Vacío = el navegador predeterminado del sistema.
@@ -29,4 +37,4 @@ navegador: ""
 
 # Datos para herramientas como el tiempo
 ubicacion:
-  ciudad: ""                     # se rellena en config.local.yaml
+  ciudad: "" # se rellena en config.local.yaml
