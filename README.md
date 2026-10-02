@@ -4,7 +4,8 @@ Asistente personal por voz para el ordenador, en español, inspirado en Jarvis.
 Funciona **100 % en local y gratis**: escucha "Hey Echo", entiende lo que dices,
 usa herramientas (abrir programas, buscar en internet, el tiempo...) y responde hablando.
 
-> **Estado:** en desarrollo. Fase 2: chat por texto con las primeras herramientas.
+> **Estado:** en desarrollo. Fase 2 terminada (`v0.2.0`): chat por texto con herramientas.
+> Lo siguiente es la Fase 3: hablarle y que responda con voz.
 
 ## Qué sabe hacer
 
@@ -25,6 +26,7 @@ Por ahora, por texto en la terminal:
 | Temporizadores | "Pon un temporizador de 10 minutos para la pasta" |
 | Recordatorios | "Recuérdame mañana a las 10 llamar al médico", "¿Qué recordatorios tengo?", "Borra el del médico" (pide confirmación) |
 | Agenda | "Apunta que tengo examen de física el 15 de octubre a las 9", "¿Qué tengo esta semana?", "¿Cuándo es el examen?" |
+| Notas | "Apunta que el wifi de los abuelos es…", "Añade queso a la lista de la compra", "Quita la leche de la lista", "Borra la nota del wifi" |
 | Spotify | "Pon Scarface de James Gabarres", "Pon música de Camin", "Pon mi playlist de gym", "Pon mis me gusta", "Añade Santo a la cola" (necesita configurarlo, ver abajo) |
 | Volumen | "Sube el volumen", "Ponlo al 30 %", "Silencia el ordenador", "Activa el sonido" |
 
@@ -37,6 +39,9 @@ en el chat, con un sonido y con una notificación de Windows.
 La agenda se guarda en `data/agenda.json` (no se sube a git). A diferencia de un recordatorio,
 un evento no avisa por sí solo: se consulta. Al apuntar uno con hora, Echo pregunta si
 quieres un aviso antes (`agenda.aviso_minutos_antes` en la configuración, 60 por defecto).
+
+Las notas se guardan en `data/notas.json` (no se sube a git), **en texto normal, sin cifrar**:
+mejor no apuntar contraseñas importantes. Quitar algo de una nota o borrarla pide confirmación.
 
 **Acciones peligrosas:** Echo pregunta `(s/n)` y solo sigue si respondes que sí.
 Al cerrar un programa, primero lo intenta por las buenas sin preguntar (si hay algo
@@ -177,7 +182,7 @@ La primera respuesta tarda unos segundos porque Ollama carga el modelo en memori
 
 - [x] **Fase 0** – Preparar el entorno
 - [x] **Fase 1** – Cerebro por texto
-- [ ] **Fase 2** – Herramientas
+- [x] **Fase 2** – Herramientas
 - [ ] **Fase 3** – Oído y voz
 - [ ] **Fase 4** – Siempre escuchando
 - [ ] **Fase 5** – Mejoras

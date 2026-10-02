@@ -195,7 +195,7 @@ echo/
 ### Fase 2 – Herramientas (las "manos")
 - [x] Crear el sistema de registro de herramientas en `tools/__init__.py`.
 - [x] Implementar el bucle de *tool calling*: el modelo pide una herramienta → la ejecutamos → le damos el resultado → responde.
-- [ ] Primeras herramientas:
+- [x] Primeras herramientas:
   - [x] Hora y fecha.
   - [x] Estado del ordenador (CPU, RAM, batería).
   - [x] Abrir programas y páginas web.
@@ -205,7 +205,7 @@ echo/
   - [x] Spotify (API, Premium): poner canción, artista, álbum, playlist o mis me gusta, y añadir a la cola (`tools/spotify.py`).
   - [x] Temporizadores y recordatorios (`tools/reminders.py` + `notificar.py`): guardados en `data/recordatorios.json`, avisan en el chat, con sonido y con notificación de Windows; borrar pide confirmación.
   - [x] Agenda / calendario (exámenes, citas médicas...): guardada en `data/agenda.json` (no se sube), con herramientas para añadir, consultar por periodo, buscar y borrar (con confirmación). No se mete entera en el contexto: el modelo consulta solo lo que necesita. Al añadir con hora, pregunta si quiero un aviso antes.
-  - [ ] Notas rápidas.
+  - [x] Notas rápidas (`tools/notes.py`): crear, añadir a una nota (listas), ver, buscar, quitar una línea y borrar (estas dos con confirmación). Guardadas en `data/notas.json`.
 - [x] Sistema de confirmación para acciones sensibles (`@requiere_confirmacion`; sin confirmación, no se ejecuta).
   - [x] Cerrar programas de la lista blanca: primero por las buenas sin preguntar; si no se cierra, la herramienta pregunta si forzarlo (`preguntar_al_usuario`).
 
@@ -411,9 +411,9 @@ Repositorio en GitHub: **privado**. Si algún día lo hago público, revisar ant
 - **Software instalado:** Python 3.12.10 (por defecto en `python`) y 3.14.7 (por defecto en `py`) · git 2.55 · Ollama 0.35.0 · pre-commit 4.6 (dentro de `.venv`)
 - **Entorno virtual:** `.venv` con Python 3.12
 - **Modelo elegido:** `qwen3:8b`. Cabe entero en la GPU (100 % GPU, ~5,6 GB) y responde en ~1 s una vez cargado.
-- **Fase actual:** Fase 2 – Herramientas (la base ya está fusionada en `main`; cada herramienta nueva irá en su propia rama)
-- **Última tarea hecha:** agenda (`tools/agenda.py`) y utilidades de fechas compartidas (`echo/fechas.py`). Antes: temporizadores y recordatorios; contexto ampliado a 8192; Spotify con la API oficial; música y volumen (`tools/media.py`); cerrar programas sin confirmación salvo para forzar, y el tiempo con Open-Meteo. Probado el "Listo cuando" de la Fase 2 con Steam en vez de Spotify: "abre Steam y dime qué tiempo hace mañana" funciona
-- **Siguiente paso:** notas rápidas (última herramienta de la Fase 2) y etiquetar `v0.2.0`. Pendiente opcional: repositorio privado en GitHub
+- **Fase actual:** Fase 2 – Herramientas ✅ terminada (`v0.2.0`)
+- **Última tarea hecha:** notas rápidas; "Listo cuando" de la Fase 2 probado tal cual con Spotify ("abre Spotify y dime qué tiempo hace mañana"). Antes: agenda y `echo/fechas.py`; temporizadores y recordatorios; contexto ampliado a 8192; Spotify con la API oficial; música y volumen (`tools/media.py`); cerrar programas sin confirmación salvo para forzar, y el tiempo con Open-Meteo. Probado el "Listo cuando" de la Fase 2 con Steam en vez de Spotify: "abre Steam y dime qué tiempo hace mañana" funciona
+- **Siguiente paso:** Fase 3 (oído y voz) cuando yo lo diga. Pendiente opcional: repositorio privado en GitHub
 
 ## 9. Notas y problemas encontrados
 
@@ -444,3 +444,6 @@ _(Ir apuntando aquí errores, soluciones y cosas a recordar.)_
 - **Parámetros que el modelo omite:** si un parámetro vale 0 o vacío, el modelo a veces no lo manda y Python falla ("missing required argument"). Toda herramienta debe tener valores por defecto en los parámetros opcionales.
 - **Fechas relativas:** el modelo calcula mal "el lunes" (puso sábado 10 en vez de lunes 5). `crear_recordatorio` recibe el día con palabras ("lunes", "mañana"...) y la fecha la calcula el código. Ojo: quitar tildes no toca la ñ ("mañana").
 - **Emojis y listas:** incluso viendo todo el system prompt, Qwen3 8B a veces los usa. Quitarlos por código en la Fase 3 antes de leer en voz alta.
+- **Borrar por número es peligroso:** al pedir "borra la nota del wifi" el modelo mandó el número de otra nota (lo paró la confirmación, que muestra el título). Las notas se borran por título; agenda y recordatorios aún van por número, pero la confirmación muestra qué se borra.
+- **El tiempo de "mañana":** si el modelo pedía 1 día de pronóstico, contaba el de hoy como si fuera el de mañana. `consultar_tiempo` da siempre al menos 3 días.
+- **Spotify como programa:** la app de la Store no tiene acceso directo; para abrirla/cerrarla está en `aplicaciones` de mi `config.local.yaml` como `"spotify:"`.
