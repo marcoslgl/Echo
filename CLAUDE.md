@@ -403,9 +403,9 @@ Repositorio en GitHub: **privado**. Si algún día lo hago público, revisar ant
 - **Software instalado:** Python 3.12.10 (por defecto en `python`) y 3.14.7 (por defecto en `py`) · git 2.55 · Ollama 0.35.0 · pre-commit 4.6 (dentro de `.venv`)
 - **Entorno virtual:** `.venv` con Python 3.12
 - **Modelo elegido:** `qwen3:8b`. Cabe entero en la GPU (100 % GPU, ~5,6 GB) y responde en ~1 s una vez cargado.
-- **Fase actual:** Fase 1 – Cerebro por texto (rama `feat/cerebro`, pendiente de probar y fusionar)
+- **Fase actual:** Fase 1 – Cerebro por texto ✅ terminada (`v0.1.0`)
 - **Última tarea hecha:** `echo/config.py`, `echo/brain.py` (personalidad, historial de 20 mensajes, respuestas en streaming sin modo *thinking*) y `main.py` (chat con `/olvidar` y `/salir`)
-- **Siguiente paso:** que yo lo pruebe; después fusionar `feat/cerebro` en `main`, etiquetar `v0.1.0` y esperar mi OK para la Fase 2. Pendiente opcional: repositorio privado en GitHub
+- **Siguiente paso:** empezar la Fase 2 (herramientas) cuando yo lo diga. Pendiente opcional: repositorio privado en GitHub
 
 ## 9. Notas y problemas encontrados
 
