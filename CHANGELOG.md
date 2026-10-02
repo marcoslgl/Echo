@@ -5,6 +5,14 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.2.1] - 2026-10-02
+
+### Corregido
+- Recordatorios y eventos de la agenda se borran por nombre, no por número (el modelo se equivocaba de número). Si hay varios parecidos, Echo pregunta cuál.
+- Al usar varias herramientas a la vez, Echo respondía solo con una pregunta: ahora dice siempre qué ha hecho.
+- El modelo se inventaba horas al apuntar eventos y otra ciudad al consultar el tiempo.
+- El tiempo responde solo por el momento que se pregunta, no por los tres días.
+
 ## [0.2.0] - 2026-10-02
 
 Fase 2: herramientas. Echo ya hace cosas, no solo habla.
