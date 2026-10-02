@@ -24,16 +24,20 @@ MESES = [
 ]
 
 
+def fecha_de_hoy() -> str:
+    """Texto con la fecha de hoy, p. ej. "Hoy es viernes, 2 de octubre de 2026".
+
+    No es una herramienta: la usan obtener_fecha_hora y el system prompt del cerebro.
+    """
+    hoy = datetime.now().astimezone()  # hora local, con zona horaria
+    return f"Hoy es {DIAS[hoy.weekday()]}, {hoy.day} de {MESES[hoy.month - 1]} de {hoy.year}"
+
+
 @herramienta
 def obtener_fecha_hora() -> str:
     """Devuelve la fecha y la hora actuales. Úsala siempre que pregunten qué hora es, qué día es hoy o la fecha."""
-    ahora = datetime.now().astimezone()  # hora local, con zona horaria
-    dia_semana = DIAS[ahora.weekday()]
-    mes = MESES[ahora.month - 1]
-    return (
-        f"Hoy es {dia_semana}, {ahora.day} de {mes} de {ahora.year}. "
-        f"Son las {ahora:%H:%M}."
-    )
+    ahora = datetime.now().astimezone()
+    return f"{fecha_de_hoy()}. Son las {ahora:%H:%M}."
 
 
 @herramienta

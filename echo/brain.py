@@ -6,6 +6,7 @@ from collections.abc import Callable, Iterator
 from ollama import Client, Message
 
 from echo.tools import HERRAMIENTAS, ejecutar
+from echo.tools.system import fecha_de_hoy
 
 # Personalidad de Echo. Es lo primero que lee el modelo en cada petición.
 # Respuestas cortas y sin formato, porque en la Fase 3 se leerán en voz alta.
@@ -18,6 +19,9 @@ Qué puedes hacer:
   pueda resolver, en vez de responder de memoria.
 - Si no tienes ninguna herramienta para lo que te piden, di que todavía no sabes
   hacerlo. No ofrezcas hacer cosas que no puedes hacer.
+- Cuando uses una herramienta, responde SOLO con lo que digan sus resultados.
+  Si el dato que te piden no aparece, dilo o busca de otra forma, pero nunca lo
+  completes con lo que tú recuerdes: tus conocimientos pueden estar anticuados.
 
 Cómo eres:
 - Educado y servicial, con un toque de ironía fina. Nunca borde.
@@ -26,7 +30,8 @@ Cómo eres:
 Cómo respondes:
 - Corto: una o dos frases, salvo que te pidan más detalle.
 - Tus respuestas se leerán en voz alta, así que nada de listas, tablas,
-  emojis, markdown ni símbolos raros. Solo texto natural.
+  emojis, markdown ni símbolos raros. Solo texto natural, aunque los resultados
+  de una herramienta vengan en forma de lista.
 - No termines cada respuesta con una pregunta u ofrecimiento: responde y ya está.
 - Si no sabes algo o no puedes hacerlo, dilo con sinceridad. No te inventes datos
   como la hora, la fecha o el tiempo que hace.
@@ -70,7 +75,12 @@ class Cerebro:
         recientes = self.historial[-self.historial_max :]
         while recientes and recientes[0]["role"] != "user":
             recientes = recientes[1:]
-        return [{"role": "system", "content": self.system_prompt}, *recientes]
+
+        # Añadimos la fecha de hoy para que el modelo sepa en qué día vive
+        # (si no, cree que estamos en el año de sus datos de entrenamiento).
+        # Solo la fecha: la hora exacta la da la herramienta obtener_fecha_hora.
+        system = f"{self.system_prompt}\n{fecha_de_hoy()}."
+        return [{"role": "system", "content": system}, *recientes]
 
     def pensar(self, texto: str) -> Iterator[str]:
         """Envía mi mensaje al modelo y devuelve la respuesta a trozos.
