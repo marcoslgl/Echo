@@ -194,7 +194,7 @@ echo/
   - [x] Hora y fecha.
   - [x] Estado del ordenador (CPU, RAM, batería).
   - [x] Abrir programas y páginas web.
-  - [ ] Buscar en internet y resumir resultados.
+  - [x] Buscar en internet y resumir resultados.
   - [ ] El tiempo en mi ciudad.
   - [ ] Controlar la música (play/pausa, siguiente, anterior).
   - [ ] Temporizadores y recordatorios.
@@ -405,8 +405,8 @@ Repositorio en GitHub: **privado**. Si algún día lo hago público, revisar ant
 - **Entorno virtual:** `.venv` con Python 3.12
 - **Modelo elegido:** `qwen3:8b`. Cabe entero en la GPU (100 % GPU, ~5,6 GB) y responde en ~1 s una vez cargado.
 - **Fase actual:** Fase 2 – Herramientas (la base ya está fusionada en `main`; cada herramienta nueva irá en su propia rama)
-- **Última tarea hecha:** registro de herramientas, bucle de *tool calling*, y herramientas de fecha/hora, estado del ordenador y abrir programas/webs (lista blanca `aplicaciones` en la config)
-- **Siguiente paso:** buscar en internet (ddgs), el tiempo (Open-Meteo), música, recordatorios, agenda, notas y sistema de confirmación. Pendiente opcional: repositorio privado en GitHub
+- **Última tarea hecha:** búsqueda en internet y de noticias con ddgs (rama `feat/busqueda-web`); la fecha de hoy va en el system prompt
+- **Siguiente paso:** el tiempo (Open-Meteo), música, recordatorios, agenda, notas y sistema de confirmación. Pendiente opcional: repositorio privado en GitHub
 
 ## 9. Notas y problemas encontrados
 
@@ -423,3 +423,5 @@ _(Ir apuntando aquí errores, soluciones y cosas a recordar.)_
 - **El modelo no siempre obedece el system prompt:** a veces acaba con una pregunta o cuela un emoji. Para la voz (Fase 3), limpiar emojis por código antes de leer.
 - **Herramientas y docstrings:** la librería `ollama` convierte la función en la descripción que ve el modelo a partir del docstring (primera línea + sección `Args:`). Ojo: marca como obligatorios incluso los parámetros con valor por defecto.
 - **Ruff y `noqa`:** ruff borra los `# noqa` de reglas que no están activadas; las explicaciones van en comentarios normales.
+- **El modelo no sabe qué día es:** sin la fecha en el system prompt, asume el año de sus datos de entrenamiento (buscaba "Mundial 2022" en 2026). Por eso `brain.py` añade la fecha de hoy (solo la fecha, para que el inicio del prompt no cambie cada minuto).
+- **Alucinaciones con herramientas:** si los resultados no traen el dato, el modelo tiende a rellenarlo de memoria (se inventó la final del Mundial 2026 copiando la de 2022). Mitigado con una regla en el system prompt y docstrings que dicen cuándo usar cada búsqueda. Comprobar siempre las respuestas con datos concretos.

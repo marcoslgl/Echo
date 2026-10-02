@@ -16,8 +16,11 @@ Por ahora, por texto en la terminal:
 | Estado del ordenador | "¿Cómo va el ordenador?", "¿Cuánta batería me queda?" |
 | Abrir programas | "Abre la calculadora" (solo los de la lista `aplicaciones`) |
 | Abrir webs | "Abre youtube" (solo direcciones http/https) |
+| Buscar en internet | "¿Quién ganó el último Mundial?", "¿Cuánto mide la torre Eiffel?" |
+| Noticias | "¿Qué noticias hay sobre inteligencia artificial?" |
 
-Además recuerda lo dicho durante la sesión.
+Además recuerda lo dicho durante la sesión y sabe la fecha de hoy.
+Las búsquedas usan DuckDuckGo: gratis y sin API key, pero necesitan conexión a internet.
 
 ### Programas y navegador
 
