@@ -96,7 +96,7 @@ def consultar_tiempo(ciudad: str = "", dias: int = 1) -> str:
 
     Args:
         ciudad: Ciudad por la que preguntan. Déjalo vacío ("") si no dicen ninguna.
-        dias: Días de pronóstico: 1 si preguntan por ahora u hoy, 2 si preguntan por mañana, hasta 7 para otros días de la semana.
+        dias: Días de pronóstico (siempre se dan al menos hoy, mañana y pasado mañana): hasta 7 si preguntan por otro día de la semana.
     """
     ciudad = (ciudad or "").strip() or CIUDAD_POR_DEFECTO
     if not ciudad:
@@ -105,9 +105,11 @@ def consultar_tiempo(ciudad: str = "", dias: int = 1) -> str:
     # El modelo a veces manda el número como texto ("2"): lo convertimos y
     # lo limitamos entre 1 y 7.
     try:
-        dias = max(1, min(int(dias), 7))
+        # Mínimo 3 días: con 1 solo, el modelo llegó a contar el tiempo de hoy
+        # como si fuera el de mañana.
+        dias = max(3, min(int(dias), 7))
     except (TypeError, ValueError):
-        dias = 1
+        dias = 3
 
     lugar = _coordenadas(ciudad)
     if lugar is None:
