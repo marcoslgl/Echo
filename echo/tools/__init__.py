@@ -69,4 +69,4 @@ def ejecutar(
 
 # Importamos cada archivo de herramientas para que se registren.
 # Van al final porque esos archivos usan el decorador definido arriba.
-from echo.tools import apps, cerrar, system, web  # noqa: F401
+from echo.tools import apps, cerrar, system, weather, web  # noqa: F401
