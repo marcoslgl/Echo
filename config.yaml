@@ -1,0 +1,18 @@
+# Configuración por defecto de Echo.
+# Este archivo SÍ se sube a git, así que NO lleva datos personales.
+# Tus datos (nombre, ciudad...) van en config.local.yaml, que no se sube
+# y cuyos valores sustituyen a los de aquí.
+
+# Cómo dirigirse al usuario
+usuario:
+  nombre: ""                     # se rellena en config.local.yaml
+  idioma: es
+
+# Cerebro (Ollama)
+cerebro:
+  modelo: qwen3:8b               # alternativa más ligera: qwen3:4b
+  host: http://localhost:11434   # dirección del servidor de Ollama
+
+# Datos para herramientas como el tiempo
+ubicacion:
+  ciudad: ""                     # se rellena en config.local.yaml

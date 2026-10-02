@@ -1,0 +1,44 @@
+# Revisiones automáticas que se ejecutan antes de cada commit.
+# Si alguna falla, el commit se para y te dice qué arreglar.
+# Actualizar versiones de vez en cuando con: pre-commit autoupdate
+repos:
+  # Comprobaciones básicas de archivos
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace      # quita espacios al final de las líneas
+      - id: end-of-file-fixer        # cada archivo acaba con un salto de línea
+      - id: check-yaml               # los .yaml están bien escritos
+      - id: check-merge-conflict     # no quedan marcas de conflicto (<<<<<<<)
+      - id: check-added-large-files  # evita subir archivos enormes (p. ej. modelos)
+      - id: detect-private-key       # evita subir claves privadas
+
+  # Gitleaks: busca claves, tokens y contraseñas
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.0
+    hooks:
+      - id: gitleaks
+
+  # Ruff: busca errores en el código Python y lo formatea con un estilo uniforme
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.16.10
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+      - id: ruff-format
+
+  # Rechaza mensajes de commit que no sigan Conventional Commits
+  - repo: https://github.com/compilerla/conventional-pre-commit
+    rev: v4.4.0
+    hooks:
+      - id: conventional-pre-commit
+        stages: [commit-msg]
+
+  # Red de seguridad: bloquea datos personales aunque se fuerce el "git add"
+  - repo: local
+    hooks:
+      - id: bloquear-datos-personales
+        name: bloquear datos personales (data/, logs/, models/, .env, config.local.yaml)
+        language: fail
+        entry: "Este archivo es personal y no puede subirse a git:"
+        files: ^(data|logs|models)/|(^|/)\.env$|(^|/)config\.local\.yaml$

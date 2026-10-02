@@ -1,0 +1,10 @@
+# Librerías que necesita Echo.
+# Instalar con:  .venv\Scripts\python.exe -m pip install -r requirements.txt
+# Iremos añadiendo más en cada fase (voz, oído, herramientas...).
+
+# --- Base ---
+ollama          # cliente de Python para hablar con el servidor de Ollama
+PyYAML          # leer config.yaml
+
+# --- Desarrollo ---
+pre-commit      # revisa el código automáticamente antes de cada commit

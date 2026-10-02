@@ -1,0 +1,24 @@
+# Entorno y cachés
+.venv/
+__pycache__/
+*.pyc
+.ruff_cache/
+
+# Datos personales y secretos
+.env
+config.local.yaml
+data/
+logs/
+*.log
+
+# Audio y modelos
+models/
+*.wav
+*.mp3
+*.ogg
+*.onnx
+
+# Sistema operativo y editor
+.DS_Store
+Thumbs.db
+.vscode/settings.json
