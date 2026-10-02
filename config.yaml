@@ -12,6 +12,7 @@ usuario:
 cerebro:
   modelo: qwen3:8b               # alternativa más ligera: qwen3:4b
   host: http://localhost:11434   # dirección del servidor de Ollama
+  historial_max: 20              # mensajes que recuerda de la conversación (tuyos + suyos)
 
 # Datos para herramientas como el tiempo
 ubicacion:
