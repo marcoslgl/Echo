@@ -4,11 +4,12 @@ Asistente personal por voz para el ordenador, en español, inspirado en Jarvis.
 Funciona **100 % en local y gratis**: escucha "Hey Echo", entiende lo que dices,
 usa herramientas (abrir programas, buscar en internet, el tiempo...) y responde hablando.
 
-> **Estado:** en desarrollo. Fase 0 (entorno preparado). Todavía no hay asistente que ejecutar.
+> **Estado:** en desarrollo. Fase 1: ya se puede chatear con Echo por texto en la terminal.
 
 ## Qué sabe hacer
 
-Nada todavía. Las herramientas llegarán en la Fase 2.
+De momento, conversar por texto y recordar lo dicho durante la sesión.
+Las herramientas (hora, tiempo, abrir programas...) llegarán en la Fase 2.
 
 ## Requisitos
 
@@ -52,11 +53,30 @@ Nada todavía. Las herramientas llegarán en la Fase 2.
 
 ## Uso
 
-Todavía no disponible (llega en la Fase 1, primero por texto).
+Con Ollama abierto y el entorno virtual activado:
+
+```bash
+python main.py
+```
+
+Escribe tu mensaje y pulsa Enter. Echo responde mientras escribe.
+
+| Comando | Qué hace |
+|---|---|
+| `/olvidar` | Borra la conversación y empieza de cero |
+| `/salir` (o `Ctrl+C`) | Cierra Echo |
+
+Si pulsas `Ctrl+C` mientras responde, corta la respuesta sin cerrarse.
+
+La primera respuesta tarda unos segundos porque Ollama carga el modelo en memoria.
 
 ## Estructura del proyecto
 
 ```
+├── main.py                  punto de entrada (chat por texto)
+├── echo/
+│   ├── config.py            lee config.yaml + config.local.yaml
+│   └── brain.py             conexión con Ollama, personalidad e historial
 ├── config.yaml              ajustes por defecto (sin datos personales)
 ├── config.local.yaml        tus ajustes personales (no se sube)
 ├── requirements.txt         dependencias de Python
@@ -68,7 +88,7 @@ Todavía no disponible (llega en la Fase 1, primero por texto).
 ## Fases
 
 - [x] **Fase 0** – Preparar el entorno
-- [ ] **Fase 1** – Cerebro por texto
+- [x] **Fase 1** – Cerebro por texto
 - [ ] **Fase 2** – Herramientas
 - [ ] **Fase 3** – Oído y voz
 - [ ] **Fase 4** – Siempre escuchando
@@ -85,5 +105,6 @@ El hook `commit-msg` rechaza los mensajes que no cumplen el formato.
 - **`ollama` no se reconoce en la terminal tras instalarlo:** cierra y vuelve a abrir la terminal (o VS Code) para que se actualice el PATH.
 - **`py` usa una versión de Python demasiado nueva:** indica la versión al crear el entorno (`py -3.12 -m venv .venv`). Algunas librerías de voz pueden no soportar aún la versión más reciente.
 - **PowerShell no deja activar el entorno:** ejecuta `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` una vez.
+- **`[No puedo hablar con Ollama]`:** abre la aplicación Ollama (debe verse la llama junto al reloj).
 - **La primera respuesta del modelo tarda mucho:** es normal; la primera vez lo carga en memoria. Las siguientes son mucho más rápidas.
 - **Windows dice que la gráfica tiene 4 GB:** es una limitación de Windows al mostrarlo; usa `nvidia-smi` para ver la memoria real.

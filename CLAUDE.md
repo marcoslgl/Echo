@@ -136,6 +136,7 @@ echo/
 ├── main.py                    ← punto de entrada
 ├── echo/
 │   ├── __init__.py
+│   ├── config.py          ← carga config.yaml + config.local.yaml
 │   ├── brain.py           ← conexión con Ollama, historial y bucle de herramientas
 │   ├── ears.py            ← grabación + faster-whisper
 │   ├── wake.py            ← openWakeWord
@@ -179,10 +180,10 @@ echo/
 **Listo cuando:** puedo hablar con Qwen3 desde la terminal y el repositorio rechaza un commit con un mensaje mal escrito.
 
 ### Fase 1 – Cerebro por texto
-- [ ] `brain.py`: conectar con Ollama usando la librería `ollama` de Python.
-- [ ] Escribir el *system prompt* con la personalidad de Echo (educado, algo irónico, respuestas cortas porque se van a leer en voz alta, siempre en español).
-- [ ] Guardar el historial de la conversación para que recuerde lo dicho en la sesión.
-- [ ] `main.py`: bucle en la terminal donde escribo y Echo responde.
+- [x] `brain.py`: conectar con Ollama usando la librería `ollama` de Python.
+- [x] Escribir el *system prompt* con la personalidad de Echo (educado, algo irónico, respuestas cortas porque se van a leer en voz alta, siempre en español).
+- [x] Guardar el historial de la conversación para que recuerde lo dicho en la sesión.
+- [x] `main.py`: bucle en la terminal donde escribo y Echo responde.
 
 **Listo cuando:** puedo chatear con Echo por texto y mantiene el hilo.
 
@@ -402,9 +403,9 @@ Repositorio en GitHub: **privado**. Si algún día lo hago público, revisar ant
 - **Software instalado:** Python 3.12.10 (por defecto en `python`) y 3.14.7 (por defecto en `py`) · git 2.55 · Ollama 0.35.0 · pre-commit 4.6 (dentro de `.venv`)
 - **Entorno virtual:** `.venv` con Python 3.12
 - **Modelo elegido:** `qwen3:8b`. Cabe entero en la GPU (100 % GPU, ~5,6 GB) y responde en ~1 s una vez cargado.
-- **Fase actual:** Fase 0 – Preparar el entorno ✅ terminada
-- **Última tarea hecha:** primer commit `chore: configuración inicial del proyecto` (autor de git en este repo: mi usuario, email noreply de GitHub)
-- **Siguiente paso:** empezar la Fase 1 cuando yo lo diga. Pendiente opcional de la Fase 0: crear el repositorio privado en GitHub
+- **Fase actual:** Fase 1 – Cerebro por texto (rama `feat/cerebro`, pendiente de probar y fusionar)
+- **Última tarea hecha:** `echo/config.py`, `echo/brain.py` (personalidad, historial de 20 mensajes, respuestas en streaming sin modo *thinking*) y `main.py` (chat con `/olvidar` y `/salir`)
+- **Siguiente paso:** que yo lo pruebe; después fusionar `feat/cerebro` en `main`, etiquetar `v0.1.0` y esperar mi OK para la Fase 2. Pendiente opcional: repositorio privado en GitHub
 
 ## 9. Notas y problemas encontrados
 
@@ -417,3 +418,5 @@ _(Ir apuntando aquí errores, soluciones y cosas a recordar.)_
 - **El modelo se equivoca con datos concretos** (dijo que Madrid va 2 h por delante de Londres; es 1 h). Por eso la hora, el tiempo, etc. irán siempre por herramientas.
 - **Activar el entorno en PowerShell:** `.venv\Scripts\Activate.ps1`. Si da error de permisos: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
 - **PowerShell 5.1 y UTF-8:** `Set-Content -Encoding utf8` añade un BOM invisible al principio del archivo, y eso puede romper herramientas (p. ej. el hook de Conventional Commits). Para escribir archivos de texto, mejor el editor o Bash.
+- **Qwen3 y el modo *thinking*:** por defecto Qwen3 "piensa" antes de responder (más lento). En `brain.py` lo desactivamos con `think=False`.
+- **El modelo no siempre obedece el system prompt:** a veces acaba con una pregunta o cuela un emoji. Para la voz (Fase 3), limpiar emojis por código antes de leer.
