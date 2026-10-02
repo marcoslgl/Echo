@@ -28,9 +28,11 @@ def preguntar_si_no(pregunta: str) -> bool:
 
 def main() -> None:
     config = cargar_config()
+    # Ver qué herramienta usa Echo solo si lo activo en la configuración.
+    aviso = mostrar_herramienta if config.get("mostrar_herramientas") else None
     cerebro = Cerebro(
         config,
-        al_usar_herramienta=mostrar_herramienta,
+        al_usar_herramienta=aviso,
         confirmar=preguntar_si_no,
     )
 
