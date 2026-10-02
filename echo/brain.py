@@ -1,8 +1,11 @@
-"""El cerebro de Echo: habla con el modelo de Ollama y recuerda la conversación."""
+"""El cerebro de Echo: habla con el modelo de Ollama, recuerda la conversación
+y usa herramientas cuando las necesita."""
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 
-from ollama import Client
+from ollama import Client, Message
+
+from echo.tools import HERRAMIENTAS, ejecutar
 
 # Personalidad de Echo. Es lo primero que lee el modelo en cada petición.
 # Respuestas cortas y sin formato, porque en la Fase 3 se leerán en voz alta.
@@ -11,8 +14,10 @@ Eres Echo, el asistente personal por voz de {nombre}, inspirado en Jarvis de Iro
 La persona con la que hablas siempre es {nombre}.
 
 Qué puedes hacer:
-- De momento solo conversar. No puedes realizar acciones en el mundo ni en el
-  ordenador, así que no ofrezcas hacer cosas que no puedes hacer.
+- Tienes herramientas. Úsalas siempre que te pidan algo que una herramienta
+  pueda resolver, en vez de responder de memoria.
+- Si no tienes ninguna herramienta para lo que te piden, di que todavía no sabes
+  hacerlo. No ofrezcas hacer cosas que no puedes hacer.
 
 Cómo eres:
 - Educado y servicial, con un toque de ironía fina. Nunca borde.
@@ -27,55 +32,103 @@ Cómo respondes:
   como la hora, la fecha o el tiempo que hace.
 """
 
+# Cuántas veces seguidas puede pedir herramientas el modelo en una sola respuesta.
+# Evita que se quede en bucle llamando herramientas sin parar.
+MAX_RONDAS_HERRAMIENTAS = 5
+
 
 class Cerebro:
     """Mantiene la conversación con el modelo de lenguaje."""
 
-    def __init__(self, config: dict):
+    def __init__(
+        self,
+        config: dict,
+        al_usar_herramienta: Callable[[str, dict], None] | None = None,
+    ):
         cerebro = config["cerebro"]
         self.modelo = cerebro["modelo"]
         self.historial_max = cerebro.get("historial_max", 20)
         self.cliente = Client(host=cerebro["host"])
 
+        # Función opcional para avisar cuando se usa una herramienta
+        # (main.py la usa para mostrarlo en pantalla).
+        self.al_usar_herramienta = al_usar_herramienta
+
         # Si no hay nombre configurado, Echo se dirige a "el usuario".
         nombre = config.get("usuario", {}).get("nombre") or "el usuario"
         self.system_prompt = PERSONALIDAD.format(nombre=nombre)
 
-        # Historial: lista de mensajes {"role": "user"/"assistant", "content": ...}
-        self.historial: list[dict] = []
+        # Historial: lista de mensajes (míos, de Echo y resultados de herramientas).
+        self.historial: list[dict | Message] = []
+
+    def _mensajes_para_el_modelo(self) -> list:
+        """La personalidad + los últimos mensajes del historial.
+
+        El recorte siempre empieza en un mensaje mío, para no dejar el
+        resultado de una herramienta sin la pregunta que lo provocó.
+        """
+        recientes = self.historial[-self.historial_max :]
+        while recientes and recientes[0]["role"] != "user":
+            recientes = recientes[1:]
+        return [{"role": "system", "content": self.system_prompt}, *recientes]
 
     def pensar(self, texto: str) -> Iterator[str]:
         """Envía mi mensaje al modelo y devuelve la respuesta a trozos.
 
-        Es un generador: va soltando la respuesta según el modelo la escribe,
-        en vez de esperar a que termine. Así se ve aparecer en pantalla.
+        Es un generador: va soltando la respuesta según el modelo la escribe.
+        Si el modelo pide herramientas, las ejecuta y vuelve a preguntarle.
         """
+        # Para poder deshacer todo si algo falla a mitad.
+        inicio = len(self.historial)
         self.historial.append({"role": "user", "content": texto})
 
-        # Lo que recibe el modelo: la personalidad + los últimos mensajes.
-        mensajes = [{"role": "system", "content": self.system_prompt}]
-        mensajes += self.historial[-self.historial_max :]
-
-        respuesta = ""
         try:
-            trozos = self.cliente.chat(
-                model=self.modelo,
-                messages=mensajes,
-                stream=True,  # recibir la respuesta poco a poco
-                think=False,  # sin "pensar en voz alta": responde mucho más rápido
-            )
-            for trozo in trozos:
-                texto_trozo = trozo.message.content
-                respuesta += texto_trozo
-                yield texto_trozo
-        except BaseException:
-            # Si algo falla (Ollama apagado, Ctrl+C...), quitamos mi mensaje
-            # para que el historial no se quede con una pregunta sin respuesta.
-            self.historial.pop()
-            raise
+            for _ in range(MAX_RONDAS_HERRAMIENTAS):
+                respuesta = ""
+                llamadas = []  # herramientas que pide el modelo en esta ronda
 
-        # Guardamos la respuesta completa para que la recuerde después.
-        self.historial.append({"role": "assistant", "content": respuesta})
+                trozos = self.cliente.chat(
+                    model=self.modelo,
+                    messages=self._mensajes_para_el_modelo(),
+                    tools=list(HERRAMIENTAS.values()),
+                    stream=True,  # recibir la respuesta poco a poco
+                    think=False,  # sin "pensar en voz alta": responde más rápido
+                )
+                for trozo in trozos:
+                    if trozo.message.content:
+                        respuesta += trozo.message.content
+                        yield trozo.message.content
+                    if trozo.message.tool_calls:
+                        llamadas += trozo.message.tool_calls
+
+                # Guardamos lo que ha dicho/pedido el modelo.
+                self.historial.append(
+                    Message(
+                        role="assistant", content=respuesta, tool_calls=llamadas or None
+                    )
+                )
+
+                # Si no ha pedido herramientas, ya tenemos la respuesta final.
+                if not llamadas:
+                    return
+
+                # Ejecutamos cada herramienta y le damos el resultado al modelo.
+                for llamada in llamadas:
+                    nombre = llamada.function.name
+                    argumentos = dict(llamada.function.arguments or {})
+                    if self.al_usar_herramienta:
+                        self.al_usar_herramienta(nombre, argumentos)
+                    resultado = ejecutar(nombre, argumentos)
+                    self.historial.append(
+                        {"role": "tool", "content": resultado, "tool_name": nombre}
+                    )
+
+            yield "Perdona, me he liado usando herramientas. ¿Me lo repites de otra forma?"
+        except BaseException:
+            # Si algo falla (Ollama apagado, Ctrl+C...), deshacemos esta pregunta
+            # para que el historial no se quede a medias.
+            del self.historial[inicio:]
+            raise
 
     def olvidar(self) -> None:
         """Borra la conversación y empieza de cero."""

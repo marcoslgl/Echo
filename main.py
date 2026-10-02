@@ -12,9 +12,14 @@ from echo.config import cargar_config
 AYUDA = "Escribe tu mensaje. Comandos: /olvidar (empezar de cero), /salir."
 
 
+def mostrar_herramienta(nombre: str, argumentos: dict) -> None:
+    """Muestra en pantalla qué herramienta usa Echo (útil para aprender y depurar)."""
+    print(f"[herramienta: {nombre} {argumentos or ''}] ", end="", flush=True)
+
+
 def main() -> None:
     config = cargar_config()
-    cerebro = Cerebro(config)
+    cerebro = Cerebro(config, al_usar_herramienta=mostrar_herramienta)
 
     print(f"Echo listo (modelo {cerebro.modelo}). {AYUDA}\n")
 
