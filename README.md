@@ -24,6 +24,7 @@ Por ahora, por texto en la terminal:
 | Qué suena | "¿Qué canción es esta?" |
 | Temporizadores | "Pon un temporizador de 10 minutos para la pasta" |
 | Recordatorios | "Recuérdame mañana a las 10 llamar al médico", "¿Qué recordatorios tengo?", "Borra el del médico" (pide confirmación) |
+| Agenda | "Apunta que tengo examen de física el 15 de octubre a las 9", "¿Qué tengo esta semana?", "¿Cuándo es el examen?" |
 | Spotify | "Pon Scarface de James Gabarres", "Pon música de Camin", "Pon mi playlist de gym", "Pon mis me gusta", "Añade Santo a la cola" (necesita configurarlo, ver abajo) |
 | Volumen | "Sube el volumen", "Ponlo al 30 %", "Silencia el ordenador", "Activa el sonido" |
 
@@ -32,6 +33,10 @@ Además recuerda lo dicho durante la sesión y sabe la fecha de hoy.
 Los recordatorios se guardan en `data/recordatorios.json` (no se sube a git) y sobreviven
 aunque cierres Echo: si tocaba avisar con Echo cerrado, te avisa al abrirlo. El aviso sale
 en el chat, con un sonido y con una notificación de Windows.
+
+La agenda se guarda en `data/agenda.json` (no se sube a git). A diferencia de un recordatorio,
+un evento no avisa por sí solo: se consulta. Al apuntar uno con hora, Echo pregunta si
+quieres un aviso antes (`agenda.aviso_minutos_antes` en la configuración, 60 por defecto).
 
 **Acciones peligrosas:** Echo pregunta `(s/n)` y solo sigue si respondes que sí.
 Al cerrar un programa, primero lo intenta por las buenas sin preguntar (si hay algo
@@ -157,6 +162,7 @@ La primera respuesta tarda unos segundos porque Ollama carga el modelo en memori
 │   ├── config.py            lee config.yaml + config.local.yaml
 │   ├── brain.py             conexión con Ollama, personalidad, historial y herramientas
 │   ├── notificar.py         sonido y notificación de Windows para los avisos
+│   ├── fechas.py            cálculo de fechas compartido ("el lunes", "mañana"...)
 │   └── tools/               herramientas (una por archivo, con @herramienta;
 │                            las peligrosas, además, con @requiere_confirmacion)
 ├── config.yaml              ajustes por defecto (sin datos personales)

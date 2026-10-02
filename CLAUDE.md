@@ -140,6 +140,7 @@ echo/
 │   ├── config.py          ← carga config.yaml + config.local.yaml
 │   ├── brain.py           ← conexión con Ollama, historial y bucle de herramientas
 │   ├── notificar.py       ← sonido y notificación de Windows para los avisos
+│   ├── fechas.py          ← cálculo de fechas compartido (lo hace el código, no el modelo)
 │   ├── ears.py            ← grabación + faster-whisper
 │   ├── wake.py            ← openWakeWord
 │   ├── voice.py           ← Piper TTS
@@ -157,6 +158,7 @@ echo/
 │       ├── weather.py     ← tiempo con Open-Meteo
 │       ├── media.py       ← play/pausa, siguiente canción
 │       ├── reminders.py   ← temporizadores y recordatorios
+│       ├── agenda.py      ← agenda: exámenes, citas...
 │       └── notes.py       ← notas rápidas
 ├── models/                    ← modelos de voz y de activación (NO se suben)
 ├── data/                      ← notas, recordatorios, memoria (NO se sube)
@@ -202,7 +204,7 @@ echo/
   - [x] Controlar la música: reproducir, pausar, siguiente, anterior, desde el principio, aleatorio y repetir, y qué suena (panel multimedia de Windows con `winrt`). Volumen: subir, bajar, fijar %, silenciar y activar (teclas de volumen).
   - [x] Spotify (API, Premium): poner canción, artista, álbum, playlist o mis me gusta, y añadir a la cola (`tools/spotify.py`).
   - [x] Temporizadores y recordatorios (`tools/reminders.py` + `notificar.py`): guardados en `data/recordatorios.json`, avisan en el chat, con sonido y con notificación de Windows; borrar pide confirmación.
-  - [ ] Agenda / calendario (exámenes, citas médicas...): guardada en `data/agenda.json` (no se sube), con herramientas para añadir, consultar por rango de fechas y borrar (con confirmación). No se mete entera en el contexto: el modelo consulta solo lo que necesita.
+  - [x] Agenda / calendario (exámenes, citas médicas...): guardada en `data/agenda.json` (no se sube), con herramientas para añadir, consultar por periodo, buscar y borrar (con confirmación). No se mete entera en el contexto: el modelo consulta solo lo que necesita. Al añadir con hora, pregunta si quiero un aviso antes.
   - [ ] Notas rápidas.
 - [x] Sistema de confirmación para acciones sensibles (`@requiere_confirmacion`; sin confirmación, no se ejecuta).
   - [x] Cerrar programas de la lista blanca: primero por las buenas sin preguntar; si no se cierra, la herramienta pregunta si forzarlo (`preguntar_al_usuario`).
@@ -410,8 +412,8 @@ Repositorio en GitHub: **privado**. Si algún día lo hago público, revisar ant
 - **Entorno virtual:** `.venv` con Python 3.12
 - **Modelo elegido:** `qwen3:8b`. Cabe entero en la GPU (100 % GPU, ~5,6 GB) y responde en ~1 s una vez cargado.
 - **Fase actual:** Fase 2 – Herramientas (la base ya está fusionada en `main`; cada herramienta nueva irá en su propia rama)
-- **Última tarea hecha:** temporizadores y recordatorios; contexto del modelo ampliado a 8192. Antes: Spotify con la API oficial; música y volumen (`tools/media.py`); cerrar programas sin confirmación salvo para forzar, y el tiempo con Open-Meteo. Probado el "Listo cuando" de la Fase 2 con Steam en vez de Spotify: "abre Steam y dime qué tiempo hace mañana" funciona
-- **Siguiente paso:** agenda y notas. Pendiente opcional: repositorio privado en GitHub
+- **Última tarea hecha:** agenda (`tools/agenda.py`) y utilidades de fechas compartidas (`echo/fechas.py`). Antes: temporizadores y recordatorios; contexto ampliado a 8192; Spotify con la API oficial; música y volumen (`tools/media.py`); cerrar programas sin confirmación salvo para forzar, y el tiempo con Open-Meteo. Probado el "Listo cuando" de la Fase 2 con Steam en vez de Spotify: "abre Steam y dime qué tiempo hace mañana" funciona
+- **Siguiente paso:** notas rápidas (última herramienta de la Fase 2) y etiquetar `v0.2.0`. Pendiente opcional: repositorio privado en GitHub
 
 ## 9. Notas y problemas encontrados
 
