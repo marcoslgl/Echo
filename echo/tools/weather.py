@@ -92,7 +92,7 @@ def _nombre_del_dia(fecha_iso: str, hoy: date) -> str:
 
 @herramienta
 def consultar_tiempo(ciudad: str = "", dias: int = 1) -> str:
-    """Da el tiempo actual y el pronóstico de los próximos días. Úsala siempre que pregunten por el tiempo, la temperatura, la lluvia o si hace frío o calor.
+    """Da el tiempo actual y el pronóstico de los próximos días. Úsala siempre que pregunten por el tiempo, la temperatura, la lluvia o si hace frío o calor. Del resultado, cuenta SOLO el momento por el que preguntan (ahora, hoy, mañana...), no todos los días.
 
     Args:
         ciudad: Ciudad por la que preguntan. Déjalo vacío ("") si no dicen ninguna.
@@ -147,3 +147,12 @@ def consultar_tiempo(ciudad: str = "", dias: int = 1) -> str:
             f"{lluvia if lluvia is not None else 0} % de probabilidad de lluvia."
         )
     return "\n".join(lineas)
+
+
+# El modelo solo ve el docstring: le decimos cuál es mi ciudad para que no se
+# invente otra (llegó a poner "Madrid"). Se lee de la configuración al arrancar.
+if CIUDAD_POR_DEFECTO:
+    consultar_tiempo.__doc__ = consultar_tiempo.__doc__.replace(
+        'Déjalo vacío ("") si no dicen ninguna.',
+        f'Déjalo vacío ("") si no dicen ninguna: se usará la del usuario, {CIUDAD_POR_DEFECTO}.',
+    )
