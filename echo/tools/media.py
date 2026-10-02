@@ -204,7 +204,7 @@ def _quitar_silencio() -> None:
 
 
 @herramienta
-def ajustar_volumen(accion: str, porcentaje: int) -> str:
+def ajustar_volumen(accion: str, porcentaje: int = 0) -> str:
     """Cambia el volumen general del ordenador: subir, bajar, ponerlo a un porcentaje, silenciarlo o quitar el silencio.
 
     Args:

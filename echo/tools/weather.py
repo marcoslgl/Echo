@@ -91,7 +91,7 @@ def _nombre_del_dia(fecha_iso: str, hoy: date) -> str:
 
 
 @herramienta
-def consultar_tiempo(ciudad: str, dias: int) -> str:
+def consultar_tiempo(ciudad: str = "", dias: int = 1) -> str:
     """Da el tiempo actual y el pronóstico de los próximos días. Úsala siempre que pregunten por el tiempo, la temperatura, la lluvia o si hace frío o calor.
 
     Args:

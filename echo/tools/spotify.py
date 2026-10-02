@@ -120,7 +120,7 @@ def _describir(elemento: dict, tipo: str) -> str:
 
 
 @herramienta
-def poner_en_spotify(busqueda: str, tipo: str) -> str:
+def poner_en_spotify(busqueda: str = "", tipo: str = "cancion") -> str:
     """Pone en Spotify una canción, un artista, un álbum o una playlist concretos, o mis canciones que me gustan. Úsala cuando digan QUÉ quieren escuchar. Para pausar, pasar de canción o reanudar sin decir qué, usa controlar_musica.
 
     Args:
