@@ -151,7 +151,7 @@ echo/
 │       ├── __init__.py    ← registro de herramientas
 │       ├── system.py      ← hora, fecha, CPU, RAM, batería, volumen
 │       ├── apps.py        ← abrir programas y webs
-│       ├── cerrar.py      ← cerrar programas (con confirmación)
+│       ├── cerrar.py      ← cerrar programas (forzar, con confirmación)
 │       ├── web.py         ← búsquedas en internet
 │       ├── weather.py     ← tiempo con Open-Meteo
 │       ├── media.py       ← play/pausa, siguiente canción
@@ -203,7 +203,7 @@ echo/
   - [ ] Agenda / calendario (exámenes, citas médicas...): guardada en `data/agenda.json` (no se sube), con herramientas para añadir, consultar por rango de fechas y borrar (con confirmación). No se mete entera en el contexto: el modelo consulta solo lo que necesita.
   - [ ] Notas rápidas.
 - [x] Sistema de confirmación para acciones sensibles (`@requiere_confirmacion`; sin confirmación, no se ejecuta).
-  - [x] Cerrar programas de la lista blanca (con confirmación; forzar requiere otra confirmación).
+  - [x] Cerrar programas de la lista blanca: primero por las buenas sin preguntar; si no se cierra, la herramienta pregunta si forzarlo (`preguntar_al_usuario`).
 
 **Listo cuando:** por texto le digo "abre Spotify y dime qué tiempo hace mañana" y lo hace.
 
@@ -408,7 +408,7 @@ Repositorio en GitHub: **privado**. Si algún día lo hago público, revisar ant
 - **Entorno virtual:** `.venv` con Python 3.12
 - **Modelo elegido:** `qwen3:8b`. Cabe entero en la GPU (100 % GPU, ~5,6 GB) y responde en ~1 s una vez cargado.
 - **Fase actual:** Fase 2 – Herramientas (la base ya está fusionada en `main`; cada herramienta nueva irá en su propia rama)
-- **Última tarea hecha:** el tiempo con Open-Meteo (`tools/weather.py`, sin dependencias nuevas). Probado el "Listo cuando" de la Fase 2 con Steam en vez de Spotify: "abre Steam y dime qué tiempo hace mañana" funciona
+- **Última tarea hecha:** cerrar programas sin pedir confirmación para el cierre normal; solo pregunta si hay que forzarlo. Antes: el tiempo con Open-Meteo (`tools/weather.py`, sin dependencias nuevas). Probado el "Listo cuando" de la Fase 2 con Steam en vez de Spotify: "abre Steam y dime qué tiempo hace mañana" funciona
 - **Siguiente paso:** música, recordatorios, agenda y notas. Pendiente opcional: repositorio privado en GitHub
 
 ## 9. Notas y problemas encontrados

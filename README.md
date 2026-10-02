@@ -15,7 +15,7 @@ Por ahora, por texto en la terminal:
 | Fecha y hora | "¿Qué hora es?", "¿Qué día es hoy?" |
 | Estado del ordenador | "¿Cómo va el ordenador?", "¿Cuánta batería me queda?" |
 | Abrir programas | "Abre la calculadora", "Abre Steam" (lista `aplicaciones` + accesos directos del escritorio) |
-| Cerrar programas | "Cierra Discord" (pide confirmación; si no se cierra por las buenas, puede forzarlo con otra confirmación) |
+| Cerrar programas | "Cierra Discord" (como pulsar la X; si no se cierra, te pregunta si forzarlo) |
 | Abrir webs | "Abre youtube" (solo direcciones http/https) |
 | Buscar en internet | "¿Quién ganó el último Mundial?", "¿Cuánto mide la torre Eiffel?" |
 | Noticias | "¿Qué noticias hay sobre inteligencia artificial?" |
@@ -23,8 +23,10 @@ Por ahora, por texto en la terminal:
 
 Además recuerda lo dicho durante la sesión y sabe la fecha de hoy.
 
-**Acciones peligrosas:** antes de cerrar un programa (y en el futuro, borrar o enviar algo),
-Echo pregunta `(s/n)` y solo lo hace si respondes que sí. Nunca cierra el Explorador de Windows.
+**Acciones peligrosas:** Echo pregunta `(s/n)` y solo sigue si respondes que sí.
+Al cerrar un programa, primero lo intenta por las buenas sin preguntar (si hay algo
+sin guardar, el propio programa te lo pregunta). Solo si no se cierra te pregunta si
+lo cierra a la fuerza. Nunca cierra el Explorador de Windows.
 
 Para ver qué herramienta usa Echo en cada respuesta, pon `mostrar_herramientas: true`
 en `config.local.yaml`.
