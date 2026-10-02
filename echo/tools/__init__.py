@@ -8,6 +8,8 @@ Cómo escribir una herramienta (en su propio archivo dentro de echo/tools/):
 - Docstring claro: la primera línea dice qué hace y cuándo usarla.
 - Parámetros con tipo (str, int...) y explicados en la sección "Args:".
 - Devuelve siempre un texto (str) con el resultado, que leerá el modelo.
+- Si la acción es peligrosa (cerrar, borrar, enviar...), añade también
+  @requiere_confirmacion para que Echo me pregunte antes de hacerla.
 """
 
 from collections.abc import Callable
@@ -22,8 +24,31 @@ def herramienta(funcion: Callable[..., str]) -> Callable[..., str]:
     return funcion
 
 
-def ejecutar(nombre: str, argumentos: dict) -> str:
+def requiere_confirmacion(pregunta: Callable[..., str]):
+    """Decorador que marca una herramienta como peligrosa.
+
+    'pregunta' recibe los mismos argumentos que la herramienta y devuelve la
+    pregunta que se me hará, por ejemplo: lambda nombre: f"¿Cierro {nombre}?"
+    Se pone DEBAJO de @herramienta.
+    """
+
+    def marcar(funcion: Callable[..., str]) -> Callable[..., str]:
+        funcion.pregunta_confirmacion = pregunta
+        return funcion
+
+    return marcar
+
+
+def ejecutar(
+    nombre: str,
+    argumentos: dict,
+    confirmar: Callable[[str], bool] | None = None,
+) -> str:
     """Ejecuta la herramienta que pide el modelo y devuelve el resultado como texto.
+
+    'confirmar' es la función que me pregunta sí o no (la pone main.py).
+    Si la herramienta es peligrosa y no la confirmo, NO se ejecuta. Si no hay
+    forma de preguntarme (confirmar es None), tampoco: ante la duda, no se hace.
 
     Si algo sale mal, no rompemos el programa: devolvemos el error como texto
     para que el modelo se lo pueda explicar al usuario.
@@ -32,6 +57,11 @@ def ejecutar(nombre: str, argumentos: dict) -> str:
     if funcion is None:
         return f"Error: no existe ninguna herramienta llamada '{nombre}'."
     try:
+        pregunta = getattr(funcion, "pregunta_confirmacion", None)
+        if pregunta is not None and (
+            confirmar is None or not confirmar(pregunta(**argumentos))
+        ):
+            return "Acción cancelada: el usuario no la ha confirmado. No la repitas."
         return str(funcion(**argumentos))
     except Exception as error:  # noqa: BLE001 (a propósito: una herramienta nunca debe tumbar a Echo)
         return f"Error al ejecutar '{nombre}': {error}"

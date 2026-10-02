@@ -49,6 +49,7 @@ class Cerebro:
         self,
         config: dict,
         al_usar_herramienta: Callable[[str, dict], None] | None = None,
+        confirmar: Callable[[str], bool] | None = None,
     ):
         cerebro = config["cerebro"]
         self.modelo = cerebro["modelo"]
@@ -58,6 +59,10 @@ class Cerebro:
         # Función opcional para avisar cuando se usa una herramienta
         # (main.py la usa para mostrarlo en pantalla).
         self.al_usar_herramienta = al_usar_herramienta
+
+        # Función que me pregunta sí/no antes de una acción peligrosa.
+        # Sin ella, las acciones peligrosas nunca se ejecutan.
+        self.confirmar = confirmar
 
         # Si no hay nombre configurado, Echo se dirige a "el usuario".
         nombre = config.get("usuario", {}).get("nombre") or "el usuario"
@@ -128,7 +133,7 @@ class Cerebro:
                     argumentos = dict(llamada.function.arguments or {})
                     if self.al_usar_herramienta:
                         self.al_usar_herramienta(nombre, argumentos)
-                    resultado = ejecutar(nombre, argumentos)
+                    resultado = ejecutar(nombre, argumentos, self.confirmar)
                     self.historial.append(
                         {"role": "tool", "content": resultado, "tool_name": nombre}
                     )

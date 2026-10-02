@@ -17,9 +17,22 @@ def mostrar_herramienta(nombre: str, argumentos: dict) -> None:
     print(f"[herramienta: {nombre} {argumentos or ''}] ", end="", flush=True)
 
 
+def preguntar_si_no(pregunta: str) -> bool:
+    """Me pregunta sí o no en la terminal antes de una acción peligrosa."""
+    try:
+        respuesta = input(f"\n>>> {pregunta} (s/n): ")
+    except (KeyboardInterrupt, EOFError):
+        return False  # ante la duda, no
+    return respuesta.strip().lower() in ("s", "si", "sí", "vale", "ok")
+
+
 def main() -> None:
     config = cargar_config()
-    cerebro = Cerebro(config, al_usar_herramienta=mostrar_herramienta)
+    cerebro = Cerebro(
+        config,
+        al_usar_herramienta=mostrar_herramienta,
+        confirmar=preguntar_si_no,
+    )
 
     print(f"Echo listo (modelo {cerebro.modelo}). {AYUDA}\n")
 
