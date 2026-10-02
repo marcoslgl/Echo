@@ -8,6 +8,8 @@ from ollama import ResponseError
 
 from echo.brain import Cerebro
 from echo.config import cargar_config
+from echo.notificar import notificar
+from echo.tools.reminders import iniciar_avisos
 
 AYUDA = "Escribe tu mensaje. Comandos: /olvidar (empezar de cero), /salir."
 
@@ -26,6 +28,13 @@ def preguntar_si_no(pregunta: str) -> bool:
     return respuesta.strip().lower() in ("s", "si", "sí", "vale", "ok")
 
 
+def avisar(texto: str) -> None:
+    """Avisa de un recordatorio o temporizador: en el chat, con sonido y con
+    una notificación de Windows (por si la ventana de Echo está minimizada)."""
+    print(f"\n\n*** AVISO: {texto} ***\n\nTú: ", end="", flush=True)
+    notificar("Echo", texto)
+
+
 def main() -> None:
     config = cargar_config()
     # Ver qué herramienta usa Echo solo si lo activo en la configuración.
@@ -37,6 +46,9 @@ def main() -> None:
     )
 
     print(f"Echo listo (modelo {cerebro.modelo}). {AYUDA}\n")
+
+    # Hilo en segundo plano que avisa de recordatorios y temporizadores.
+    iniciar_avisos(avisar)
 
     while True:
         try:
