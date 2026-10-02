@@ -188,16 +188,17 @@ echo/
 **Listo cuando:** puedo chatear con Echo por texto y mantiene el hilo.
 
 ### Fase 2 – Herramientas (las "manos")
-- [ ] Crear el sistema de registro de herramientas en `tools/__init__.py`.
-- [ ] Implementar el bucle de *tool calling*: el modelo pide una herramienta → la ejecutamos → le damos el resultado → responde.
+- [x] Crear el sistema de registro de herramientas en `tools/__init__.py`.
+- [x] Implementar el bucle de *tool calling*: el modelo pide una herramienta → la ejecutamos → le damos el resultado → responde.
 - [ ] Primeras herramientas:
-  - [ ] Hora y fecha.
-  - [ ] Estado del ordenador (CPU, RAM, batería).
-  - [ ] Abrir programas y páginas web.
+  - [x] Hora y fecha.
+  - [x] Estado del ordenador (CPU, RAM, batería).
+  - [x] Abrir programas y páginas web.
   - [ ] Buscar en internet y resumir resultados.
   - [ ] El tiempo en mi ciudad.
   - [ ] Controlar la música (play/pausa, siguiente, anterior).
   - [ ] Temporizadores y recordatorios.
+  - [ ] Agenda / calendario (exámenes, citas médicas...): guardada en `data/agenda.json` (no se sube), con herramientas para añadir, consultar por rango de fechas y borrar (con confirmación). No se mete entera en el contexto: el modelo consulta solo lo que necesita.
   - [ ] Notas rápidas.
 - [ ] Sistema de confirmación para acciones sensibles.
 
@@ -403,9 +404,9 @@ Repositorio en GitHub: **privado**. Si algún día lo hago público, revisar ant
 - **Software instalado:** Python 3.12.10 (por defecto en `python`) y 3.14.7 (por defecto en `py`) · git 2.55 · Ollama 0.35.0 · pre-commit 4.6 (dentro de `.venv`)
 - **Entorno virtual:** `.venv` con Python 3.12
 - **Modelo elegido:** `qwen3:8b`. Cabe entero en la GPU (100 % GPU, ~5,6 GB) y responde en ~1 s una vez cargado.
-- **Fase actual:** Fase 1 – Cerebro por texto ✅ terminada (`v0.1.0`)
-- **Última tarea hecha:** `echo/config.py`, `echo/brain.py` (personalidad, historial de 20 mensajes, respuestas en streaming sin modo *thinking*) y `main.py` (chat con `/olvidar` y `/salir`)
-- **Siguiente paso:** empezar la Fase 2 (herramientas) cuando yo lo diga. Pendiente opcional: repositorio privado en GitHub
+- **Fase actual:** Fase 2 – Herramientas (rama `feat/herramientas-base`)
+- **Última tarea hecha:** registro de herramientas, bucle de *tool calling*, y herramientas de fecha/hora, estado del ordenador y abrir programas/webs (lista blanca `aplicaciones` en la config)
+- **Siguiente paso:** buscar en internet (ddgs), el tiempo (Open-Meteo), música, recordatorios, agenda, notas y sistema de confirmación. Pendiente opcional: repositorio privado en GitHub
 
 ## 9. Notas y problemas encontrados
 
@@ -420,3 +421,5 @@ _(Ir apuntando aquí errores, soluciones y cosas a recordar.)_
 - **PowerShell 5.1 y UTF-8:** `Set-Content -Encoding utf8` añade un BOM invisible al principio del archivo, y eso puede romper herramientas (p. ej. el hook de Conventional Commits). Para escribir archivos de texto, mejor el editor o Bash.
 - **Qwen3 y el modo *thinking*:** por defecto Qwen3 "piensa" antes de responder (más lento). En `brain.py` lo desactivamos con `think=False`.
 - **El modelo no siempre obedece el system prompt:** a veces acaba con una pregunta o cuela un emoji. Para la voz (Fase 3), limpiar emojis por código antes de leer.
+- **Herramientas y docstrings:** la librería `ollama` convierte la función en la descripción que ve el modelo a partir del docstring (primera línea + sección `Args:`). Ojo: marca como obligatorios incluso los parámetros con valor por defecto.
+- **Ruff y `noqa`:** ruff borra los `# noqa` de reglas que no están activadas; las explicaciones van en comentarios normales.

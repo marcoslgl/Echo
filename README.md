@@ -4,12 +4,32 @@ Asistente personal por voz para el ordenador, en español, inspirado en Jarvis.
 Funciona **100 % en local y gratis**: escucha "Hey Echo", entiende lo que dices,
 usa herramientas (abrir programas, buscar en internet, el tiempo...) y responde hablando.
 
-> **Estado:** en desarrollo. Fase 1: ya se puede chatear con Echo por texto en la terminal.
+> **Estado:** en desarrollo. Fase 2: chat por texto con las primeras herramientas.
 
 ## Qué sabe hacer
 
-De momento, conversar por texto y recordar lo dicho durante la sesión.
-Las herramientas (hora, tiempo, abrir programas...) llegarán en la Fase 2.
+Por ahora, por texto en la terminal:
+
+| Herramienta | Ejemplo |
+|---|---|
+| Fecha y hora | "¿Qué hora es?", "¿Qué día es hoy?" |
+| Estado del ordenador | "¿Cómo va el ordenador?", "¿Cuánta batería me queda?" |
+| Abrir programas | "Abre la calculadora" (solo los de la lista `aplicaciones`) |
+| Abrir webs | "Abre youtube" (solo direcciones http/https) |
+
+Además recuerda lo dicho durante la sesión.
+
+### Programas y navegador
+
+Echo solo abre los programas de la lista blanca `aplicaciones`. Para añadir los tuyos,
+ponlos en `config.local.yaml` (se suman a los de `config.yaml`):
+
+```yaml
+aplicaciones:
+  chrome: chrome              # nombre con el que lo pides: programa a abrir
+  discord: "discord:"         # también vale un protocolo
+navegador: chrome             # navegador para las webs (vacío = el del sistema)
+```
 
 ## Requisitos
 
@@ -76,7 +96,8 @@ La primera respuesta tarda unos segundos porque Ollama carga el modelo en memori
 ├── main.py                  punto de entrada (chat por texto)
 ├── echo/
 │   ├── config.py            lee config.yaml + config.local.yaml
-│   └── brain.py             conexión con Ollama, personalidad e historial
+│   ├── brain.py             conexión con Ollama, personalidad, historial y herramientas
+│   └── tools/               herramientas (una por archivo, con @herramienta)
 ├── config.yaml              ajustes por defecto (sin datos personales)
 ├── config.local.yaml        tus ajustes personales (no se sube)
 ├── requirements.txt         dependencias de Python
