@@ -39,4 +39,4 @@ def ejecutar(nombre: str, argumentos: dict) -> str:
 
 # Importamos cada archivo de herramientas para que se registren.
 # Van al final porque esos archivos usan el decorador definido arriba.
-from echo.tools import apps, system  # noqa: F401
+from echo.tools import apps, system, web  # noqa: F401
