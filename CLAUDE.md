@@ -134,6 +134,7 @@ echo/
 ├── config.yaml                ← ajustes por defecto, sin datos personales
 ├── config.local.yaml          ← mis ajustes personales (NO se sube)
 ├── main.py                    ← punto de entrada
+├── iniciar_echo.bat           ← lanzador para Windows (doble clic)
 ├── echo/
 │   ├── __init__.py
 │   ├── config.py          ← carga config.yaml + config.local.yaml
@@ -150,6 +151,7 @@ echo/
 │       ├── __init__.py    ← registro de herramientas
 │       ├── system.py      ← hora, fecha, CPU, RAM, batería, volumen
 │       ├── apps.py        ← abrir programas y webs
+│       ├── cerrar.py      ← cerrar programas (con confirmación)
 │       ├── web.py         ← búsquedas en internet
 │       ├── weather.py     ← tiempo con Open-Meteo
 │       ├── media.py       ← play/pausa, siguiente canción
@@ -200,7 +202,8 @@ echo/
   - [ ] Temporizadores y recordatorios.
   - [ ] Agenda / calendario (exámenes, citas médicas...): guardada en `data/agenda.json` (no se sube), con herramientas para añadir, consultar por rango de fechas y borrar (con confirmación). No se mete entera en el contexto: el modelo consulta solo lo que necesita.
   - [ ] Notas rápidas.
-- [ ] Sistema de confirmación para acciones sensibles.
+- [x] Sistema de confirmación para acciones sensibles (`@requiere_confirmacion`; sin confirmación, no se ejecuta).
+  - [x] Cerrar programas de la lista blanca (con confirmación; forzar requiere otra confirmación).
 
 **Listo cuando:** por texto le digo "abre Spotify y dime qué tiempo hace mañana" y lo hace.
 
@@ -405,8 +408,8 @@ Repositorio en GitHub: **privado**. Si algún día lo hago público, revisar ant
 - **Entorno virtual:** `.venv` con Python 3.12
 - **Modelo elegido:** `qwen3:8b`. Cabe entero en la GPU (100 % GPU, ~5,6 GB) y responde en ~1 s una vez cargado.
 - **Fase actual:** Fase 2 – Herramientas (la base ya está fusionada en `main`; cada herramienta nueva irá en su propia rama)
-- **Última tarea hecha:** búsqueda en internet y de noticias con ddgs (rama `feat/busqueda-web`); la fecha de hoy va en el system prompt
-- **Siguiente paso:** el tiempo (Open-Meteo), música, recordatorios, agenda, notas y sistema de confirmación. Pendiente opcional: repositorio privado en GitHub
+- **Última tarea hecha:** abrir accesos directos del escritorio; lanzador `iniciar_echo.bat` (+ acceso directo "Echo" en el escritorio); sistema de confirmación y cerrar programas
+- **Siguiente paso:** el tiempo (Open-Meteo), música, recordatorios, agenda y notas. Pendiente opcional: repositorio privado en GitHub
 
 ## 9. Notas y problemas encontrados
 
@@ -425,3 +428,5 @@ _(Ir apuntando aquí errores, soluciones y cosas a recordar.)_
 - **Ruff y `noqa`:** ruff borra los `# noqa` de reglas que no están activadas; las explicaciones van en comentarios normales.
 - **El modelo no sabe qué día es:** sin la fecha en el system prompt, asume el año de sus datos de entrenamiento (buscaba "Mundial 2022" en 2026). Por eso `brain.py` añade la fecha de hoy (solo la fecha, para que el inicio del prompt no cambie cada minuto).
 - **Alucinaciones con herramientas:** si los resultados no traen el dato, el modelo tiende a rellenarlo de memoria (se inventó la final del Mundial 2026 copiando la de 2022). Mitigado con una regla en el system prompt y docstrings que dicen cuándo usar cada búsqueda. Comprobar siempre las respuestas con datos concretos.
+- **Cerrar programas en Windows:** el nombre del proceso no siempre coincide con el del programa (VS Code = `Code.exe`, calculadora = `CalculatorApp.exe`). `cerrar.py` lee a qué apunta cada `.lnk` con PowerShell (`WScript.Shell`) y compara con `psutil`. Discord, Steam, etc. se esconden junto al reloj en vez de cerrarse con la X.
+- **Barras invertidas en scripts:** al escribir rutas de Windows desde bash + Python, `\a` se convirtió en un carácter invisible. Para editar texto con rutas, usar un script en archivo o el editor.

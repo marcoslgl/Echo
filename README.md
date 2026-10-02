@@ -14,18 +14,31 @@ Por ahora, por texto en la terminal:
 |---|---|
 | Fecha y hora | "¿Qué hora es?", "¿Qué día es hoy?" |
 | Estado del ordenador | "¿Cómo va el ordenador?", "¿Cuánta batería me queda?" |
-| Abrir programas | "Abre la calculadora" (solo los de la lista `aplicaciones`) |
+| Abrir programas | "Abre la calculadora", "Abre Steam" (lista `aplicaciones` + accesos directos del escritorio) |
+| Cerrar programas | "Cierra Discord" (pide confirmación; si no se cierra por las buenas, puede forzarlo con otra confirmación) |
 | Abrir webs | "Abre youtube" (solo direcciones http/https) |
 | Buscar en internet | "¿Quién ganó el último Mundial?", "¿Cuánto mide la torre Eiffel?" |
 | Noticias | "¿Qué noticias hay sobre inteligencia artificial?" |
 
 Además recuerda lo dicho durante la sesión y sabe la fecha de hoy.
+
+**Acciones peligrosas:** antes de cerrar un programa (y en el futuro, borrar o enviar algo),
+Echo pregunta `(s/n)` y solo lo hace si respondes que sí. Nunca cierra el Explorador de Windows.
+
+Para ver qué herramienta usa Echo en cada respuesta, pon `mostrar_herramientas: true`
+en `config.local.yaml`.
 Las búsquedas usan DuckDuckGo: gratis y sin API key, pero necesitan conexión a internet.
 
 ### Programas y navegador
 
-Echo solo abre los programas de la lista blanca `aplicaciones`. Para añadir los tuyos,
-ponlos en `config.local.yaml` (se suman a los de `config.yaml`):
+Echo solo abre programas de su lista blanca, que se forma con:
+
+- Los **accesos directos del escritorio** (`.lnk` y `.url`, el tuyo y el público), con el
+  nombre del archivo: `Balatro.url` → "balatro". Se desactiva con `abrir_escritorio: false`.
+- La lista `aplicaciones` de la configuración. Si un nombre está en los dos sitios, gana esta.
+
+Para añadir los tuyos, ponlos en `config.local.yaml` (se suman a los de `config.yaml`).
+Los cambios se aplican al reiniciar Echo.
 
 ```yaml
 aplicaciones:
@@ -76,9 +89,18 @@ navegador: chrome             # navegador para las webs (vacío = el del sistema
 
 ## Uso
 
-Con Ollama abierto y el entorno virtual activado:
+Con Ollama abierto, la forma más fácil en Windows es **doble clic en `iniciar_echo.bat`**
+(o escribir su ruta en cualquier cmd). Se encarga de ir a la carpeta del proyecto y de
+usar el Python del entorno virtual.
+
+Para tenerlo en el escritorio: clic derecho en `iniciar_echo.bat` → *Enviar a* →
+*Escritorio (crear acceso directo)* y llámalo **Echo**. Echo ignora ese acceso directo
+en su lista de programas, para no abrirse a sí mismo.
+
+A mano, desde la carpeta del proyecto:
 
 ```bash
+.venv\Scripts\activate      # Windows cmd (en PowerShell: .venv\Scripts\Activate.ps1)
 python main.py
 ```
 
@@ -97,10 +119,12 @@ La primera respuesta tarda unos segundos porque Ollama carga el modelo en memori
 
 ```
 ├── main.py                  punto de entrada (chat por texto)
+├── iniciar_echo.bat         lanzador para Windows (doble clic)
 ├── echo/
 │   ├── config.py            lee config.yaml + config.local.yaml
 │   ├── brain.py             conexión con Ollama, personalidad, historial y herramientas
-│   └── tools/               herramientas (una por archivo, con @herramienta)
+│   └── tools/               herramientas (una por archivo, con @herramienta;
+│                            las peligrosas, además, con @requiere_confirmacion)
 ├── config.yaml              ajustes por defecto (sin datos personales)
 ├── config.local.yaml        tus ajustes personales (no se sube)
 ├── requirements.txt         dependencias de Python
