@@ -197,7 +197,7 @@ echo/
   - [x] Estado del ordenador (CPU, RAM, batería).
   - [x] Abrir programas y páginas web.
   - [x] Buscar en internet y resumir resultados.
-  - [ ] El tiempo en mi ciudad.
+  - [x] El tiempo en mi ciudad.
   - [ ] Controlar la música (play/pausa, siguiente, anterior).
   - [ ] Temporizadores y recordatorios.
   - [ ] Agenda / calendario (exámenes, citas médicas...): guardada en `data/agenda.json` (no se sube), con herramientas para añadir, consultar por rango de fechas y borrar (con confirmación). No se mete entera en el contexto: el modelo consulta solo lo que necesita.
@@ -408,8 +408,8 @@ Repositorio en GitHub: **privado**. Si algún día lo hago público, revisar ant
 - **Entorno virtual:** `.venv` con Python 3.12
 - **Modelo elegido:** `qwen3:8b`. Cabe entero en la GPU (100 % GPU, ~5,6 GB) y responde en ~1 s una vez cargado.
 - **Fase actual:** Fase 2 – Herramientas (la base ya está fusionada en `main`; cada herramienta nueva irá en su propia rama)
-- **Última tarea hecha:** abrir accesos directos del escritorio; lanzador `iniciar_echo.bat` (+ acceso directo "Echo" en el escritorio); sistema de confirmación y cerrar programas
-- **Siguiente paso:** el tiempo (Open-Meteo), música, recordatorios, agenda y notas. Pendiente opcional: repositorio privado en GitHub
+- **Última tarea hecha:** el tiempo con Open-Meteo (`tools/weather.py`, sin dependencias nuevas). Probado el "Listo cuando" de la Fase 2 con Steam en vez de Spotify: "abre Steam y dime qué tiempo hace mañana" funciona
+- **Siguiente paso:** música, recordatorios, agenda y notas. Pendiente opcional: repositorio privado en GitHub
 
 ## 9. Notas y problemas encontrados
 

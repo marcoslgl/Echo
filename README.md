@@ -19,6 +19,7 @@ Por ahora, por texto en la terminal:
 | Abrir webs | "Abre youtube" (solo direcciones http/https) |
 | Buscar en internet | "¿Quién ganó el último Mundial?", "¿Cuánto mide la torre Eiffel?" |
 | Noticias | "¿Qué noticias hay sobre inteligencia artificial?" |
+| El tiempo | "¿Qué tiempo hace?", "¿Va a llover mañana?", "¿Qué tiempo hará el lunes en Barcelona?" |
 
 Además recuerda lo dicho durante la sesión y sabe la fecha de hoy.
 
@@ -27,7 +28,9 @@ Echo pregunta `(s/n)` y solo lo hace si respondes que sí. Nunca cierra el Explo
 
 Para ver qué herramienta usa Echo en cada respuesta, pon `mostrar_herramientas: true`
 en `config.local.yaml`.
-Las búsquedas usan DuckDuckGo: gratis y sin API key, pero necesitan conexión a internet.
+Las búsquedas usan DuckDuckGo y el tiempo usa [Open-Meteo](https://open-meteo.com/):
+los dos son gratis y sin API key, pero necesitan conexión a internet. Si no dices
+ciudad, Echo usa `ubicacion.ciudad` de tu `config.local.yaml`.
 
 ### Programas y navegador
 
