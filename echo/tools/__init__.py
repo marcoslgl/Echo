@@ -92,6 +92,7 @@ from echo.tools import (  # noqa: F401
     agenda,
     apps,
     cerrar,
+    control,
     media,
     notes,
     reminders,

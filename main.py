@@ -9,6 +9,7 @@ from ollama import ResponseError
 from echo.brain import Cerebro
 from echo.config import cargar_config
 from echo.notificar import notificar
+from echo.tools.control import apagar
 from echo.tools.reminders import iniciar_avisos
 
 AYUDA = "Escribe tu mensaje. Comandos: /olvidar (empezar de cero), /salir."
@@ -81,6 +82,10 @@ def main() -> None:
         except KeyboardInterrupt:
             # Ctrl+C mientras responde: cortamos la respuesta y seguimos.
             print("\n[Respuesta interrumpida]\n")
+
+        # "Apágate" confirmado: salir después de despedirse.
+        if apagar.is_set():
+            break
 
     print("\nHasta luego.")
 
