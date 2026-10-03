@@ -1,6 +1,6 @@
 # Librerías que necesita Echo.
 # Instalar con:  .venv\Scripts\python.exe -m pip install -r requirements.txt
-# Iremos añadiendo más en cada fase (voz, oído, herramientas...).
+# Iremos añadiendo más en cada fase.
 
 # --- Base ---
 ollama          # cliente de Python para hablar con el servidor de Ollama
@@ -14,6 +14,10 @@ ddgs            # búsquedas en internet con DuckDuckGo (sin API key)
 winrt-runtime; sys_platform == "win32"
 winrt-Windows.Foundation; sys_platform == "win32"
 winrt-Windows.Media.Control; sys_platform == "win32"
+
+# --- Consola (Fase 3) ---
+rich            # colores, paneles, tablas y markdown en la terminal
+prompt_toolkit  # línea de entrada: autocompletado con Tab, historial y barra inferior
 
 # --- Desarrollo ---
 pre-commit      # revisa el código automáticamente antes de cada commit
