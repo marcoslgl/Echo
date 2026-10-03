@@ -122,7 +122,15 @@ def poner_temporizador(
     if not timedelta(0) < duracion <= timedelta(hours=24):
         return "El temporizador tiene que durar entre 1 segundo y 24 horas."
     momento = ahora() + duracion
-    texto = f"Temporizador de {nombre}" if nombre and nombre.strip() else "Temporizador"
+    nombre = (nombre or "").strip()
+    if not nombre:
+        texto = "Temporizador"
+    elif sin_tildes(nombre.lower()).startswith("temporizador"):
+        # El modelo a veces ya pone "Temporizador de 10 minutos" como nombre:
+        # sin esto quedaría "Temporizador de Temporizador de 10 minutos".
+        texto = nombre[0].upper() + nombre[1:]
+    else:
+        texto = f"Temporizador de {nombre}"
     programar_aviso(texto, momento)
     return f"Temporizador de {duracion} puesto: avisaré a las {momento:%H:%M:%S}."
 
