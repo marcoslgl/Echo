@@ -1,4 +1,4 @@
-# ECHO – Asistente personal por voz
+# ECHO – Asistente personal en la terminal
 
 > Archivo de contexto del proyecto. Sirve para retomar el trabajo en cualquier momento y para que la IA que me ayude a programar (Claude en VS Code) sepa qué estamos haciendo, qué decisiones hemos tomado y en qué punto vamos.
 
@@ -6,20 +6,23 @@
 
 ## 1. Objetivo
 
-Construir **Echo**, un asistente personal por voz para mi ordenador, inspirado en el Jarvis de Iron Man:
+Construir **Echo**, un asistente personal para mi ordenador que vive en la terminal, inspirado en el Jarvis de Iron Man:
 
-- Está siempre escuchando en segundo plano y se activa al decir **"Hey Echo"**.
-- Entiende lo que le digo en **español**, decide qué hacer y lo hace (abrir programas, buscar en internet, controlar la música, decirme el tiempo, crear recordatorios...).
-- Me responde **hablando**, con voz natural.
+- Le escribo en **español**, entiende lo que quiero, decide qué hacer y lo hace (abrir programas, buscar en internet, controlar la música, decirme el tiempo, gestionar recordatorios, agenda y notas...).
+- Responde por escrito en una **consola cuidada y agradable de ver**: colores, tablas, markdown, comandos propios con `/` y autocompletado con Tab.
+- Al ser texto puede hacer más que un asistente de voz: trabajar con archivos, pegar textos largos, mostrar tablas y consultar mis documentos (RAG).
 - Es un proyecto **personal, para aprender y para usarlo yo**, no para venderlo.
+
+> **Cambio de rumbo (octubre de 2026):** al principio Echo iba a ser por voz ("Hey Echo"). Tras probar la voz (Whisper + Piper) decidí quedarme con el texto: es más rápido, más fiable y permite más funciones. El trabajo de voz está guardado en la rama `archivo/voz`, sin fusionar.
 
 ### Requisitos clave
 
 - **100 % gratis.** Nada de APIs de pago ni suscripciones nuevas.
-- **Local y privado** siempre que se pueda: mi voz y mis datos no salen del ordenador.
+- **Local y privado** siempre que se pueda: mis datos no salen del ordenador (salvo lo que lo necesita: búsquedas web, el tiempo y Spotify).
 - **Por fases:** tener algo funcionando pronto e ir ampliando.
 - **Seguro:** nunca hace acciones peligrosas (borrar archivos, ejecutar comandos del sistema, enviar mensajes) sin pedirme confirmación.
-- **Bajo mi control:** puedo pausarlo (deja de escuchar) o apagarlo del todo (no consume nada) con atajos de teclado que no choquen con los del sistema.
+- **Bajo mi control:** Ctrl+C corta una respuesta; `/salir` o "apágate" lo cierran. Cerrado no consume nada.
+- **Bonito y cómodo de usar:** la consola es parte del proyecto, no un detalle.
 - **Privado también en git:** mis datos personales se quedan solo en local. Al repositorio nunca se sube nada personal ni nada que pueda comprometerme.
 - **Bien documentado y versionado:** README siempre al día y commits limpios con Conventional Commits.
 
@@ -29,20 +32,17 @@ Construir **Echo**, un asistente personal por voz para mi ordenador, inspirado e
 
 | Pieza | Herramienta elegida | Por qué |
 |---|---|---|
-| Lenguaje | **Python 3.11+** | Todas las librerías de voz e IA están en Python. |
+| Lenguaje | **Python 3.11+** | Todas las librerías de IA están en Python. |
 | Cerebro (LLM) | **Ollama** + modelo **Qwen3** (`qwen3:8b`, o `qwen3:4b` si el ordenador va justo) | Gratis, local, buen español y soporta *tool calling* (que el modelo pueda usar herramientas). |
-| Oído (voz → texto) | **faster-whisper** (modelo `small`; `medium` si el PC aguanta) | Versión rápida de Whisper, muy buena en español, local. |
-| Activación | **openWakeWord** (entrenaremos un modelo propio de "hey echo") | Gratis, local, consume muy poco. Permite entrenar palabras propias con voces sintéticas. |
-| Voz (texto → voz) | **Piper TTS** con voz española (p. ej. `es_ES-davefx-medium`) | Gratis, local, rápido y suena bastante natural. |
-| Audio | **sounddevice** + **numpy** | Grabar y reproducir audio. |
+| Consola (Fase 3) | **rich** + **prompt_toolkit** | `rich` pinta colores, paneles, tablas y markdown; `prompt_toolkit` da la línea de entrada con autocompletado (Tab), historial (↑/↓) y barra inferior. Gratis y funcionan bien en Windows. |
 | Búsquedas web | **ddgs** (DuckDuckGo) | Gratis y sin API key. |
 | Spotify | **spotipy** + **python-dotenv** (API oficial, PKCE) | Gratis con mi Premium; Client ID en `.env`, permiso en `data/`. |
 | Tiempo meteorológico | **Open-Meteo** | Gratis y sin API key. |
 | Info del sistema | **psutil** | CPU, RAM, batería, etc. |
-| Atajos de teclado globales | **pynput** | Funciona en Windows, Mac y Linux (X11) sin permisos de administrador. |
-| Icono en la barra de tareas | **pystray** + **Pillow** | Ver de un vistazo si Echo escucha, está en pausa o apagado, y controlarlo con el ratón. |
+| Música y volumen | **winrt** (panel multimedia de Windows) + teclas multimedia | Controla cualquier reproductor sin API. |
+| Documentos (RAG, Fase 5) | Embeddings de **Ollama** (`qwen3-embedding:0.6b`) + **SQLite** + **numpy**, y **pypdf** para los PDF | Gratis, local y sin servidores extra. |
 | Configuración | **config.yaml** + **config.local.yaml** | `config.yaml` (sí se sube) tiene los valores por defecto sin datos personales; `config.local.yaml` (no se sube) tiene mis datos: ciudad, nombre, preferencias. |
-| Secretos | **.env** (no se sube) + **.env.example** (sí se sube, vacío) | Por si algún día hace falta alguna clave. |
+| Secretos | **.env** (no se sube) + **.env.example** (sí se sube, vacío) | Claves como la de Spotify. |
 | Control de versiones | **git** + **pre-commit** | Revisa cada commit antes de crearlo: secretos, archivos grandes, formato del código y del mensaje. |
 | Calidad del código | **ruff** | Linter y formateador de Python, rápido y gratis. |
 
@@ -50,73 +50,53 @@ Construir **Echo**, un asistente personal por voz para mi ordenador, inspirado e
 
 - **Claude (mi suscripción)** = el **programador** que me ayuda a construir Echo desde VS Code. Ojo: la suscripción de Claude no incluye la API, así que Claude no puede ser el cerebro de Echo gratis.
 - **Qwen3 en Ollama** = el **cerebro** de Echo cuando está funcionando. Gratis e ilimitado.
-- **Opción futura (no obligatoria):** si el modelo local se queda corto, añadir como respaldo una API con capa gratuita (por ejemplo Gemini o Groq). Sus límites gratuitos cambian, así que sería un extra, nunca una dependencia.
 
 ### Requisitos de hardware orientativos
 
 - `qwen3:4b`: unos 8 GB de RAM. Funciona en casi cualquier ordenador moderno.
 - `qwen3:8b`: unos 16 GB de RAM, o una tarjeta gráfica con 8 GB o más. Bastante más listo.
-- Con tarjeta gráfica NVIDIA todo irá mucho más rápido (Whisper y Ollama la aprovechan).
+- Con tarjeta gráfica NVIDIA el modelo responde mucho más rápido.
 
 ---
 
 ## 3. Arquitectura
 
 ```
- [Micrófono]
-      │
-      ▼
- ┌──────────────┐    "Hey Echo"    ┌──────────────┐
- │ openWakeWord │ ───────────────▶ │  Grabación   │  (graba hasta que dejo de hablar)
- └──────────────┘                  └──────┬───────┘
-                                          ▼
-                                  ┌───────────────┐
-                                  │ faster-whisper│  voz → texto
-                                  └──────┬────────┘
-                                         ▼
-                                  ┌───────────────┐   llama a herramientas   ┌──────────────┐
-                                  │ Cerebro (LLM) │ ◀──────────────────────▶ │ Herramientas │
-                                  │ Ollama/Qwen3  │                          │ (tools/)     │
-                                  └──────┬────────┘                          └──────────────┘
-                                         ▼
-                                  ┌───────────────┐
-                                  │   Piper TTS   │  texto → voz
-                                  └──────┬────────┘
-                                         ▼
-                                    [Altavoces]
+ [Teclado]
+     │
+     ▼
+ ┌─────────────────────┐   /comando   ┌──────────────────┐
+ │ Consola             │ ───────────▶ │ Comandos propios │  código directo, sin
+ │ prompt_toolkit+rich │              │ /agenda, /notas… │  pasar por el modelo
+ └─────────┬───────────┘              └──────────────────┘
+           │ texto normal
+           ▼
+ ┌─────────────────────┐   llama a herramientas   ┌──────────────┐
+ │ Cerebro (LLM)       │ ◀──────────────────────▶ │ Herramientas │
+ │ Ollama / Qwen3      │                          │ (tools/)     │
+ └─────────┬───────────┘ ◀─ trozos relevantes ─┐  └──────────────┘
+           │                                   │
+           ▼                         ┌─────────┴────────┐
+ [Respuesta en la consola]           │ RAG (Fase 5)     │
+  markdown, tablas, colores          │ mis documentos   │
+                                     └──────────────────┘
 ```
 
 **Idea clave:** el cerebro no ejecuta nada directamente. Recibe una lista de herramientas (funciones de Python con su descripción) y decide cuál usar y con qué parámetros. Nuestro código ejecuta la herramienta, le devuelve el resultado al cerebro y este redacta la respuesta final.
 
-### 3.1 Estados y controles
+Los **comandos con `/`** no pasan por el modelo: los ejecuta el código directamente, así que son instantáneos y exactos.
 
-Echo tiene tres estados:
+### 3.1 Controles
 
-| Estado | Qué hace | Consumo |
-|---|---|---|
-| 🟢 **Escuchando** | Micrófono abierto esperando "Hey Echo". | Bajo (solo la detección de la palabra de activación) más el modelo cargado en memoria. |
-| ⏸️ **En pausa** | Micrófono **cerrado de verdad** (el indicador de micrófono del sistema se apaga). Sigue abierto solo para poder reanudarlo al instante. | Casi nulo. Además se descarga el modelo de la memoria (ver abajo). |
-| ⚫ **Apagado** | El programa se cierra por completo. | Cero. |
+| Acción | Cómo |
+|---|---|
+| Cortar una respuesta | `Ctrl+C` (Echo sigue abierto) |
+| Cerrar Echo | `/salir`, `Ctrl+C` con la línea vacía, o decirle "apágate" (pide confirmación) |
+| Autocompletar | `Tab`: comandos y, desde la Fase 4, rutas de archivos |
+| Historial | `↑` / `↓`, guardado entre sesiones en `data/` |
 
-**Atajos de teclado** (configurables en `config.yaml`):
-
-| Acción | Windows / Linux | Mac |
-|---|---|---|
-| Pausar / reanudar la escucha | `Ctrl + Alt + Shift + M` | `Ctrl + Option + Cmd + M` |
-| Hablar sin decir "Hey Echo" (pulsar y mantener) | `Ctrl + Alt + Shift + Espacio` | `Ctrl + Option + Cmd + Espacio` |
-| Apagar Echo por completo | `Ctrl + Alt + Shift + Q` **pulsado dos veces seguidas** (para no apagarlo sin querer) | `Ctrl + Option + Cmd + Q` dos veces |
-| Encender Echo | `Ctrl + Alt + Shift + E` | `Ctrl + Option + Cmd + E` |
-
-Se usan combinaciones de tres modificadores porque los sistemas operativos y los programas habituales casi nunca las usan. Aun así, al arrancar, Echo debe comprobar que puede registrar cada atajo y avisar si alguno falla, para cambiarlo en la configuración.
-
-**Detalles importantes:**
-
-- **Encender cuando está apagado:** si Echo está cerrado no puede escuchar el teclado, así que el atajo de encendido se crea **en el propio sistema operativo** (sin ningún programa extra en segundo plano): en Windows, un acceso directo con "Tecla de método abreviado"; en Mac, con la app Atajos; en Linux, en los atajos de teclado del escritorio. El README debe explicar cómo hacerlo en cada sistema.
-- **Liberar memoria:** Ollama mantiene el modelo cargado unos minutos después de usarlo. Al pausar o apagar, Echo debe pedirle que lo descargue al momento (`keep_alive=0`) para liberar RAM y tarjeta gráfica. Al reanudar se vuelve a cargar (tarda unos segundos).
-- **Órdenes de voz equivalentes:** "Echo, deja de escuchar" (pausa) y "Echo, apágate" (apagado, con confirmación). Para reanudar desde la pausa hay que usar el atajo o el icono, porque en pausa el micrófono está cerrado.
-- **Aviso al cambiar de estado:** un sonido corto y distinto para pausar, reanudar y apagar, y el icono de la barra de tareas cambia de color.
-- **Control desde la terminal:** comandos `python main.py --pausar`, `--reanudar` y `--apagar` que hablan con la instancia en marcha (por un socket local). Sirven como alternativa si los atajos globales no funcionan, por ejemplo en Linux con Wayland o en Mac si no se han dado los permisos de accesibilidad: en ese caso se asignan esos comandos a atajos del sistema.
-- **Una sola instancia:** si Echo ya está en marcha y se intenta abrir otra vez, la segunda se cierra y avisa.
+- **Liberar memoria:** Ollama mantiene el modelo cargado 5 minutos después de usarlo. Al cerrar, Echo le pide que lo descargue al momento (`keep_alive=0`) para liberar la tarjeta gráfica.
+- **Avisos:** los recordatorios saltan aunque esté escribiendo, sin borrar lo que llevo escrito, con sonido y notificación de Windows.
 
 ---
 
@@ -141,27 +121,24 @@ echo/
 │   ├── brain.py           ← conexión con Ollama, historial y bucle de herramientas
 │   ├── notificar.py       ← sonido y notificación de Windows para los avisos
 │   ├── fechas.py          ← cálculo de fechas compartido (lo hace el código, no el modelo)
-│   ├── ears.py            ← grabación + faster-whisper
-│   ├── wake.py            ← openWakeWord
-│   ├── voice.py           ← Piper TTS
-│   ├── memory.py          ← memoria a largo plazo (fase 5)
-│   ├── state.py           ← estados: escuchando, en pausa, apagado
-│   ├── hotkeys.py         ← atajos de teclado globales
-│   ├── tray.py            ← icono en la barra de tareas
-│   ├── ipc.py             ← control desde la terminal y una sola instancia
+│   ├── consola.py         ← interfaz: entrada, autocompletado, colores (Fase 3)
+│   ├── comandos.py        ← comandos propios: /ayuda, /agenda... (Fase 3)
+│   ├── documentos.py      ← RAG: indexar y buscar en mis documentos (Fase 5)
+│   ├── memory.py          ← memoria a largo plazo (Fase 6)
 │   └── tools/
 │       ├── __init__.py    ← registro de herramientas
-│       ├── system.py      ← hora, fecha, CPU, RAM, batería, volumen
+│       ├── system.py      ← hora, fecha, CPU, RAM, batería
 │       ├── apps.py        ← abrir programas y webs
 │       ├── cerrar.py      ← cerrar programas (forzar, con confirmación)
+│       ├── control.py     ← apagar el propio Echo (con confirmación)
 │       ├── web.py         ← búsquedas en internet
 │       ├── weather.py     ← tiempo con Open-Meteo
-│       ├── media.py       ← play/pausa, siguiente canción
+│       ├── media.py       ← música y volumen
+│       ├── spotify.py     ← Spotify (API oficial)
 │       ├── reminders.py   ← temporizadores y recordatorios
 │       ├── agenda.py      ← agenda: exámenes, citas...
 │       └── notes.py       ← notas rápidas
-├── models/                    ← modelos de voz y de activación (NO se suben)
-├── data/                      ← notas, recordatorios, memoria (NO se sube)
+├── data/                      ← notas, recordatorios, historial, memoria (NO se sube)
 └── logs/                      ← registros (NO se suben)
 ```
 
@@ -211,40 +188,48 @@ echo/
 
 **Listo cuando:** por texto le digo "abre Spotify y dime qué tiempo hace mañana" y lo hace.
 
-### Fase 3 – Oído y voz
-- [ ] `ears.py`: grabar del micrófono y detectar cuándo dejo de hablar (detección de silencio / VAD).
-- [ ] Transcribir con faster-whisper en español.
-- [ ] `voice.py`: descargar una voz española de Piper y reproducir las respuestas.
-- [ ] Modo "pulsar tecla para hablar" para probar sin palabra de activación.
+> Las Fases 3 y 4 originales (oído, voz y "Hey Echo") se descartaron en octubre de 2026: ver el cambio de rumbo en la sección 1.
 
-**Listo cuando:** pulso una tecla, hablo, y Echo me responde en voz alta.
+### Fase 3 – Consola bonita
+- [ ] Añadir `rich` y `prompt_toolkit` (commit `build(deps)`).
+- [ ] `consola.py`: bienvenida, entrada con estilo, respuestas en markdown (listas, tablas, código), animación de "pensando…" y aviso de qué herramienta usa.
+- [ ] `comandos.py`: comandos propios con `/` y un registro parecido al de herramientas: `/ayuda`, `/olvidar`, `/salir`, `/limpiar`, `/herramientas`, `/modelo`...
+- [ ] Autocompletado con Tab de los comandos (con su descripción) e historial con ↑/↓ guardado en `data/`.
+- [ ] Barra inferior con el modelo, los recordatorios pendientes y los atajos.
+- [ ] Confirmaciones y avisos de recordatorios con estilo, sin borrar lo que estoy escribiendo.
+- [ ] Adaptar la personalidad a texto: ya puede usar listas, tablas y respuestas más largas cuando ayuden.
+- [ ] Al salir, descargar el modelo de Ollama (`keep_alive=0`).
+- [ ] Colores configurables en `config.yaml` (tema).
 
-### Fase 4 – Siempre escuchando
-- [ ] Entrenar el modelo "hey echo" con el cuaderno de Google Colab de openWakeWord (gratis).
-- [ ] `wake.py`: cargar el modelo "hey echo" con openWakeWord.
-- [ ] Ajustar la sensibilidad para evitar falsas activaciones.
-- [ ] Sonido corto de "te escucho" al activarse.
-- [ ] Permitir interrumpirle mientras habla.
-- [ ] Hacer que arranque solo al encender el ordenador (opcional).
-- [ ] `state.py`: gestionar los tres estados (escuchando, en pausa, apagado) según la sección 3.1.
-- [ ] Al pausar: cerrar el micrófono de verdad y descargar el modelo de Ollama (`keep_alive=0`).
-- [ ] `hotkeys.py`: atajos globales con pynput, leídos de `config.yaml`, con aviso si alguno no se puede registrar.
-- [ ] Apagado con doble pulsación para evitar accidentes, cerrando todo limpiamente.
-- [ ] Sonidos de pausa, reanudación y apagado.
-- [ ] Órdenes de voz "deja de escuchar" y "apágate".
-- [ ] `tray.py`: icono en la barra de tareas con el estado y menú (pausar, reanudar, apagar).
-- [ ] `ipc.py`: comandos `--pausar`, `--reanudar`, `--apagar` y evitar dos instancias a la vez.
-- [ ] Documentar en el README cómo crear el atajo de encendido en Windows, Mac y Linux.
+**Listo cuando:** abro Echo, escribo `/a` + Tab y se completa `/ayuda`; le pregunto "¿qué tengo esta semana?" y lo veo en una tabla bonita.
 
-**Listo cuando:** digo "Hey Echo, ¿qué hora es?" sin tocar nada y me contesta; con el atajo de pausa el indicador del micrófono se apaga y la RAM baja; y con el doble atajo de apagado el proceso desaparece del administrador de tareas.
+### Fase 4 – Más herramientas
+- [ ] Comandos directos, sin modelo: `/agenda [hoy|semana|mes]`, `/notas [nombre]`, `/recordatorios`, `/tiempo [ciudad]`.
+- [ ] Archivos (solo lectura y en carpetas permitidas en `config.yaml`): buscar, leer y resumir.
+- [ ] Adjuntar un archivo al mensaje con `@ruta`, con autocompletado de rutas con Tab.
+- [ ] Portapapeles: leer lo copiado ("resume lo que tengo copiado") y copiar la última respuesta (`/copiar`).
+- [ ] Calculadora y conversiones de unidades exactas, hechas por código (el modelo no calcula).
+- [ ] Guardar, retomar y exportar conversaciones (`/guardar`, `/cargar`, `/exportar` a `.md`).
 
-### Fase 5 – Mejoras (cuando todo lo anterior funcione)
-- [ ] Memoria a largo plazo: que recuerde datos sobre mí entre sesiones.
-- [ ] Saludo matutino: tiempo, agenda y recordatorios del día.
-- [ ] Interfaz visual: un círculo animado que reacciona cuando escucha y habla.
-- [ ] Control de domótica (si algún día tengo luces o enchufes inteligentes, vía Home Assistant).
-- [ ] Bot de Telegram para hablar con Echo desde el móvil.
-- [ ] Respaldo con API gratuita para preguntas difíciles (opcional).
+**Listo cuando:** "resume @apuntes.txt" funciona completando la ruta con Tab, y `/agenda semana` sale al instante.
+
+### Fase 5 – Documentos (RAG)
+- [ ] Decidir qué documentos indexar. Por defecto: una carpeta `documentos/` que no se sube a git.
+- [ ] Descargar el modelo de embeddings en Ollama (`qwen3-embedding:0.6b`).
+- [ ] `documentos.py`: leer `.txt`, `.md` y `.pdf`, trocearlos, calcular sus embeddings y guardarlos en SQLite.
+- [ ] Herramienta `buscar_en_documentos`: el modelo recibe solo los trozos relevantes y cita el archivo.
+- [ ] Comandos `/docs` (listar) y `/docs reindexar` (solo lo que ha cambiado).
+
+**Listo cuando:** pregunto algo que solo está en un documento mío y responde bien, citando el archivo.
+
+Si al llegar aquí no tengo documentos que consultar, la fase se reduce a lo que necesite la memoria de la Fase 6.
+
+### Fase 6 – Memoria y resumen diario
+- [ ] Memoria a largo plazo: "recuerda que..." guarda datos sobre mí y los recupera cuando vienen al caso (reutiliza la búsqueda del RAG). Ver y borrar recuerdos (borrar, con confirmación).
+- [ ] `/buenosdias`: tiempo, agenda y recordatorios del día en un panel.
+- [ ] (Opcional) Mostrar ese resumen al abrir Echo por la mañana.
+
+**Listo cuando:** le digo un dato en una sesión, cierro Echo y en otra sesión lo usa sin que se lo repita.
 
 ---
 
@@ -256,7 +241,7 @@ Regla de oro: **los datos personales solo existen en mi ordenador.** Nunca se su
 
 No se sube nunca:
 - Datos personales: nombre real, dirección, ciudad, teléfono, email, contactos, calendario, notas, recordatorios, memoria de Echo.
-- Grabaciones de voz o transcripciones (`*.wav`, `*.mp3`, etc.).
+- Grabaciones de audio (`*.wav`, `*.mp3`, etc.) y el historial de lo que escribo a Echo.
 - Secretos: claves, tokens, contraseñas (`.env`).
 - Configuración personal (`config.local.yaml`).
 - Carpetas `data/`, `logs/`, `models/` y el entorno virtual `.venv/`.
@@ -313,7 +298,7 @@ Usar versiones fijadas de cada hook y actualizarlas de vez en cuando con `pre-co
 Formato: `tipo(ámbito): descripción`
 
 - **Tipo** en inglés (estándar), **descripción en español**, en minúscula, en imperativo y sin punto final.
-- **Ámbitos** del proyecto: `brain`, `ears`, `wake`, `voice`, `memory`, `tools`, `config`, `docs`, `deps`.
+- **Ámbitos** del proyecto: `brain`, `consola`, `tools`, `rag`, `memory`, `config`, `docs`, `deps`.
 
 | Tipo | Cuándo |
 |---|---|
@@ -331,9 +316,9 @@ Formato: `tipo(ámbito): descripción`
 Ejemplos:
 ```
 feat(tools): añadir herramienta para consultar el tiempo
-fix(ears): evitar que se corte la grabación con pausas cortas
+fix(consola): no borrar lo que escribo cuando salta un aviso
 docs: explicar la instalación de Ollama en el README
-chore(deps): actualizar faster-whisper
+chore(deps): actualizar rich
 ```
 
 Cambios que rompen algo existente: añadir `!` (`feat(config)!: ...`) y explicarlo en el cuerpo con `BREAKING CHANGE:`.
@@ -348,7 +333,7 @@ Cambios que rompen algo existente: añadir `!` (`feat(config)!: ...`) y explicar
 ### 6.5 Ramas y versiones
 
 - `main` siempre estable: lo que hay ahí funciona.
-- Cada tarea en su rama: `feat/tiempo`, `fix/microfono`, `docs/readme`... y se fusiona a `main` cuando funciona.
+- Cada tarea en su rama: `feat/tiempo`, `fix/autocompletado`, `docs/readme`... y se fusiona a `main` cuando funciona.
 - Versionado semántico con etiquetas al terminar cada fase: Fase 1 → `v0.1.0`, Fase 2 → `v0.2.0`... Arreglos pequeños → `v0.2.1`. Cuando todo funcione de verdad → `v1.0.0`.
 - Al crear cada versión, actualizar `CHANGELOG.md` agrupando los commits por tipo.
 
@@ -399,7 +384,7 @@ Repositorio en GitHub: **privado**. Si algún día lo hago público, revisar ant
 - Sigue la sección 6 para todo lo relacionado con git: Conventional Commits, commits pequeños, y nunca crear un commit ni hacer push sin mi aprobación.
 - **Nunca** escribas datos personales en archivos que se suban al repositorio. Si necesitas un dato mío (ciudad, nombre...), va en `config.local.yaml`.
 - Si añades una dependencia, actualiza `requirements.txt` y haz un commit `build(deps)`.
-- Cuando Echo esté en pausa o apagado, el micrófono tiene que estar cerrado de verdad. Nunca grabar ni procesar audio fuera del estado "escuchando".
+- La consola es parte del proyecto: cuida que se vea bien y sea cómoda, pero si algo de la interfaz falla, nunca se pierde lo que escribo ni mis datos.
 
 ---
 
@@ -411,9 +396,9 @@ Repositorio en GitHub: **privado**. Si algún día lo hago público, revisar ant
 - **Software instalado:** Python 3.12.10 (por defecto en `python`) y 3.14.7 (por defecto en `py`) · git 2.55 · Ollama 0.35.0 · pre-commit 4.6 (dentro de `.venv`)
 - **Entorno virtual:** `.venv` con Python 3.12
 - **Modelo elegido:** `qwen3:8b`. Cabe entero en la GPU (100 % GPU, ~5,6 GB) y responde en ~1 s una vez cargado.
-- **Fase actual:** Fase 2 – Herramientas ✅ terminada (`v0.2.0`)
-- **Última tarea hecha:** borrar recordatorios y eventos por nombre; el modelo resume siempre lo que ha hecho con herramientas (`v0.2.1`). Antes: notas rápidas; "Listo cuando" de la Fase 2 probado tal cual con Spotify ("abre Spotify y dime qué tiempo hace mañana"). Antes: agenda y `echo/fechas.py`; temporizadores y recordatorios; contexto ampliado a 8192; Spotify con la API oficial; música y volumen (`tools/media.py`); cerrar programas sin confirmación salvo para forzar, y el tiempo con Open-Meteo. Probado el "Listo cuando" de la Fase 2 con Steam en vez de Spotify: "abre Steam y dime qué tiempo hace mañana" funciona
-- **Siguiente paso:** Fase 3 (oído y voz) cuando yo lo diga. Pendiente opcional: repositorio privado en GitHub
+- **Fase actual:** Fase 3 – Consola bonita (empezando). Fases 0–2 terminadas (`v0.2.1`)
+- **Última tarea hecha:** cambio de rumbo a solo texto: la voz se archivó en la rama `archivo/voz`, se desinstalaron sus librerías y se borró `models/`; se rescataron `apagar_echo` ("apágate") y el arreglo del nombre de los temporizadores. Antes: borrar recordatorios y eventos por nombre; el modelo resume siempre lo que ha hecho con herramientas (`v0.2.1`). Antes: notas rápidas; "Listo cuando" de la Fase 2 probado tal cual con Spotify ("abre Spotify y dime qué tiempo hace mañana"). Antes: agenda y `echo/fechas.py`; temporizadores y recordatorios; contexto ampliado a 8192; Spotify con la API oficial; música y volumen (`tools/media.py`); cerrar programas sin confirmación salvo para forzar, y el tiempo con Open-Meteo. Probado el "Listo cuando" de la Fase 2 con Steam en vez de Spotify: "abre Steam y dime qué tiempo hace mañana" funciona
+- **Siguiente paso:** Fase 3: añadir `rich` y `prompt_toolkit` y empezar `consola.py`. Pendiente opcional: repositorio privado en GitHub
 
 ## 9. Notas y problemas encontrados
 
@@ -427,7 +412,7 @@ _(Ir apuntando aquí errores, soluciones y cosas a recordar.)_
 - **Activar el entorno en PowerShell:** `.venv\Scripts\Activate.ps1`. Si da error de permisos: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
 - **PowerShell 5.1 y UTF-8:** `Set-Content -Encoding utf8` añade un BOM invisible al principio del archivo, y eso puede romper herramientas (p. ej. el hook de Conventional Commits). Para escribir archivos de texto, mejor el editor o Bash.
 - **Qwen3 y el modo *thinking*:** por defecto Qwen3 "piensa" antes de responder (más lento). En `brain.py` lo desactivamos con `think=False`.
-- **El modelo no siempre obedece el system prompt:** a veces acaba con una pregunta o cuela un emoji. Para la voz (Fase 3), limpiar emojis por código antes de leer.
+- **El modelo no siempre obedece el system prompt:** a veces acaba con una pregunta o cuela un emoji.
 - **Herramientas y docstrings:** la librería `ollama` convierte la función en la descripción que ve el modelo a partir del docstring (primera línea + sección `Args:`). Ojo: marca como obligatorios incluso los parámetros con valor por defecto.
 - **Ruff y `noqa`:** ruff borra los `# noqa` de reglas que no están activadas; las explicaciones van en comentarios normales.
 - **El modelo no sabe qué día es:** sin la fecha en el system prompt, asume el año de sus datos de entrenamiento (buscaba "Mundial 2022" en 2026). Por eso `brain.py` añade la fecha de hoy (solo la fecha, para que el inicio del prompt no cambie cada minuto).
@@ -443,9 +428,10 @@ _(Ir apuntando aquí errores, soluciones y cosas a recordar.)_
 - **Lanzar Echo en Windows:** un `.bat` hace que Ctrl+C pregunte "¿Desea terminar el trabajo por lotes?". Por eso el acceso directo del escritorio apunta directamente a `.venv\Scripts\python.exe main.py` (iniciar en la carpeta del proyecto) y se quitó `iniciar_echo.bat`.
 - **Parámetros que el modelo omite:** si un parámetro vale 0 o vacío, el modelo a veces no lo manda y Python falla ("missing required argument"). Toda herramienta debe tener valores por defecto en los parámetros opcionales.
 - **Fechas relativas:** el modelo calcula mal "el lunes" (puso sábado 10 en vez de lunes 5). `crear_recordatorio` recibe el día con palabras ("lunes", "mañana"...) y la fecha la calcula el código. Ojo: quitar tildes no toca la ñ ("mañana").
-- **Emojis y listas:** incluso viendo todo el system prompt, Qwen3 8B a veces los usa. Quitarlos por código en la Fase 3 antes de leer en voz alta.
+- **Emojis y listas:** incluso viendo todo el system prompt, Qwen3 8B a veces los usa. En texto no molestan: desde la Fase 3 las listas y tablas se permiten y se pintan bien.
 - **Borrar por número es peligroso:** al pedir "borra la nota del wifi" el modelo mandó el número de otra nota (lo paró la confirmación, que muestra el título). Notas, agenda y recordatorios se borran por nombre: si hay varios parecidos, la herramienta no borra nada y el modelo pregunta cuál. Las listas ya no muestran números.
 - **El tiempo de "mañana":** si el modelo pedía 1 día de pronóstico, contaba el de hoy como si fuera el de mañana. `consultar_tiempo` da siempre al menos 3 días.
 - **Spotify como programa:** la app de la Store no tiene acceso directo; para abrirla/cerrarla está en `aplicaciones` de mi `config.local.yaml` como `"spotify:"`.
 - **Varias herramientas a la vez:** cuando el modelo pedía dos herramientas en la misma ronda, respondía solo "¿Hay algo más...?" sin decir qué había hecho. Arreglado con una regla en el system prompt: después de usar herramientas, decir siempre qué se ha hecho.
 - **El modelo se inventa datos de los parámetros:** horas ("09:00", "00:00") cuando no las digo y ciudades ("Madrid"). Remedios: decirlo en el docstring, tratar "00:00" como sin hora y meter mi ciudad en el docstring del tiempo al arrancar (sin escribirla en el código).
+- **Voz (descartada, rama `archivo/voz`):** Whisper `small` en CPU tardaba ~2 s por frase pero entendía mal los nombres propios ("Hoke" → "joque") y cortaba el principio si hablaba enseguida; `large-v3-turbo` acertaba algo más pero tardaba ~7 s en CPU. Piper sonaba bien y era rápido (~0,4 s). Si `winrt` se carga antes que `onnxruntime`, Python se cierra de golpe (segmentation fault).

@@ -1,11 +1,11 @@
 # Echo
 
-Asistente personal por voz para el ordenador, en español, inspirado en Jarvis.
-Funciona **100 % en local y gratis**: escucha "Hey Echo", entiende lo que dices,
-usa herramientas (abrir programas, buscar en internet, el tiempo...) y responde hablando.
+Asistente personal para el ordenador que vive en la terminal, en español, inspirado en Jarvis.
+Funciona **100 % en local y gratis**: le escribes, entiende lo que quieres, usa herramientas
+(abrir programas, buscar en internet, el tiempo, la música, tu agenda...) y te responde.
 
-> **Estado:** en desarrollo. Fase 2 terminada (`v0.2.0`): chat por texto con herramientas.
-> Lo siguiente es la Fase 3: hablarle y que responda con voz.
+> **Estado:** en desarrollo. Fase 2 terminada (`v0.2.1`): chat por texto con herramientas.
+> Lo siguiente es la Fase 3: una consola bonita, con comandos propios y autocompletado con Tab.
 
 ## Qué sabe hacer
 
@@ -184,9 +184,13 @@ La primera respuesta tarda unos segundos porque Ollama carga el modelo en memori
 - [x] **Fase 0** – Preparar el entorno
 - [x] **Fase 1** – Cerebro por texto
 - [x] **Fase 2** – Herramientas
-- [ ] **Fase 3** – Oído y voz
-- [ ] **Fase 4** – Siempre escuchando
-- [ ] **Fase 5** – Mejoras
+- [ ] **Fase 3** – Consola bonita: colores, markdown, comandos `/` con autocompletado
+- [ ] **Fase 4** – Más herramientas: archivos, portapapeles, calculadora, conversaciones guardadas
+- [ ] **Fase 5** – Documentos (RAG): que Echo consulte tus documentos y cite la fuente
+- [ ] **Fase 6** – Memoria a largo plazo y resumen diario
+
+Al principio Echo iba a ser por voz. Se descartó para centrarse en el texto, que es más
+rápido, más fiable y permite más cosas. Ese trabajo está guardado en la rama `archivo/voz`.
 
 ## Contribuir
 
@@ -197,7 +201,7 @@ El hook `commit-msg` rechaza los mensajes que no cumplen el formato.
 ## Problemas frecuentes
 
 - **`ollama` no se reconoce en la terminal tras instalarlo:** cierra y vuelve a abrir la terminal (o VS Code) para que se actualice el PATH.
-- **`py` usa una versión de Python demasiado nueva:** indica la versión al crear el entorno (`py -3.12 -m venv .venv`). Algunas librerías de voz pueden no soportar aún la versión más reciente.
+- **`py` usa una versión de Python demasiado nueva:** indica la versión al crear el entorno (`py -3.12 -m venv .venv`). Algunas librerías pueden no soportar aún la versión más reciente.
 - **PowerShell no deja activar el entorno:** ejecuta `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` una vez.
 - **`[No puedo hablar con Ollama]`:** abre la aplicación Ollama (debe verse la llama junto al reloj).
 - **La primera respuesta del modelo tarda mucho:** es normal; la primera vez lo carga en memoria. Las siguientes son mucho más rápidas.
