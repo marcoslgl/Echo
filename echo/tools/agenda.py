@@ -20,7 +20,7 @@ from echo.fechas import (
     nombre_dia,
     sin_tildes,
 )
-from echo.tools import herramienta, preguntar_al_usuario
+from echo.tools import CANCELADA, herramienta, preguntar_al_usuario
 from echo.tools.reminders import programar_aviso
 
 ARCHIVO = RAIZ / "data" / "agenda.json"
@@ -193,7 +193,7 @@ def buscar_en_agenda(texto: str) -> str:
 
 @herramienta
 def borrar_evento(texto: str) -> str:
-    """Borra un evento de la agenda, buscándolo por su nombre. Pide confirmación al usuario automáticamente.
+    """Borra un evento de la agenda, buscándolo por su nombre. Llámala directamente, sin preguntar tú antes: la propia herramienta pide confirmación al usuario.
 
     Args:
         texto: Palabras del evento tal y como las dice el usuario, por ejemplo "dentista" o "examen de física". Si hay varios parecidos, la herramienta lo dirá y tendrás que preguntar cuál.
@@ -213,7 +213,7 @@ def borrar_evento(texto: str) -> str:
 
     evento = coincidencias[0]
     if not preguntar_al_usuario(f"¿Borro de la agenda '{_describir(evento)}'?"):
-        return "Acción cancelada: el usuario no la ha confirmado. No la repitas."
+        return CANCELADA
     eventos.remove(evento)
     _guardar(eventos)
     return f"Borrado de la agenda: {evento['titulo']}."

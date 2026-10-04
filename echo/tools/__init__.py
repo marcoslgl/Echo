@@ -16,6 +16,12 @@ Cómo escribir una herramienta (en su propio archivo dentro de echo/tools/):
 
 from collections.abc import Callable
 
+# Lo que recibe el modelo cuando digo que no a una confirmación.
+CANCELADA = (
+    "Acción cancelada: el usuario ha dicho que no. Díselo en una frase, sin "
+    "repetirla ni ofrecerte a hacerla otra vez."
+)
+
 # Todas las herramientas registradas: nombre -> función.
 HERRAMIENTAS: dict[str, Callable[..., str]] = {}
 
@@ -80,7 +86,7 @@ def ejecutar(
         if pregunta is not None and (
             confirmar is None or not confirmar(pregunta(**argumentos))
         ):
-            return "Acción cancelada: el usuario no la ha confirmado. No la repitas."
+            return CANCELADA
         return str(funcion(**argumentos))
     except Exception as error:  # noqa: BLE001 (a propósito: una herramienta nunca debe tumbar a Echo)
         return f"Error al ejecutar '{nombre}': {error}"

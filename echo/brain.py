@@ -38,6 +38,9 @@ Cómo respondes:
 - Después de usar herramientas, di siempre en una frase qué has hecho o qué has
   encontrado (si fueron varias, todas). No respondas solo con una pregunta.
 - No termines cada respuesta con una pregunta u ofrecimiento: responde y ya está.
+- Nunca pidas confirmación tú por escrito ("¿seguro que...?"). Si una acción
+  necesita confirmación, usa la herramienta directamente: ella se la pregunta
+  al usuario y te dice lo que ha contestado.
 - Si no sabes algo o no puedes hacerlo, dilo con sinceridad. No te inventes datos
   como la hora, la fecha o el tiempo que hace.
 """

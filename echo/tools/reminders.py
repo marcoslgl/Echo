@@ -23,7 +23,7 @@ from echo.fechas import (
     numero,
     sin_tildes,
 )
-from echo.tools import herramienta, preguntar_al_usuario
+from echo.tools import CANCELADA, herramienta, preguntar_al_usuario
 
 ARCHIVO = RAIZ / "data" / "recordatorios.json"
 
@@ -184,7 +184,7 @@ def ver_recordatorios() -> str:
 
 @herramienta
 def borrar_recordatorio(texto: str) -> str:
-    """Borra o cancela un recordatorio o temporizador pendiente, buscándolo por lo que dice. Pide confirmación al usuario automáticamente.
+    """Borra o cancela un recordatorio o temporizador pendiente, buscándolo por lo que dice. Llámala directamente, sin preguntar tú antes: la propia herramienta pide confirmación al usuario.
 
     Args:
         texto: Palabras del recordatorio, por ejemplo "médico" o "temporizador".
@@ -208,7 +208,7 @@ def borrar_recordatorio(texto: str) -> str:
     if not preguntar_al_usuario(
         f"¿Borro el recordatorio '{r['texto']}' ({describir_momento(_cuando(r))})?"
     ):
-        return "Acción cancelada: el usuario no la ha confirmado. No la repitas."
+        return CANCELADA
     with _candado:
         if r in _recordatorios:  # por si el aviso saltó mientras preguntaba
             _recordatorios.remove(r)

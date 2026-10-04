@@ -162,7 +162,7 @@ def _pregunta_quitar(titulo: str, texto: str) -> str:
 @herramienta
 @requiere_confirmacion(_pregunta_quitar)
 def quitar_de_nota(titulo: str, texto: str) -> str:
-    """Quita una cosa de una nota, por ejemplo "quita la leche de la lista de la compra". Pide confirmación al usuario automáticamente.
+    """Quita una cosa de una nota, por ejemplo "quita la leche de la lista de la compra". Llámala directamente, sin preguntar tú antes: la propia herramienta pide confirmación al usuario.
 
     Args:
         titulo: Título de la nota (vale una parte: "compra").
@@ -192,7 +192,7 @@ def _pregunta_borrar(titulo: str) -> str:
 @herramienta
 @requiere_confirmacion(_pregunta_borrar)
 def borrar_nota(titulo: str) -> str:
-    """Borra una nota entera. Pide confirmación al usuario automáticamente.
+    """Borra una nota entera. Llámala directamente, sin preguntar tú antes: la propia herramienta pide confirmación al usuario.
 
     Args:
         titulo: Título de la nota (vale una parte: "wifi" para "Wifi de los abuelos").

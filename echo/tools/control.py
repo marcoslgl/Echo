@@ -17,6 +17,6 @@ apagar = threading.Event()
 @herramienta
 @requiere_confirmacion(lambda: "¿Me apago?")
 def apagar_echo() -> str:
-    """Apaga y cierra Echo, el propio asistente. Úsala cuando el usuario diga "apágate", "cierra Echo", "sal" o "desconéctate". Pide confirmación al usuario automáticamente. No sirve para cerrar otros programas."""
+    """Apaga y cierra Echo, el propio asistente. Úsala cuando el usuario diga "apágate", "cierra Echo", "sal" o "desconéctate". Llámala directamente, sin preguntar tú antes: la propia herramienta pide confirmación al usuario. No sirve para cerrar otros programas."""
     apagar.set()
     return "Echo se cerrará al terminar esta respuesta. Despídete en una frase corta."
