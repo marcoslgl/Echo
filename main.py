@@ -15,6 +15,7 @@ from echo.config import RAIZ, cargar_config
 from echo.consola import Consola
 from echo.fechas import ahora
 from echo.notificar import notificar
+from echo.tools.agenda import resumen_proximo_evento
 from echo.tools.control import apagar
 from echo.tools.reminders import iniciar_avisos, resumen_pendientes
 from echo.tools.system import fecha_de_hoy
@@ -46,9 +47,12 @@ def main() -> None:
     config = cargar_config()
     modelo = config["cerebro"]["modelo"]
 
-    # La barra de abajo: modelo, recordatorios y un recordatorio de /ayuda.
+    # La barra de abajo: modelo, avisos pendientes, próximo evento y /ayuda.
     def barra() -> str:
-        return f"{modelo}  │  ⏰ {resumen_pendientes()}  │  /ayuda"
+        return (
+            f"{modelo}  │  ⏰ {resumen_pendientes()}  │  "
+            f"📅 {resumen_proximo_evento()}  │  /ayuda"
+        )
 
     consola = Consola(config, completador=CompletadorComandos(), barra=barra)
     cerebro = Cerebro(

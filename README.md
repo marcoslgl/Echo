@@ -173,7 +173,8 @@ Lo que empieza por `/` es un **comando**: no pasa por el modelo, así que es ins
 | `→` | Acepta la sugerencia en gris (sale de lo que escribiste otras veces) |
 | `Ctrl+C` | Corta una respuesta · borra la línea · con la línea vacía, cierra Echo |
 
-Abajo hay una barra con el modelo y tus recordatorios pendientes. Si salta un aviso
+Abajo hay una barra con el modelo, tus recordatorios pendientes (⏰, los avisos que van a
+saltar) y el próximo evento de la agenda (📅). Si salta un aviso
 mientras escribes, aparece encima sin borrar lo que llevas escrito.
 
 El tema de siempre se elige en `config.local.yaml` (`consola: tema: cian`). Al cerrar,

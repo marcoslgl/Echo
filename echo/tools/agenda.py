@@ -13,6 +13,7 @@ from datetime import date, datetime, timedelta
 
 from echo.config import RAIZ, cargar_config
 from echo.fechas import (
+    ahora,
     calcular_dia,
     describir_momento,
     hoy,
@@ -61,6 +62,37 @@ def _describir(evento: dict) -> str:
     cuando = nombre_dia(_fecha(evento))
     if evento["hora"]:
         cuando += f" a las {evento['hora']}"
+    return f"{evento['titulo']}, {cuando}"
+
+
+DIAS_SEMANA = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
+
+
+def resumen_proximo_evento() -> str:
+    """Resumen corto para la barra de la consola: 'Trabajo de IA, lunes 16:00'."""
+    momento = ahora()
+    hora_actual = f"{momento:%H:%M}"
+    # Los que aún no han pasado (los de hoy con hora, solo si esa hora no ha llegado).
+    futuros = [
+        e
+        for e in _cargar()
+        if _fecha(e) > momento.date()
+        or (_fecha(e) == momento.date() and (not e["hora"] or e["hora"] >= hora_actual))
+    ]
+    if not futuros:
+        return "agenda libre"
+    evento = min(futuros, key=_orden)
+    dias = (_fecha(evento) - momento.date()).days
+    if dias == 0:
+        cuando = "hoy"
+    elif dias == 1:
+        cuando = "mañana"
+    elif dias < 7:
+        cuando = DIAS_SEMANA[_fecha(evento).weekday()]
+    else:
+        cuando = f"{_fecha(evento):%d/%m}"
+    if evento["hora"]:
+        cuando += f" {evento['hora']}"
     return f"{evento['titulo']}, {cuando}"
 
 
