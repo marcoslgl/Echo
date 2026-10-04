@@ -18,6 +18,10 @@ cerebro:
   # recortaba la personalidad. 8192 cabe entero en una gráfica de 8 GB.
   contexto: 8192
 
+# Consola
+consola:
+  tema: violeta # violeta, cian, verde o sobrio (pruébalos con /tema)
+
 # Mostrar en el chat qué herramienta usa Echo (útil para depurar)
 mostrar_herramientas: false
 

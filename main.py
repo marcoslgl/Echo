@@ -1,94 +1,131 @@
-"""Punto de entrada de Echo.
+"""Punto de entrada de Echo: el chat en la terminal.
 
-Fase 1: chat por texto en la terminal. Escribes, Echo responde.
+Lo que escribo empezando por "/" es un comando (lo ejecuta el código al
+momento); lo demás va al cerebro, que responde y usa herramientas.
 Ejecutar con:  python main.py
 """
+
+import traceback
 
 from ollama import ResponseError
 
 from echo.brain import Cerebro
-from echo.config import cargar_config
+from echo.comandos import CompletadorComandos, Contexto, ejecutar_comando
+from echo.config import RAIZ, cargar_config
+from echo.consola import Consola
+from echo.fechas import ahora
 from echo.notificar import notificar
 from echo.tools.control import apagar
-from echo.tools.reminders import iniciar_avisos
-
-AYUDA = "Escribe tu mensaje. Comandos: /olvidar (empezar de cero), /salir."
-
-
-def mostrar_herramienta(nombre: str, argumentos: dict) -> None:
-    """Muestra en pantalla qué herramienta usa Echo (útil para aprender y depurar)."""
-    print(f"[herramienta: {nombre} {argumentos or ''}] ", end="", flush=True)
+from echo.tools.reminders import iniciar_avisos, resumen_pendientes
+from echo.tools.system import fecha_de_hoy
 
 
-def preguntar_si_no(pregunta: str) -> bool:
-    """Me pregunta sí o no en la terminal antes de una acción peligrosa."""
-    try:
-        respuesta = input(f"\n>>> {pregunta} (s/n): ")
-    except (KeyboardInterrupt, EOFError):
-        return False  # ante la duda, no
-    return respuesta.strip().lower() in ("s", "si", "sí", "vale", "ok")
+def registrar_error(texto: str) -> None:
+    """Guarda el error completo en logs/errores.log (no se sube a git) para
+    poder ver qué pasó aunque la ventana ya no esté."""
+    archivo = RAIZ / "logs" / "errores.log"
+    archivo.parent.mkdir(exist_ok=True)
+    with archivo.open("a", encoding="utf-8") as f:
+        f.write(f"\n=== {ahora():%Y-%m-%d %H:%M:%S} · al escribir: {texto}\n")
+        f.write(traceback.format_exc())
 
 
-def avisar(texto: str) -> None:
-    """Avisa de un recordatorio o temporizador: en el chat, con sonido y con
-    una notificación de Windows (por si la ventana de Echo está minimizada)."""
-    print(f"\n\n*** AVISO: {texto} ***\n\nTú: ", end="", flush=True)
-    notificar("Echo", texto)
+def saludo(nombre: str) -> str:
+    """'Buenas tardes, Ana.' según la hora."""
+    hora = ahora().hour
+    if 6 <= hora < 14:
+        momento = "Buenos días"
+    elif 14 <= hora < 21:
+        momento = "Buenas tardes"
+    else:
+        momento = "Buenas noches"
+    return f"{momento}, {nombre}." if nombre else f"{momento}."
 
 
 def main() -> None:
     config = cargar_config()
-    # Ver qué herramienta usa Echo solo si lo activo en la configuración.
-    aviso = mostrar_herramienta if config.get("mostrar_herramientas") else None
+    modelo = config["cerebro"]["modelo"]
+
+    # La barra de abajo: modelo, recordatorios y un recordatorio de /ayuda.
+    def barra() -> str:
+        return f"{modelo}  │  ⏰ {resumen_pendientes()}  │  /ayuda"
+
+    consola = Consola(config, completador=CompletadorComandos(), barra=barra)
     cerebro = Cerebro(
         config,
-        al_usar_herramienta=aviso,
-        confirmar=preguntar_si_no,
+        al_usar_herramienta=consola.usando_herramienta,
+        confirmar=consola.confirmar,
     )
+    contexto = Contexto(consola, cerebro, config)
 
-    print(f"Echo listo (modelo {cerebro.modelo}). {AYUDA}\n")
+    def avisar(texto: str) -> None:
+        """Un recordatorio que salta: en la consola, con sonido y con una
+        notificación de Windows (por si la ventana está minimizada)."""
+        consola.aviso(texto)
+        notificar("Echo", texto)
 
     # Hilo en segundo plano que avisa de recordatorios y temporizadores.
+    # Va antes de la bienvenida para que la barra ya sepa cuántos hay.
     iniciar_avisos(avisar)
+
+    nombre = config.get("usuario", {}).get("nombre", "")
+    consola.bienvenida(
+        modelo, saludo(nombre), f"{fecha_de_hoy()} · {resumen_pendientes()}"
+    )
 
     while True:
         try:
-            texto = input("Tú: ").strip()
+            texto = consola.leer()
         except (KeyboardInterrupt, EOFError):
-            # Ctrl+C o Ctrl+Z en la pregunta: salimos sin mostrar errores.
-            break
+            break  # Ctrl+C con la línea vacía o Ctrl+D: salir
 
         if not texto:
             continue
-        if texto.lower() in ("/salir", "salir"):
-            break
-        if texto.lower() == "/olvidar":
-            cerebro.olvidar()
-            print("(Conversación borrada)\n")
-            continue
 
-        print("Echo: ", end="", flush=True)
         try:
-            for trozo in cerebro.pensar(texto):
-                # flush=True: mostrar cada trozo al momento, sin esperar
-                print(trozo, end="", flush=True)
-            print("\n")
+            if texto.startswith("/") or texto.lower() == "salir":
+                orden = texto if texto.startswith("/") else "/salir"
+                if ejecutar_comando(orden, contexto):
+                    break
+                continue
+
+            # La respuesta llega a trozos; la juntamos y se muestra entera
+            # en un panel, ya con formato (markdown, tablas...).
+            with consola.pensando():
+                respuesta = "".join(cerebro.pensar(texto))
+            consola.respuesta(respuesta)
         except ConnectionError:
-            print(
-                "\n[No puedo hablar con Ollama. ¿Está abierto? Mira el icono junto al reloj.]\n"
+            consola.error(
+                "No puedo hablar con Ollama. ¿Está abierto? Mira el icono junto al reloj."
             )
         except ResponseError as error:
-            print(f"\n[Ollama ha devuelto un error: {error.error}]\n")
+            consola.error(f"Ollama ha devuelto un error: {error.error}")
         except KeyboardInterrupt:
-            # Ctrl+C mientras responde: cortamos la respuesta y seguimos.
-            print("\n[Respuesta interrumpida]\n")
+            consola.info("Respuesta interrumpida.")
+        except Exception as error:  # noqa: BLE001 (a propósito: un fallo no debe cerrar Echo)
+            # Cualquier otro fallo: avisamos, guardamos el detalle y seguimos.
+            registrar_error(texto)
+            consola.error(f"Algo ha fallado: {error}")
+            consola.info("Echo sigue funcionando. El detalle está en logs/errores.log.")
 
         # "Apágate" confirmado: salir después de despedirse.
         if apagar.is_set():
             break
 
-    print("\nHasta luego.")
+    # Liberar la tarjeta gráfica al momento, sin esperar los 5 minutos de Ollama.
+    cerebro.descargar()
+    consola.info("Hasta luego.")
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception:  # noqa: BLE001 (a propósito: que la ventana no se cierre sin explicar nada)
+        # Fallo grave (por ejemplo al arrancar): lo mostramos y esperamos,
+        # porque si Echo se abrió con el acceso directo, la ventana se cerraría
+        # al momento y no se vería el error.
+        registrar_error("(al arrancar o fuera del chat)")
+        traceback.print_exc()
+        input(
+            "\nEcho se ha cerrado por un error (guardado en logs/errores.log). Pulsa Intro."
+        )

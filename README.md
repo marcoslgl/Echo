@@ -140,7 +140,7 @@ escritorio** llamado **Echo** (clic derecho en el escritorio → *Nuevo* → *Ac
 - **Iniciar en:** `<carpeta del proyecto>`
 
 Usa directamente el Python del entorno virtual (no hace falta activarlo) y se cierra
-con **Ctrl+C** o `/salir`. Echo ignora el acceso directo llamado "Echo" en su lista de
+con `/salir`, **Ctrl+C** con la línea vacía o diciéndole "apágate". Echo ignora el acceso directo llamado "Echo" en su lista de
 programas, para no abrirse a sí mismo.
 
 A mano, desde la carpeta del proyecto:
@@ -150,24 +150,48 @@ A mano, desde la carpeta del proyecto:
 python main.py
 ```
 
-Escribe tu mensaje y pulsa Enter. Echo responde mientras escribe.
+Escribe lo que necesites y pulsa Intro. Mientras piensa verás qué está haciendo
+("consultando la agenda…") y la respuesta aparece en un panel, con formato: negritas,
+listas, tablas o código cuando ayudan a leerla.
+
+Lo que empieza por `/` es un **comando**: no pasa por el modelo, así que es instantáneo.
 
 | Comando | Qué hace |
 |---|---|
+| `/ayuda` | Muestra los comandos y los atajos |
 | `/olvidar` | Borra la conversación y empieza de cero |
-| `/salir` (o `Ctrl+C`) | Cierra Echo |
+| `/limpiar` | Limpia la pantalla (no borra la conversación) |
+| `/herramientas` | Lista lo que Echo sabe hacer |
+| `/modelo` | Modelo, memoria de la conversación y si está cargado en la gráfica |
+| `/tema [nombre]` | Cambia los colores: `violeta`, `cian`, `verde` o `sobrio` |
+| `/salir` | Cierra Echo |
 
-Si pulsas `Ctrl+C` mientras responde, corta la respuesta sin cerrarse.
+| Atajo | Qué hace |
+|---|---|
+| `Tab` | Autocompleta comandos y sus opciones (`/te` → `/tema`, `/tema v` → `violeta`) |
+| `↑` / `↓` | Recorre lo que has escrito antes, también en otras sesiones |
+| `→` | Acepta la sugerencia en gris (sale de lo que escribiste otras veces) |
+| `Ctrl+C` | Corta una respuesta · borra la línea · con la línea vacía, cierra Echo |
+
+Abajo hay una barra con el modelo y tus recordatorios pendientes. Si salta un aviso
+mientras escribes, aparece encima sin borrar lo que llevas escrito.
+
+El tema de siempre se elige en `config.local.yaml` (`consola: tema: cian`). Al cerrar,
+Echo pide a Ollama que saque el modelo de la gráfica para liberarla al momento.
 
 La primera respuesta tarda unos segundos porque Ollama carga el modelo en memoria.
+Para que los colores y los bordes se vean bien, usa **Windows Terminal** (el que viene
+con Windows 11) o la terminal de VS Code.
 
 ## Estructura del proyecto
 
 ```
-├── main.py                  punto de entrada (chat por texto)
+├── main.py                  punto de entrada (el bucle del chat)
 ├── echo/
 │   ├── config.py            lee config.yaml + config.local.yaml
 │   ├── brain.py             conexión con Ollama, personalidad, historial y herramientas
+│   ├── consola.py           todo lo que se ve: temas, paneles, entrada con Tab e historial
+│   ├── comandos.py          comandos con "/" (se añaden con @comando)
 │   ├── notificar.py         sonido y notificación de Windows para los avisos
 │   ├── fechas.py            cálculo de fechas compartido ("el lunes", "mañana"...)
 │   └── tools/               herramientas (una por archivo, con @herramienta;
@@ -206,4 +230,5 @@ El hook `commit-msg` rechaza los mensajes que no cumplen el formato.
 - **PowerShell no deja activar el entorno:** ejecuta `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` una vez.
 - **`[No puedo hablar con Ollama]`:** abre la aplicación Ollama (debe verse la llama junto al reloj).
 - **La primera respuesta del modelo tarda mucho:** es normal; la primera vez lo carga en memoria. Las siguientes son mucho más rápidas.
+- **Se ven símbolos raros o sin colores:** abre Echo en Windows Terminal o en la terminal de VS Code; la consola clásica (`conhost`) no muestra bien los bordes.
 - **Windows dice que la gráfica tiene 4 GB:** es una limitación de Windows al mostrarlo; usa `nvidia-smi` para ver la memoria real.

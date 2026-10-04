@@ -68,6 +68,19 @@ def programar_aviso(texto: str, momento: datetime) -> dict:
     return recordatorio
 
 
+def resumen_pendientes() -> str:
+    """Resumen corto para la barra de la consola: '2 recordatorios · próximo: ...'."""
+    with _candado:
+        pendientes = sorted(_recordatorios, key=_cuando)
+    if not pendientes:
+        return "sin recordatorios"
+    proximo = pendientes[0]
+    cuantos = (
+        "1 recordatorio" if len(pendientes) == 1 else f"{len(pendientes)} recordatorios"
+    )
+    return f"{cuantos} · próximo: {proximo['texto']}, {describir_momento(_cuando(proximo))}"
+
+
 # ---------------------------------------------------------------- avisos en segundo plano
 
 
