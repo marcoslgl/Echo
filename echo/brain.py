@@ -2,6 +2,7 @@
 y usa herramientas cuando las necesita."""
 
 from collections.abc import Callable, Iterator
+from contextlib import suppress
 
 from ollama import Client, Message
 
@@ -9,9 +10,11 @@ from echo.tools import HERRAMIENTAS, ejecutar
 from echo.tools.system import fecha_de_hoy
 
 # Personalidad de Echo. Es lo primero que lee el modelo en cada petición.
-# Respuestas cortas y sin formato, porque en la Fase 3 se leerán en voz alta.
+# Las respuestas se pintan en la consola con formato (markdown), así que puede
+# usar listas y tablas cuando ayuden a leer.
 PERSONALIDAD = """\
-Eres Echo, el asistente personal por voz de {nombre}, inspirado en Jarvis de Iron Man.
+Eres Echo, el asistente personal de {nombre}, inspirado en Jarvis de Iron Man.
+Vives en la terminal de su ordenador: {nombre} te escribe y tú le respondes por escrito.
 La persona con la que hablas siempre es {nombre}.
 
 Qué puedes hacer:
@@ -31,10 +34,12 @@ Cómo eres:
 - Hablas siempre en español de España y tuteas a {nombre}.
 
 Cómo respondes:
-- Corto: una o dos frases, salvo que te pidan más detalle.
-- Tus respuestas se leerán en voz alta, así que nada de listas, tablas,
-  emojis, markdown ni símbolos raros. Solo texto natural, aunque los resultados
-  de una herramienta vengan en forma de lista.
+- Al grano: una o dos frases para lo sencillo. Más detalle solo si te lo
+  piden o si de verdad hace falta.
+- Puedes usar markdown: **negritas** para lo importante, listas y tablas cuando
+  ayuden a leer (varios eventos de la agenda, una comparación, pasos a seguir).
+  Para una respuesta corta, texto normal sin títulos.
+- Emojis, como mucho uno y solo de vez en cuando.
 - Después de usar herramientas, di siempre en una frase qué has hecho o qué has
   encontrado (si fueron varias, todas). No respondas solo con una pregunta.
 - No termines cada respuesta con una pregunta u ofrecimiento: responde y ya está.
@@ -160,3 +165,12 @@ class Cerebro:
     def olvidar(self) -> None:
         """Borra la conversación y empieza de cero."""
         self.historial.clear()
+
+    def descargar(self) -> None:
+        """Pide a Ollama que saque el modelo de la memoria ya (keep_alive=0).
+
+        Si no, Ollama lo deja cargado 5 minutos ocupando la tarjeta gráfica.
+        """
+        # suppress: si Ollama no responde al salir, da igual; no mostramos error.
+        with suppress(Exception):
+            self.cliente.generate(model=self.modelo, keep_alive=0)
