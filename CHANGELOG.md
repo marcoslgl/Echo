@@ -5,6 +5,32 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.3.0] - 2026-10-04
+
+Fase 3: consola bonita. Echo pasa a ser un asistente solo de texto, con una
+consola cuidada. El trabajo de voz (Whisper + Piper) se archivó en la rama
+`archivo/voz`, sin fusionar.
+
+### Añadido
+- Consola con `rich` y `prompt_toolkit`: bienvenida con logo y atajos de teclado, respuestas en un panel con markdown (listas, tablas, código) y animación de "pensando…" que dice qué herramienta usa.
+- Comandos propios con `/`, instantáneos y sin pasar por el modelo: `/ayuda`, `/olvidar`, `/limpiar`, `/herramientas`, `/modelo`, `/tema` y `/salir`. Sugiere el correcto si escribes mal uno.
+- Autocompletado con Tab de comandos y opciones, historial con ↑/↓ guardado entre sesiones y sugerencias en gris.
+- Barra inferior con el modelo, los recordatorios pendientes y el próximo evento de la agenda.
+- Cuatro temas de color (`violeta`, `cian`, `verde`, `sobrio`), configurables en `consola.tema`.
+- Los avisos de recordatorios salen en un panel sin borrar lo que estás escribiendo.
+- Herramienta `apagar_echo`: "apágate" o "cierra Echo", con confirmación.
+- Al cerrar, Echo libera la tarjeta gráfica al momento (`keep_alive=0`).
+- Un error ya no cierra Echo: se muestra y se guarda en `logs/errores.log`.
+- Atajo de teclado para abrir Echo (`Ctrl+Alt+Shift+E`, explicado en el README).
+
+### Cambiado
+- La personalidad está pensada para texto: puede usar negritas, listas y tablas cuando ayudan.
+- Preguntar por la agenda sin decir periodo mira los próximos 7 días y, si están libres, dice cuál es el siguiente evento.
+
+### Corregido
+- El modelo pedía confirmación por escrito en bucle en vez de usar la herramienta, que ya la pide.
+- El nombre de los temporizadores salía repetido ("Temporizador de Temporizador de…").
+
 ## [0.2.1] - 2026-10-02
 
 ### Corregido
