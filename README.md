@@ -139,6 +139,13 @@ escritorio** llamado **Echo** (clic derecho en el escritorio → *Nuevo* → *Ac
 - **Destino:** `<carpeta del proyecto>\.venv\Scripts\python.exe main.py`
 - **Iniciar en:** `<carpeta del proyecto>`
 
+**Abrir Echo con el teclado:** en las propiedades del acceso directo (clic derecho →
+*Propiedades*), pon en **Tecla de método abreviado** la combinación que quieras; por
+ejemplo `Ctrl + Alt + Shift + E` (pulsa las teclas dentro de esa casilla). Windows solo
+hace caso a estas teclas en accesos directos del escritorio o del menú Inicio. Evita
+`Ctrl + Alt + letra`: en teclado español es lo mismo que `AltGr`, que se usa para
+escribir símbolos (`AltGr + E` es el €).
+
 Usa directamente el Python del entorno virtual (no hace falta activarlo) y se cierra
 con `/salir`, **Ctrl+C** con la línea vacía o diciéndole "apágate". Echo ignora el acceso directo llamado "Echo" en su lista de
 programas, para no abrirse a sí mismo.

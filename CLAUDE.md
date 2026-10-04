@@ -90,6 +90,7 @@ Los **comandos con `/`** no pasan por el modelo: los ejecuta el código directam
 
 | Acción | Cómo |
 |---|---|
+| Abrir Echo | Acceso directo del escritorio, o `Ctrl+Alt+Shift+E` desde cualquier sitio (tecla de método abreviado del acceso directo) |
 | Cortar una respuesta | `Ctrl+C` (Echo sigue abierto) |
 | Cerrar Echo | `/salir`, `Ctrl+C` con la línea vacía, o decirle "apágate" (pide confirmación) |
 | Autocompletar | `Tab`: comandos y, desde la Fase 4, rutas de archivos |
@@ -191,15 +192,15 @@ echo/
 > Las Fases 3 y 4 originales (oído, voz y "Hey Echo") se descartaron en octubre de 2026: ver el cambio de rumbo en la sección 1.
 
 ### Fase 3 – Consola bonita
-- [ ] Añadir `rich` y `prompt_toolkit` (commit `build(deps)`).
-- [ ] `consola.py`: bienvenida, entrada con estilo, respuestas en markdown (listas, tablas, código), animación de "pensando…" y aviso de qué herramienta usa.
-- [ ] `comandos.py`: comandos propios con `/` y un registro parecido al de herramientas: `/ayuda`, `/olvidar`, `/salir`, `/limpiar`, `/herramientas`, `/modelo`...
-- [ ] Autocompletado con Tab de los comandos (con su descripción) e historial con ↑/↓ guardado en `data/`.
-- [ ] Barra inferior con el modelo, los recordatorios pendientes y los atajos.
-- [ ] Confirmaciones y avisos de recordatorios con estilo, sin borrar lo que estoy escribiendo.
-- [ ] Adaptar la personalidad a texto: ya puede usar listas, tablas y respuestas más largas cuando ayuden.
-- [ ] Al salir, descargar el modelo de Ollama (`keep_alive=0`).
-- [ ] Colores configurables en `config.yaml` (tema).
+- [x] Añadir `rich` y `prompt_toolkit` (commit `build(deps)`).
+- [x] `consola.py`: bienvenida, entrada con estilo, respuestas en markdown (listas, tablas, código), animación de "pensando…" y aviso de qué herramienta usa.
+- [x] `comandos.py`: comandos propios con `/` y un registro parecido al de herramientas: `/ayuda`, `/olvidar`, `/salir`, `/limpiar`, `/herramientas`, `/modelo`...
+- [x] Autocompletado con Tab de los comandos (con su descripción) e historial con ↑/↓ guardado en `data/`.
+- [x] Barra inferior con el modelo, los recordatorios pendientes y los atajos.
+- [x] Confirmaciones y avisos de recordatorios con estilo, sin borrar lo que estoy escribiendo.
+- [x] Adaptar la personalidad a texto: ya puede usar listas, tablas y respuestas más largas cuando ayuden.
+- [x] Al salir, descargar el modelo de Ollama (`keep_alive=0`).
+- [x] Colores configurables en `config.yaml` (tema).
 
 **Listo cuando:** abro Echo, escribo `/a` + Tab y se completa `/ayuda`; le pregunto "¿qué tengo esta semana?" y lo veo en una tabla bonita.
 
@@ -396,9 +397,9 @@ Repositorio en GitHub: **privado**. Si algún día lo hago público, revisar ant
 - **Software instalado:** Python 3.12.10 (por defecto en `python`) y 3.14.7 (por defecto en `py`) · git 2.55 · Ollama 0.35.0 · pre-commit 4.6 (dentro de `.venv`)
 - **Entorno virtual:** `.venv` con Python 3.12
 - **Modelo elegido:** `qwen3:8b`. Cabe entero en la GPU (100 % GPU, ~5,6 GB) y responde en ~1 s una vez cargado.
-- **Fase actual:** Fase 3 – Consola bonita (empezando). Fases 0–2 terminadas (`v0.2.1`)
-- **Última tarea hecha:** cambio de rumbo a solo texto: la voz se archivó en la rama `archivo/voz`, se desinstalaron sus librerías y se borró `models/`; se rescataron `apagar_echo` ("apágate") y el arreglo del nombre de los temporizadores. Antes: borrar recordatorios y eventos por nombre; el modelo resume siempre lo que ha hecho con herramientas (`v0.2.1`). Antes: notas rápidas; "Listo cuando" de la Fase 2 probado tal cual con Spotify ("abre Spotify y dime qué tiempo hace mañana"). Antes: agenda y `echo/fechas.py`; temporizadores y recordatorios; contexto ampliado a 8192; Spotify con la API oficial; música y volumen (`tools/media.py`); cerrar programas sin confirmación salvo para forzar, y el tiempo con Open-Meteo. Probado el "Listo cuando" de la Fase 2 con Steam en vez de Spotify: "abre Steam y dime qué tiempo hace mañana" funciona
-- **Siguiente paso:** Fase 3: añadir `rich` y `prompt_toolkit` y empezar `consola.py`. Pendiente opcional: repositorio privado en GitHub
+- **Fase actual:** Fase 3 – Consola bonita ✅ terminada (`v0.3.0`)
+- **Última tarea hecha:** Fase 3: consola con `rich` + `prompt_toolkit` (temas, bienvenida con atajos, paneles con markdown, comandos `/` con Tab, historial, barra con recordatorios y próximo evento de la agenda), personalidad adaptada a texto, liberar la gráfica al salir, errores que no cierran Echo (`logs/errores.log`) y atajo `Ctrl+Alt+Shift+E` para abrirlo. Además: la agenda sin periodo mira 7 días y las confirmaciones solo las hace el código. Antes: cambio de rumbo a solo texto: la voz se archivó en la rama `archivo/voz`, se desinstalaron sus librerías y se borró `models/`; se rescataron `apagar_echo` ("apágate") y el arreglo del nombre de los temporizadores. Antes: borrar recordatorios y eventos por nombre; el modelo resume siempre lo que ha hecho con herramientas (`v0.2.1`). Antes: notas rápidas; "Listo cuando" de la Fase 2 probado tal cual con Spotify ("abre Spotify y dime qué tiempo hace mañana"). Antes: agenda y `echo/fechas.py`; temporizadores y recordatorios; contexto ampliado a 8192; Spotify con la API oficial; música y volumen (`tools/media.py`); cerrar programas sin confirmación salvo para forzar, y el tiempo con Open-Meteo. Probado el "Listo cuando" de la Fase 2 con Steam en vez de Spotify: "abre Steam y dime qué tiempo hace mañana" funciona
+- **Siguiente paso:** Fase 4 (más herramientas) cuando yo lo diga. Pendiente opcional: repositorio privado en GitHub
 
 ## 9. Notas y problemas encontrados
 
@@ -435,3 +436,8 @@ _(Ir apuntando aquí errores, soluciones y cosas a recordar.)_
 - **Varias herramientas a la vez:** cuando el modelo pedía dos herramientas en la misma ronda, respondía solo "¿Hay algo más...?" sin decir qué había hecho. Arreglado con una regla en el system prompt: después de usar herramientas, decir siempre qué se ha hecho.
 - **El modelo se inventa datos de los parámetros:** horas ("09:00", "00:00") cuando no las digo y ciudades ("Madrid"). Remedios: decirlo en el docstring, tratar "00:00" como sin hora y meter mi ciudad en el docstring del tiempo al arrancar (sin escribirla en el código).
 - **Voz (descartada, rama `archivo/voz`):** Whisper `small` en CPU tardaba ~2 s por frase pero entendía mal los nombres propios ("Hoke" → "joque") y cortaba el principio si hablaba enseguida; `large-v3-turbo` acertaba algo más pero tardaba ~7 s en CPU. Piper sonaba bien y era rápido (~0,4 s). Si `winrt` se carga antes que `onnxruntime`, Python se cierra de golpe (segmentation fault).
+- **Abrir Echo con el teclado:** el acceso directo `Echo.lnk` del escritorio tiene la tecla de método abreviado `Ctrl+Alt+Shift+E` (se pone en Propiedades o con `WScript.Shell`, propiedad `Hotkey`). Windows solo la respeta en accesos directos del escritorio o del menú Inicio. `Ctrl+Alt+letra` no conviene: en teclado español equivale a `AltGr` (`AltGr+E` = €).
+- **rich y los estilos con nombre:** `"bold acento"` funciona dentro de corchetes (`[bold acento]...[/]`) pero falla como estilo suelto (`header_style=`, `style=`): lanza `MissingStyle` y cerraba Echo. Por eso el tema define estilos ya combinados (`titulo`, `tecla`).
+- **Un error no debe cerrar la ventana:** con el acceso directo, si Python falla la ventana se cierra y no se ve nada. `main.py` captura los errores, los muestra y guarda el detalle en `logs/errores.log`.
+- **El modelo pide confirmación por su cuenta:** si el docstring dice "pide confirmación automáticamente", el modelo pregunta "¿seguro?" por escrito en vez de llamar a la herramienta y entra en bucle. Los docstrings dicen "llámala directamente" y la personalidad prohíbe confirmar por escrito.
+- **Parámetros vacíos:** el modelo rellena con algo un parámetro que debería ir vacío (ponía "hoy" en la agenda). Funciona mejor darle un valor explícito para ese caso ("próximos días").
