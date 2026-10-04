@@ -73,6 +73,12 @@ def _listar(eventos: list[dict], vacio: str) -> str:
 # ---------------------------------------------------------------- periodos
 
 
+# Cuántos días se miran si pregunto por la agenda sin decir un periodo.
+DIAS_POR_DEFECTO = 7
+# Formas de decir "sin periodo concreto" (ya sin tildes ni mayúsculas).
+SIN_PERIODO = ("", "proximos dias", "lo proximo", "proximamente", "en general")
+
+
 def _calcular_periodo(periodo: str) -> tuple[date, date] | None:
     """'esta semana' -> (hoy, domingo). Devuelve (desde, hasta), ambos incluidos."""
     texto = sin_tildes((periodo or "").strip().lower()).replace("_", " ")
@@ -81,8 +87,9 @@ def _calcular_periodo(periodo: str) -> tuple[date, date] | None:
     primero_de_mes = dia_de_hoy.replace(day=1)
     primero_del_siguiente = (primero_de_mes + timedelta(days=32)).replace(day=1)
 
-    if texto in ("", "proximos dias", "lo proximo", "proximamente"):
-        return dia_de_hoy, dia_de_hoy + timedelta(days=30)
+    if texto in SIN_PERIODO:
+        # Sin periodo concreto: lo que viene en los próximos 7 días.
+        return dia_de_hoy, dia_de_hoy + timedelta(days=DIAS_POR_DEFECTO - 1)
     if texto in ("esta semana", "semana"):
         return dia_de_hoy, lunes + timedelta(days=6)
     if texto in ("proxima semana", "semana que viene"):
@@ -156,17 +163,28 @@ def anadir_evento(titulo: str, dia: str = "", hora: str = "") -> str:
 
 @herramienta
 def ver_agenda(periodo: str = "") -> str:
-    """Dice qué eventos hay en la agenda en un periodo. Úsala para "¿qué tengo hoy?", "¿qué tengo esta semana?", "¿tengo algo el lunes?"...
+    """Dice qué eventos hay en la agenda en un periodo. Úsala para "¿qué tengo en la agenda?", "¿qué tengo hoy?", "¿qué tengo esta semana?", "¿tengo algo el lunes?"...
 
     Args:
-        periodo: Uno de: "hoy", "mañana", "esta semana", "próxima semana", "fin de semana", "este mes", "próximo mes", un día ("lunes", "15/10"), o vacío ("") para los próximos 30 días.
+        periodo: "próximos días" si el usuario no dice ningún periodo (p. ej. "¿qué tengo en la agenda?", "¿qué tengo pendiente?"): mira los próximos 7 días. Si lo dice: "hoy", "mañana", "esta semana", "próxima semana", "fin de semana", "este mes", "próximo mes" o un día ("lunes", "15/10"). Usa "hoy" solo si dice "hoy".
     """
     rango = _calcular_periodo(periodo)
     if rango is None:
         return f"No entiendo el periodo '{periodo}'."
     desde, hasta = rango
-    eventos = [e for e in _cargar() if desde <= _fecha(e) <= hasta]
-    return _listar(eventos, "No hay nada en la agenda en ese periodo.")
+    todos = _cargar()
+    eventos = [e for e in todos if desde <= _fecha(e) <= hasta]
+    if eventos:
+        return _listar(eventos, "")
+    # Nada en ese periodo: decimos cuál es lo siguiente, para no dejarlo en "nada".
+    despues = sorted((e for e in todos if _fecha(e) > hasta), key=_orden)
+    if sin_tildes((periodo or "").strip().lower()) in SIN_PERIODO:
+        vacio = f"No hay nada en la agenda en los próximos {DIAS_POR_DEFECTO} días."
+    else:
+        vacio = "No hay nada en la agenda en ese periodo."
+    if despues:
+        vacio += f" Lo siguiente: {_describir(despues[0])}."
+    return vacio
 
 
 @herramienta

@@ -38,7 +38,8 @@ aunque cierres Echo: si tocaba avisar con Echo cerrado, te avisa al abrirlo. El 
 en el chat, con un sonido y con una notificación de Windows.
 
 La agenda se guarda en `data/agenda.json` (no se sube a git). A diferencia de un recordatorio,
-un evento no avisa por sí solo: se consulta. Al apuntar uno con hora, Echo pregunta si
+un evento no avisa por sí solo: se consulta. Si preguntas sin decir cuándo ("¿qué tengo en la agenda?"),
+mira los próximos 7 días y, si están libres, te dice cuál es lo siguiente. Al apuntar uno con hora, Echo pregunta si
 quieres un aviso antes (`agenda.aviso_minutos_antes` en la configuración, 60 por defecto).
 
 Las notas se guardan en `data/notas.json` (no se sube a git), **en texto normal, sin cifrar**:
