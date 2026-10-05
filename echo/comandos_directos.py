@@ -1,10 +1,11 @@
-"""Comandos directos: consultar mis datos al instante, sin pasar por el modelo.
+"""Comandos directos: datos y cuentas al instante, sin pasar por el modelo.
 
 /calendar, /reminders, /notes y /weather leen los mismos datos que las
 herramientas, pero los pinta el código en tablas: son inmediatos y exactos.
 Para cambiar algo (apuntar, borrar...) se le sigue pidiendo a Echo.
 """
 
+import re
 from datetime import date, datetime
 
 from rich.box import ROUNDED
@@ -14,7 +15,7 @@ from rich.text import Text
 
 from echo.comandos import Contexto, comando
 from echo.fechas import DIAS, MESES, ahora
-from echo.tools import agenda, notes, reminders, weather
+from echo.tools import agenda, calculadora, conversiones, notes, reminders, weather
 
 
 def _tabla(*columnas: str) -> Table:
@@ -219,3 +220,50 @@ def _tiempo(ctx: Contexto, ciudad: str) -> None:
             f"[{color_lluvia}]{lluvia} %[/]",
         )
     ctx.consola.mostrar(tabla)
+
+
+# ---------------------------------------------------------------- /calc y /convert
+
+
+@comando("/calc", "Calculadora al instante: /calc 1250 * 21%", uso="<cuenta>")
+def _calc(ctx: Contexto, expresion: str) -> None:
+    if not expresion:
+        ctx.consola.info("Escribe la cuenta detrás: /calc (1200 - 350) * 1,21")
+        return
+    resultado = calculadora.calcular_texto(expresion)
+    if " = " not in resultado:  # no se ha podido calcular: es un mensaje de error
+        ctx.consola.error(resultado)
+        return
+    cuenta, valor = resultado.rsplit(" = ", 1)
+    ctx.consola.mostrar(f"  [texto]{cuenta}[/] [tenue]=[/] [bold acento2]{valor}[/]")
+
+
+# "3 millas a km", "100 F en C", "50 usd to eur"
+_CONVERSION = re.compile(
+    r"^\s*([\d.,]+)\s*(.+?)\s+(?:a|en|to)\s+(.+?)\s*$", re.IGNORECASE
+)
+
+
+@comando(
+    "/convert",
+    "Convierte unidades o monedas: /convert 3 millas a km",
+    uso="<cantidad> <de> a <a>",
+)
+def _convert(ctx: Contexto, texto: str) -> None:
+    partes = _CONVERSION.match(texto)
+    if not partes:
+        ctx.consola.info(
+            "Así: /convert 3 millas a km · /convert 100 F a C · /convert 50 dólares a euros"
+        )
+        return
+    cantidad, de, a = partes.groups()
+    with ctx.consola.pensando("convirtiendo…"):  # las monedas tardan un poco (internet)
+        resultado = conversiones.convertir(cantidad, de, a)
+    if " = " not in resultado:
+        ctx.consola.error(resultado)
+        return
+    origen, destino = resultado.split(" = ", 1)
+    destino, _, nota = destino.partition(" (")
+    ctx.consola.mostrar(f"  [texto]{origen}[/] [tenue]=[/] [bold acento2]{destino}[/]")
+    if nota:
+        ctx.consola.info(f"  ({nota}")
