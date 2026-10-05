@@ -97,6 +97,7 @@ def ejecutar(
 from echo.tools import (  # noqa: F401
     agenda,
     apps,
+    calculadora,
     cerrar,
     control,
     media,

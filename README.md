@@ -29,6 +29,7 @@ Por ahora, por texto en la terminal:
 | Notas | "Apunta que el wifi de los abuelos es…", "Añade queso a la lista de la compra", "Quita la leche de la lista", "Borra la nota del wifi" |
 | Spotify | "Pon Scarface de James Gabarres", "Pon música de Camin", "Pon mi playlist de gym", "Pon mis me gusta", "Añade Santo a la cola" (necesita configurarlo, ver abajo) |
 | Volumen | "Sube el volumen", "Ponlo al 30 %", "Silencia el ordenador", "Activa el sonido" |
+| Calculadora | "¿Cuánto es el 21 % de 1250?", "Si cobro 1837,50 al mes, ¿cuánto es al año?" (la cuenta la hace el código, exacta) |
 | Apagar Echo | "Apágate", "Cierra Echo" (pide confirmación y se despide) |
 
 Además recuerda lo dicho durante la sesión y sabe la fecha de hoy.
