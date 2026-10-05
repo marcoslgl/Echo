@@ -129,7 +129,7 @@ def _dentro_de(ruta: Path, carpeta: Path) -> bool:
     return ruta == carpeta or carpeta in ruta.parents
 
 
-def _permitido(ruta: Path) -> bool:
+def permitido(ruta: Path) -> bool:
     """¿Puede Echo mirar esta ruta?"""
     ruta = ruta.resolve()  # resuelve "..", accesos directos de carpeta, etc.
     base = next((c for c in PERMITIDAS.values() if _dentro_de(ruta, c)), None)
@@ -170,14 +170,14 @@ def _recorrer(carpeta: Path, carpetas: bool = False):
         subcarpetas[:] = [
             s
             for s in subcarpetas
-            if not s.startswith(".") and _permitido(Path(raiz) / s)
+            if not s.startswith(".") and permitido(Path(raiz) / s)
         ]
         for nombre in subcarpetas if carpetas else archivos:
             revisados += 1
             if revisados > MAX_ARCHIVOS_REVISADOS:
                 return
             ruta = Path(raiz) / nombre
-            if _permitido(ruta):
+            if permitido(ruta):
                 yield ruta
 
 
@@ -234,7 +234,7 @@ def _buscar(buscado: str, carpetas: bool = False) -> list[Path]:
 # ---------------------------------------------------------------- encontrar un archivo
 
 
-def _resolver(texto: str, carpeta_valida: bool = False) -> Path | str:
+def resolver(texto: str, carpeta_valida: bool = False) -> Path | str:
     """De lo que escribe el usuario o el modelo a una ruta permitida.
 
     Acepta "Escritorio/apuntes.txt", "apuntes" o "los apuntes de física" (lo
@@ -261,7 +261,7 @@ def _resolver(texto: str, carpeta_valida: bool = False) -> Path | str:
             return f"Hay varios: {lista}. Pregunta al usuario cuál."
         ruta = encontrados[0]
 
-    if not _permitido(ruta):
+    if not permitido(ruta):
         return f"No tengo permiso para mirar '{texto}'. Solo puedo leer en: {', '.join(PERMITIDAS)}."
     if not ruta.exists():
         return f"No existe '{mostrar(ruta)}'."
@@ -308,7 +308,7 @@ def leer_texto(ruta: Path) -> str:
     )
 
 
-def _tamano(bytes_: int) -> str:
+def tamano(bytes_: int) -> str:
     for unidad in ("B", "KB", "MB", "GB"):
         if bytes_ < 1024 or unidad == "GB":
             return (
@@ -325,7 +325,7 @@ def _describir(ruta: Path, solo_nombre: bool = False) -> str:
     datos = ruta.stat()
     fecha = datetime.fromtimestamp(datos.st_mtime).astimezone()  # hora local
     nombre = ruta.name if solo_nombre else mostrar(ruta)
-    return f"{nombre} ({_tamano(datos.st_size)}, cambiado el {fecha:%d/%m/%Y})"
+    return f"{nombre} ({tamano(datos.st_size)}, cambiado el {fecha:%d/%m/%Y})"
 
 
 # ---------------------------------------------------------------- herramientas
@@ -359,7 +359,7 @@ def leer_archivo(ruta: str, parte: int = 1) -> str:
         ruta: La ruta que da buscar_archivos ("Escritorio/apuntes.txt") o, si no la sabes, una palabra del nombre ("factura"): la herramienta lo busca.
         parte: Qué parte leer (1 la primera). Pide la siguiente solo si hace falta.
     """
-    archivo = _resolver(ruta)
+    archivo = resolver(ruta)
     if isinstance(archivo, str):
         return archivo
     try:
@@ -401,11 +401,11 @@ def ver_carpeta(carpeta: str = "") -> str:
     """
     if not (carpeta or "").strip():
         return "Puedo mirar en: " + ", ".join(PERMITIDAS) + "."
-    ruta = _resolver(carpeta, carpeta_valida=True)
+    ruta = resolver(carpeta, carpeta_valida=True)
     if isinstance(ruta, str):
         return ruta
     elementos = [
-        e for e in ruta.iterdir() if not e.name.startswith(".") and _permitido(e)
+        e for e in ruta.iterdir() if not e.name.startswith(".") and permitido(e)
     ]
     carpetas = sorted(
         (e for e in elementos if e.is_dir()), key=lambda e: e.name.lower()
