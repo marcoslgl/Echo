@@ -74,11 +74,11 @@ def _coordenadas(ciudad: str) -> tuple[str, float, float] | None:
     return lugar["name"], lugar["latitude"], lugar["longitude"]
 
 
-def _describir(codigo: int) -> str:
+def describir(codigo: int) -> str:
     return DESCRIPCIONES.get(codigo, "tiempo variable")
 
 
-def _nombre_del_dia(fecha_iso: str, hoy: date) -> str:
+def nombre_del_dia(fecha_iso: str, hoy: date) -> str:
     """'2026-10-03' -> 'mañana, sábado 3 de octubre'."""
     fecha = date.fromisoformat(fecha_iso)
     texto = f"{DIAS[fecha.weekday()]} {fecha.day} de {MESES[fecha.month - 1]}"
@@ -90,20 +90,19 @@ def _nombre_del_dia(fecha_iso: str, hoy: date) -> str:
     return texto
 
 
-@herramienta
-def consultar_tiempo(ciudad: str = "", dias: int = 1) -> str:
-    """Da el tiempo actual y el pronóstico de los próximos días. Úsala siempre que pregunten por el tiempo, la temperatura, la lluvia o si hace frío o calor. Del resultado, cuenta SOLO el momento por el que preguntan (ahora, hoy, mañana...), no todos los días.
+def pronostico(ciudad: str = "", dias: int = 3) -> dict | str:
+    """Pide el tiempo a Open-Meteo y lo devuelve sin formatear.
 
-    Args:
-        ciudad: Ciudad por la que preguntan. Déjalo vacío ("") si no dicen ninguna.
-        dias: Días de pronóstico (siempre se dan al menos hoy, mañana y pasado mañana): hasta 7 si preguntan por otro día de la semana.
+    Devuelve un diccionario {"lugar", "actual", "diario"} o, si algo no
+    cuadra, un texto explicando el problema. La usan la herramienta (que lo
+    convierte en texto para el modelo) y el comando /weather (que lo pinta).
     """
     ciudad = (ciudad or "").strip() or CIUDAD_POR_DEFECTO
     if not ciudad:
         return "No sé de qué ciudad. Pide al usuario que la diga o que la ponga en config.local.yaml."
 
     # El modelo a veces manda el número como texto ("2"): lo convertimos y
-    # lo limitamos entre 1 y 7.
+    # lo limitamos entre 3 y 7.
     try:
         # Mínimo 3 días: con 1 solo, el modelo llegó a contar el tiempo de hoy
         # como si fuera el de mañana.
@@ -126,22 +125,36 @@ def consultar_tiempo(ciudad: str = "", dias: int = 1) -> str:
         timezone="auto",  # horas y días en la zona horaria de la ciudad
         forecast_days=dias,
     )
+    return {"lugar": nombre, "actual": datos["current"], "diario": datos["daily"]}
 
-    actual = datos["current"]
+
+@herramienta
+def consultar_tiempo(ciudad: str = "", dias: int = 1) -> str:
+    """Da el tiempo actual y el pronóstico de los próximos días. Úsala siempre que pregunten por el tiempo, la temperatura, la lluvia o si hace frío o calor. Del resultado, cuenta SOLO el momento por el que preguntan (ahora, hoy, mañana...), no todos los días.
+
+    Args:
+        ciudad: Ciudad por la que preguntan. Déjalo vacío ("") si no dicen ninguna.
+        dias: Días de pronóstico (siempre se dan al menos hoy, mañana y pasado mañana): hasta 7 si preguntan por otro día de la semana.
+    """
+    datos = pronostico(ciudad, dias)
+    if isinstance(datos, str):
+        return datos  # el texto del problema
+
+    actual = datos["actual"]
     ahora = (
-        f"Tiempo en {nombre} ahora: {_describir(actual['weather_code'])}, "
+        f"Tiempo en {datos['lugar']} ahora: {describir(actual['weather_code'])}, "
         f"{round(actual['temperature_2m'])} grados "
         f"(sensación de {round(actual['apparent_temperature'])}), "
         f"viento de {round(actual['wind_speed_10m'])} km/h."
     )
     lineas = [ahora]
 
-    diario = datos["daily"]
+    diario = datos["diario"]
     hoy = date.fromisoformat(diario["time"][0])
     for i, fecha in enumerate(diario["time"]):
         lluvia = diario["precipitation_probability_max"][i]
         lineas.append(
-            f"{_nombre_del_dia(fecha, hoy)}: {_describir(diario['weather_code'][i])}, "
+            f"{nombre_del_dia(fecha, hoy)}: {describir(diario['weather_code'][i])}, "
             f"entre {round(diario['temperature_2m_min'][i])} y "
             f"{round(diario['temperature_2m_max'][i])} grados, "
             f"{lluvia if lluvia is not None else 0} % de probabilidad de lluvia."
