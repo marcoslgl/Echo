@@ -47,11 +47,11 @@ def main() -> None:
     config = cargar_config()
     modelo = config["cerebro"]["modelo"]
 
-    # La barra de abajo: modelo, avisos pendientes, próximo evento y /ayuda.
+    # La barra de abajo: modelo, avisos pendientes, próximo evento y /help.
     def barra() -> str:
         return (
             f"{modelo}  │  ⏰ {resumen_pendientes()}  │  "
-            f"📅 {resumen_proximo_evento()}  │  /ayuda"
+            f"📅 {resumen_proximo_evento()}  │  /help"
         )
 
     consola = Consola(config, completador=CompletadorComandos(), barra=barra)
@@ -87,8 +87,8 @@ def main() -> None:
             continue
 
         try:
-            if texto.startswith("/") or texto.lower() == "salir":
-                orden = texto if texto.startswith("/") else "/salir"
+            if texto.startswith("/") or texto.lower() in ("salir", "exit"):
+                orden = texto if texto.startswith("/") else "/exit"
                 if ejecutar_comando(orden, contexto):
                     break
                 continue

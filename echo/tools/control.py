@@ -2,7 +2,7 @@
 
 La herramienta no cierra el programa de golpe: solo marca que hay que salir.
 main.py lo mira después de cada respuesta, deja que Echo termine de despedirse
-y sale limpiamente, igual que con /salir.
+y sale limpiamente, igual que con /exit.
 """
 
 import threading

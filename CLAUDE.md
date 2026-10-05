@@ -21,7 +21,7 @@ Construir **Echo**, un asistente personal para mi ordenador que vive en la termi
 - **Local y privado** siempre que se pueda: mis datos no salen del ordenador (salvo lo que lo necesita: búsquedas web, el tiempo y Spotify).
 - **Por fases:** tener algo funcionando pronto e ir ampliando.
 - **Seguro:** nunca hace acciones peligrosas (borrar archivos, ejecutar comandos del sistema, enviar mensajes) sin pedirme confirmación.
-- **Bajo mi control:** Ctrl+C corta una respuesta; `/salir` o "apágate" lo cierran. Cerrado no consume nada.
+- **Bajo mi control:** Ctrl+C corta una respuesta; `/exit` o "apágate" lo cierran. Cerrado no consume nada.
 - **Bonito y cómodo de usar:** la consola es parte del proyecto, no un detalle.
 - **Privado también en git:** mis datos personales se quedan solo en local. Al repositorio nunca se sube nada personal ni nada que pueda comprometerme.
 - **Bien documentado y versionado:** README siempre al día y commits limpios con Conventional Commits.
@@ -92,7 +92,7 @@ Los **comandos con `/`** no pasan por el modelo: los ejecuta el código directam
 |---|---|
 | Abrir Echo | Acceso directo del escritorio, o `Ctrl+Alt+Shift+E` desde cualquier sitio (tecla de método abreviado del acceso directo) |
 | Cortar una respuesta | `Ctrl+C` (Echo sigue abierto) |
-| Cerrar Echo | `/salir`, `Ctrl+C` con la línea vacía, o decirle "apágate" (pide confirmación) |
+| Cerrar Echo | `/exit`, `Ctrl+C` con la línea vacía, o decirle "apágate" (pide confirmación) |
 | Autocompletar | `Tab`: comandos y, desde la Fase 4, rutas de archivos |
 | Historial | `↑` / `↓`, guardado entre sesiones en `data/` |
 
@@ -123,7 +123,7 @@ echo/
 │   ├── notificar.py       ← sonido y notificación de Windows para los avisos
 │   ├── fechas.py          ← cálculo de fechas compartido (lo hace el código, no el modelo)
 │   ├── consola.py         ← interfaz: entrada, autocompletado, colores (Fase 3)
-│   ├── comandos.py        ← comandos propios: /ayuda, /calendar... (Fase 3)
+│   ├── comandos.py        ← comandos propios: /help, /calendar... (Fase 3)
 │   ├── documentos.py      ← RAG: indexar y buscar en mis documentos (Fase 5)
 │   ├── memory.py          ← memoria a largo plazo (Fase 6)
 │   └── tools/
@@ -194,7 +194,7 @@ echo/
 ### Fase 3 – Consola bonita
 - [x] Añadir `rich` y `prompt_toolkit` (commit `build(deps)`).
 - [x] `consola.py`: bienvenida, entrada con estilo, respuestas en markdown (listas, tablas, código), animación de "pensando…" y aviso de qué herramienta usa.
-- [x] `comandos.py`: comandos propios con `/` y un registro parecido al de herramientas: `/ayuda`, `/olvidar`, `/salir`, `/limpiar`, `/herramientas`, `/modelo`...
+- [x] `comandos.py`: comandos propios con `/` y un registro parecido al de herramientas: `/help`, `/forget`, `/exit`, `/clear`, `/tools`, `/model`...
 - [x] Autocompletado con Tab de los comandos (con su descripción) e historial con ↑/↓ guardado en `data/`.
 - [x] Barra inferior con el modelo, los recordatorios pendientes y los atajos.
 - [x] Confirmaciones y avisos de recordatorios con estilo, sin borrar lo que estoy escribiendo.
@@ -202,15 +202,15 @@ echo/
 - [x] Al salir, descargar el modelo de Ollama (`keep_alive=0`).
 - [x] Colores configurables en `config.yaml` (tema).
 
-**Listo cuando:** abro Echo, escribo `/a` + Tab y se completa `/ayuda`; le pregunto "¿qué tengo esta semana?" y lo veo en una tabla bonita.
+**Listo cuando:** abro Echo, escribo `/h` + Tab y se completa `/help`; le pregunto "¿qué tengo esta semana?" y lo veo en una tabla bonita.
 
 ### Fase 4 – Más herramientas
 - [x] Comandos directos, sin modelo: `/calendar [hoy|semana|mes]`, `/notes [nombre]`, `/reminders`, `/weather [ciudad]`.
 - [ ] Archivos (solo lectura y en carpetas permitidas en `config.yaml`): buscar, leer y resumir.
 - [ ] Adjuntar un archivo al mensaje con `@ruta`, con autocompletado de rutas con Tab.
-- [ ] Portapapeles: leer lo copiado ("resume lo que tengo copiado") y copiar la última respuesta (`/copiar`).
+- [ ] Portapapeles: leer lo copiado ("resume lo que tengo copiado") y copiar la última respuesta (`/copy`).
 - [ ] Calculadora y conversiones de unidades exactas, hechas por código (el modelo no calcula).
-- [ ] Guardar, retomar y exportar conversaciones (`/guardar`, `/cargar`, `/exportar` a `.md`).
+- [ ] Guardar, retomar y exportar conversaciones (`/save`, `/load`, `/export` a `.md`).
 
 **Listo cuando:** "resume @apuntes.txt" funciona completando la ruta con Tab, y `/calendar semana` sale al instante.
 
@@ -219,7 +219,7 @@ echo/
 - [ ] Descargar el modelo de embeddings en Ollama (`qwen3-embedding:0.6b`).
 - [ ] `documentos.py`: leer `.txt`, `.md` y `.pdf`, trocearlos, calcular sus embeddings y guardarlos en SQLite.
 - [ ] Herramienta `buscar_en_documentos`: el modelo recibe solo los trozos relevantes y cita el archivo.
-- [ ] Comandos `/docs` (listar) y `/docs reindexar` (solo lo que ha cambiado).
+- [ ] Comandos `/docs` (listar) y `/docs reindex` (solo lo que ha cambiado).
 
 **Listo cuando:** pregunto algo que solo está en un documento mío y responde bien, citando el archivo.
 
@@ -227,7 +227,7 @@ Si al llegar aquí no tengo documentos que consultar, la fase se reduce a lo que
 
 ### Fase 6 – Memoria y resumen diario
 - [ ] Memoria a largo plazo: "recuerda que..." guarda datos sobre mí y los recupera cuando vienen al caso (reutiliza la búsqueda del RAG). Ver y borrar recuerdos (borrar, con confirmación).
-- [ ] `/buenosdias`: tiempo, agenda y recordatorios del día en un panel.
+- [ ] `/morning`: tiempo, agenda y recordatorios del día en un panel.
 - [ ] (Opcional) Mostrar ese resumen al abrir Echo por la mañana.
 
 **Listo cuando:** le digo un dato en una sesión, cierro Echo y en otra sesión lo usa sin que se lo repita.

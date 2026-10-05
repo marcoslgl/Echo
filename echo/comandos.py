@@ -5,7 +5,7 @@ ejecuta el código directamente, así que son instantáneos y siempre exactos.
 
 Cómo añadir un comando: una función con el decorador @comando, que recibe el
 Contexto (consola, cerebro y configuración) y el texto que va detrás del
-comando ("/tema verde" -> "verde"). Si devuelve True, Echo se cierra.
+comando ("/theme verde" -> "verde"). Si devuelve True, Echo se cierra.
 """
 
 import difflib
@@ -31,7 +31,7 @@ class Contexto:
 
 @dataclass
 class Comando:
-    nombre: str  # con la barra: "/ayuda"
+    nombre: str  # con la barra: "/help"
     descripcion: str
     funcion: Callable[[Contexto, str], bool | None]
     uso: str = ""  # cómo se escribe el argumento, p. ej. "[nombre]"
@@ -40,7 +40,7 @@ class Comando:
     opciones: list[str] | Callable[[], list[str]] = field(default_factory=list)
 
 
-# Todos los comandos registrados: "/ayuda" -> Comando
+# Todos los comandos registrados: "/help" -> Comando
 COMANDOS: dict[str, Comando] = {}
 
 
@@ -54,10 +54,32 @@ def comando(nombre: str, descripcion: str, uso: str = "", opciones=None):
     return registrar
 
 
+# Los comandos se llamaban en español hasta la v0.3.0. Si escribo uno antiguo
+# (por ejemplo desde el historial con ↑), Echo me dice el nombre nuevo.
+NOMBRES_ANTIGUOS = {
+    "/ayuda": "/help",
+    "/olvidar": "/forget",
+    "/limpiar": "/clear",
+    "/herramientas": "/tools",
+    "/modelo": "/model",
+    "/tema": "/theme",
+    "/salir": "/exit",
+    "/agenda": "/calendar",
+    "/recordatorios": "/reminders",
+    "/notas": "/notes",
+    "/tiempo": "/weather",
+}
+
+
 def ejecutar_comando(texto: str, contexto: Contexto) -> bool:
     """Ejecuta "/comando argumentos". Devuelve True si hay que cerrar Echo."""
     nombre, _, argumento = texto.strip().partition(" ")
     nombre = nombre.lower()
+    if nombre in NOMBRES_ANTIGUOS:
+        # Un comando de cuando estaban en español: avisamos y lo ejecutamos igual.
+        nuevo = NOMBRES_ANTIGUOS[nombre]
+        contexto.consola.info(f"{nombre} ahora se llama [acento]{nuevo}[/].")
+        nombre = nuevo
     cmd = COMANDOS.get(nombre)
     if cmd is None:
         # ¿Se ha equivocado al escribirlo? Sugerimos el más parecido.
@@ -66,7 +88,7 @@ def ejecutar_comando(texto: str, contexto: Contexto) -> bool:
         contexto.consola.error(f"No conozco el comando {nombre}.")
         if pista:
             contexto.consola.info(pista.strip())
-        contexto.consola.info("Escribe /ayuda para ver todos.")
+        contexto.consola.info("Escribe /help para ver todos.")
         return False
     return bool(cmd.funcion(contexto, argumento.strip()))
 
@@ -88,7 +110,7 @@ class CompletadorComandos(Completer):
                         display_meta=cmd.descripcion,
                     )
             return
-        # Completar el argumento ("/tema v" -> "violeta").
+        # Completar el argumento ("/theme v" -> "violeta").
         nombre, _, argumento = texto.partition(" ")
         cmd = COMANDOS.get(nombre.lower())
         if cmd:
@@ -103,7 +125,7 @@ class CompletadorComandos(Completer):
 # ---------------------------------------------------------------- los comandos
 
 
-@comando("/ayuda", "Muestra los comandos y atajos")
+@comando("/help", "Muestra los comandos y atajos")
 def _ayuda(ctx: Contexto, _argumento: str) -> None:
     tabla = Table(box=ROUNDED, border_style="tenue", header_style="titulo")
     tabla.add_column("Comando", style="acento", no_wrap=True)
@@ -122,18 +144,18 @@ def _ayuda(ctx: Contexto, _argumento: str) -> None:
     ctx.consola.info("Para todo lo demás, escríbeme normal: «¿qué tengo esta semana?»")
 
 
-@comando("/olvidar", "Borra la conversación y empieza de cero")
+@comando("/forget", "Borra la conversación y empieza de cero")
 def _olvidar(ctx: Contexto, _argumento: str) -> None:
     ctx.cerebro.olvidar()
     ctx.consola.exito("Conversación borrada. Empezamos de cero.")
 
 
-@comando("/limpiar", "Limpia la pantalla (no borra la conversación)")
+@comando("/clear", "Limpia la pantalla (no borra la conversación)")
 def _limpiar(ctx: Contexto, _argumento: str) -> None:
     ctx.consola.limpiar()
 
 
-@comando("/herramientas", "Lista lo que Echo sabe hacer")
+@comando("/tools", "Lista lo que Echo sabe hacer")
 def _herramientas(ctx: Contexto, _argumento: str) -> None:
     from echo.tools import HERRAMIENTAS
 
@@ -153,7 +175,7 @@ def _herramientas(ctx: Contexto, _argumento: str) -> None:
     )
 
 
-@comando("/modelo", "Muestra el modelo, su memoria y si está cargado")
+@comando("/model", "Muestra el modelo, su memoria y si está cargado")
 def _modelo(ctx: Contexto, _argumento: str) -> None:
     cerebro = ctx.cerebro
     tabla = Table(box=ROUNDED, border_style="tenue", show_header=False)
@@ -180,7 +202,7 @@ def _modelo(ctx: Contexto, _argumento: str) -> None:
 
 
 @comando(
-    "/tema",
+    "/theme",
     "Cambia los colores (solo esta sesión)",
     uso="[nombre]",
     opciones=list(TEMAS),
@@ -194,7 +216,7 @@ def _tema(ctx: Contexto, argumento: str) -> None:
             actual = " [tenue](actual)[/]" if nombre == ctx.consola.tema else ""
             ctx.consola.mostrar(f"  {muestra}  [texto]{nombre}[/]{actual}")
         ctx.consola.info(
-            "Usa /tema <nombre>. Para que sea el de siempre: consola.tema en config.local.yaml"
+            "Usa /theme <nombre>. Para que sea el de siempre: consola.tema en config.local.yaml"
         )
         return
     if ctx.consola.cambiar_tema(argumento.lower()):
@@ -207,10 +229,10 @@ def _tema(ctx: Contexto, argumento: str) -> None:
 
 # Más comandos en otros archivos: al importarlos se registran con @comando.
 # Va aquí abajo porque esos archivos usan el decorador definido arriba, y
-# antes de /salir para que /salir salga el último en /ayuda y al pulsar Tab.
+# antes de /exit para que /exit salga el último en /help y al pulsar Tab.
 from echo import comandos_directos  # noqa: F401
 
 
-@comando("/salir", "Cierra Echo")
+@comando("/exit", "Cierra Echo")
 def _salir(_ctx: Contexto, _argumento: str) -> bool:
     return True

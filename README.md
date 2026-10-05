@@ -147,7 +147,7 @@ hace caso a estas teclas en accesos directos del escritorio o del menú Inicio. 
 escribir símbolos (`AltGr + E` es el €).
 
 Usa directamente el Python del entorno virtual (no hace falta activarlo) y se cierra
-con `/salir`, **Ctrl+C** con la línea vacía o diciéndole "apágate". Echo ignora el acceso directo llamado "Echo" en su lista de
+con `/exit`, **Ctrl+C** con la línea vacía o diciéndole "apágate". Echo ignora el acceso directo llamado "Echo" en su lista de
 programas, para no abrirse a sí mismo.
 
 A mano, desde la carpeta del proyecto:
@@ -166,21 +166,21 @@ Los de tus datos (`/calendar`, `/notes`...) solo consultan: para apuntar o borra
 
 | Comando | Qué hace |
 |---|---|
-| `/ayuda` | Muestra los comandos y los atajos |
-| `/olvidar` | Borra la conversación y empieza de cero |
-| `/limpiar` | Limpia la pantalla (no borra la conversación) |
-| `/herramientas` | Lista lo que Echo sabe hacer |
-| `/modelo` | Modelo, memoria de la conversación y si está cargado en la gráfica |
-| `/tema [nombre]` | Cambia los colores: `violeta`, `cian`, `verde` o `sobrio` |
+| `/help` | Muestra los comandos y los atajos |
+| `/forget` | Borra la conversación y empieza de cero |
+| `/clear` | Limpia la pantalla (no borra la conversación) |
+| `/tools` | Lista lo que Echo sabe hacer |
+| `/model` | Modelo, memoria de la conversación y si está cargado en la gráfica |
+| `/theme [nombre]` | Cambia los colores: `violeta`, `cian`, `verde` o `sobrio` |
 | `/calendar [periodo]` | Tu agenda en una tabla: sin nada, los próximos 7 días; o `hoy`, `esta semana`, `este mes`, `lunes`… |
 | `/reminders` | Recordatorios y temporizadores pendientes, con cuánto falta |
 | `/notes [nombre]` | Todas tus notas, o una entera (Tab completa el nombre) |
 | `/weather [ciudad]` | El tiempo de ahora y de los próximos 3 días (sin ciudad, la tuya) |
-| `/salir` | Cierra Echo |
+| `/exit` | Cierra Echo |
 
 | Atajo | Qué hace |
 |---|---|
-| `Tab` | Autocompleta comandos y sus opciones (`/te` → `/tema`, `/tema v` → `violeta`) |
+| `Tab` | Autocompleta comandos y sus opciones (`/th` → `/theme`, `/theme v` → `violeta`) |
 | `↑` / `↓` | Recorre lo que has escrito antes, también en otras sesiones |
 | `→` | Acepta la sugerencia en gris (sale de lo que escribiste otras veces) |
 | `Ctrl+C` | Corta una respuesta · borra la línea · con la línea vacía, cierra Echo |

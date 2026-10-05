@@ -94,7 +94,7 @@ LOGO = """\
 ███████╗╚██████╗██║  ██║╚██████╔╝
 ╚══════╝ ╚═════╝╚═╝  ╚═╝ ╚═════╝"""
 
-# Atajos de teclado: se muestran en la bienvenida y en /ayuda.
+# Atajos de teclado: se muestran en la bienvenida y en /help.
 # (tecla, qué hace)
 ATAJOS = [
     ("Ctrl+Alt+Shift+E", "abrir Echo desde cualquier sitio"),
@@ -313,7 +313,7 @@ class Consola:
             atajos,
             Text(),
             Text.from_markup(
-                "[tenue]Escribe [acento]/ayuda[/] para ver todos los comandos.[/]"
+                "[tenue]Escribe [acento]/help[/] para ver todos los comandos.[/]"
             ),
         )
         self.consola.print(

@@ -20,7 +20,7 @@ cerebro:
 
 # Consola
 consola:
-  tema: violeta # violeta, cian, verde o sobrio (pruébalos con /tema)
+  tema: violeta # violeta, cian, verde o sobrio (pruébalos con /theme)
 
 # Mostrar en el chat qué herramienta usa Echo (útil para depurar)
 mostrar_herramientas: false
