@@ -197,6 +197,7 @@ Los de tus datos (`/calendar`, `/notes`...) solo consultan: para apuntar o borra
 | `/notes [nombre]` | Todas tus notas, o una entera (Tab completa el nombre) |
 | `/weather [ciudad]` | El tiempo de ahora y de los próximos 3 días (sin ciudad, la tuya) |
 | `/calc <cuenta>` | Calcula al instante: `/calc (1200 - 350) * 1,21`, `/calc 80 + 21%`, `/calc raiz(2)` |
+| `/copy` | Copia la última respuesta de Echo al portapapeles, para pegarla donde quieras |
 | `/convert <cantidad> <de> a <a>` | Convierte al instante: `/convert 3 millas a km`, `/convert 50 dólares a euros` |
 | `/exit` | Cierra Echo |
 

@@ -15,7 +15,15 @@ from rich.text import Text
 
 from echo.comandos import Contexto, comando
 from echo.fechas import DIAS, MESES, ahora
-from echo.tools import agenda, calculadora, conversiones, notes, reminders, weather
+from echo.tools import (
+    agenda,
+    calculadora,
+    conversiones,
+    notes,
+    portapapeles,
+    reminders,
+    weather,
+)
 
 
 def _tabla(*columnas: str) -> Table:
@@ -267,3 +275,31 @@ def _convert(ctx: Contexto, texto: str) -> None:
     ctx.consola.mostrar(f"  [texto]{origen}[/] [tenue]=[/] [bold acento2]{destino}[/]")
     if nota:
         ctx.consola.info(f"  ({nota}")
+
+
+# ---------------------------------------------------------------- /copy
+
+
+@comando("/copy", "Copia la última respuesta de Echo al portapapeles")
+def _copy(ctx: Contexto, _argumento: str) -> None:
+    # La última respuesta con texto (los turnos con herramientas guardan
+    # también mensajes vacíos del modelo pidiendo la herramienta).
+    ultima = next(
+        (
+            m["content"]
+            for m in reversed(ctx.cerebro.historial)
+            if m["role"] == "assistant" and (m["content"] or "").strip()
+        ),
+        None,
+    )
+    if ultima is None:
+        ctx.consola.info("Todavía no hay ninguna respuesta que copiar.")
+        return
+    try:
+        portapapeles.copiar(ultima.strip())
+    except portapapeles.ErrorPortapapeles as error:
+        ctx.consola.error(f"No he podido copiar: {error}.")
+        return
+    ctx.consola.exito(
+        f"Copiada la última respuesta ({len(ultima.strip())} caracteres). Pégala con Ctrl+V."
+    )
