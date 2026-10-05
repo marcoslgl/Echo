@@ -104,6 +104,7 @@ from echo.tools import (  # noqa: F401
     conversiones,
     media,
     notes,
+    portapapeles,
     reminders,
     spotify,
     system,

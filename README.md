@@ -31,6 +31,7 @@ Por ahora, por texto en la terminal:
 | Volumen | "Sube el volumen", "Ponlo al 30 %", "Silencia el ordenador", "Activa el sonido" |
 | Calculadora | "¿Cuánto es el 21 % de 1250?", "Si cobro 1837,50 al mes, ¿cuánto es al año?" (la cuenta la hace el código, exacta) |
 | Archivos | "¿Dónde tengo los apuntes de física?", "¿Qué pone en la factura de la luz?", "Resúmeme mi ensayo", "¿Qué hay en Descargas?" (solo lectura; texto, código, PDF y Word) |
+| Portapapeles | "Resume lo que tengo copiado", "Tradúceme al inglés lo que he copiado", "Cópiame ese resumen" (solo lo lee o lo cambia cuando se lo pides) |
 | Conversiones | "Convierte 5 millas a km", "¿100 °F en celsius?", "¿Cuántos euros son 30 dólares?" (unidades y monedas) |
 | Apagar Echo | "Apágate", "Cierra Echo" (pide confirmación y se despide) |
 
