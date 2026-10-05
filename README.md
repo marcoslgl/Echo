@@ -173,6 +173,13 @@ Escribe lo que necesites y pulsa Intro. Mientras piensa verás qué está hacien
 ("consultando la agenda…") y la respuesta aparece en un panel, con formato: negritas,
 listas, tablas o código cuando ayudan a leerla.
 
+**Adjuntar archivos:** escribe `@` y pulsa Tab para elegir un archivo de tus carpetas
+permitidas: `resume @Escritorio/apuntes.txt` o `¿cuándo vence @"Descargas/factura luz.pdf"?`
+(con espacios, entre comillas; Tab las pone solo). Vale también solo el nombre: `@factura`.
+Echo lee el archivo y se lo da al modelo junto a tu mensaje; verás `📎` con lo adjuntado.
+Como mucho entran unos 6000 caracteres: de un archivo largo va el principio y Echo puede
+leer el resto si se lo pides. Un `@` pegado a una palabra (`juan@gmail.com`) no es un adjunto.
+
 Lo que empieza por `/` es un **comando**: no pasa por el modelo, así que es instantáneo.
 Los de tus datos (`/calendar`, `/notes`...) solo consultan: para apuntar o borrar, pídeselo a Echo.
 
@@ -195,6 +202,7 @@ Los de tus datos (`/calendar`, `/notes`...) solo consultan: para apuntar o borra
 | Atajo | Qué hace |
 |---|---|
 | `Tab` | Autocompleta comandos y sus opciones (`/th` → `/theme`, `/theme v` → `violeta`) |
+| `@` + `Tab` | Adjunta un archivo: completa carpetas y nombres (`@Esc` → `@Escritorio/`) |
 | `↑` / `↓` | Recorre lo que has escrito antes, también en otras sesiones |
 | `→` | Acepta la sugerencia en gris (sale de lo que escribiste otras veces) |
 | `Ctrl+C` | Corta una respuesta · borra la línea · con la línea vacía, cierra Echo |
@@ -219,6 +227,7 @@ con Windows 11) o la terminal de VS Code.
 │   ├── brain.py             conexión con Ollama, personalidad, historial y herramientas
 │   ├── consola.py           todo lo que se ve: temas, paneles, entrada con Tab e historial
 │   ├── comandos.py          comandos con "/" (se añaden con @comando)
+│   ├── adjuntos.py          adjuntar archivos con @ (y su autocompletado)
 │   ├── notificar.py         sonido y notificación de Windows para los avisos
 │   ├── fechas.py            cálculo de fechas compartido ("el lunes", "mañana"...)
 │   └── tools/               herramientas (una por archivo, con @herramienta;

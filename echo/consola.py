@@ -99,6 +99,7 @@ LOGO = """\
 ATAJOS = [
     ("Ctrl+Alt+Shift+E", "abrir Echo desde cualquier sitio"),
     ("Tab", "autocompletar comandos y opciones"),
+    ("@ + Tab", "adjuntar un archivo al mensaje"),
     ("↑ / ↓", "recuperar lo que escribiste antes"),
     ("→", "aceptar la sugerencia en gris"),
     ("Ctrl+C", "cortar una respuesta o borrar la línea"),

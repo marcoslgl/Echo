@@ -8,7 +8,9 @@ Ejecutar con:  python main.py
 import traceback
 
 from ollama import ResponseError
+from prompt_toolkit.completion import merge_completers
 
+from echo.adjuntos import CompletadorArchivos, ErrorAdjunto, expandir
 from echo.brain import Cerebro
 from echo.comandos import CompletadorComandos, Contexto, ejecutar_comando
 from echo.config import RAIZ, cargar_config
@@ -54,7 +56,9 @@ def main() -> None:
             f"📅 {resumen_proximo_evento()}  │  /help"
         )
 
-    consola = Consola(config, completador=CompletadorComandos(), barra=barra)
+    # Tab completa comandos (/...) y rutas de archivos (@...).
+    completador = merge_completers([CompletadorComandos(), CompletadorArchivos()])
+    consola = Consola(config, completador=completador, barra=barra)
     cerebro = Cerebro(
         config,
         al_usar_herramienta=consola.usando_herramienta,
@@ -93,10 +97,22 @@ def main() -> None:
                     break
                 continue
 
+            # Archivos adjuntos con @: se leen y se pegan al mensaje.
+            try:
+                mensaje, adjuntos = expandir(texto)
+            except ErrorAdjunto as error:
+                consola.error(str(error))
+                consola.info(
+                    "No he enviado el mensaje. Corrige el @ y vuelve a probar."
+                )
+                continue
+            for adjunto in adjuntos:
+                consola.info(f"📎 {adjunto}")
+
             # La respuesta llega a trozos; la juntamos y se muestra entera
             # en un panel, ya con formato (markdown, tablas...).
             with consola.pensando():
-                respuesta = "".join(cerebro.pensar(texto))
+                respuesta = "".join(cerebro.pensar(mensaje))
             consola.respuesta(respuesta)
         except ConnectionError:
             consola.error(
