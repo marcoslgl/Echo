@@ -30,6 +30,7 @@ Por ahora, por texto en la terminal:
 | Spotify | "Pon Scarface de James Gabarres", "Pon música de Camin", "Pon mi playlist de gym", "Pon mis me gusta", "Añade Santo a la cola" (necesita configurarlo, ver abajo) |
 | Volumen | "Sube el volumen", "Ponlo al 30 %", "Silencia el ordenador", "Activa el sonido" |
 | Calculadora | "¿Cuánto es el 21 % de 1250?", "Si cobro 1837,50 al mes, ¿cuánto es al año?" (la cuenta la hace el código, exacta) |
+| Archivos | "¿Dónde tengo los apuntes de física?", "¿Qué pone en la factura de la luz?", "Resúmeme mi ensayo", "¿Qué hay en Descargas?" (solo lectura; texto, código, PDF y Word) |
 | Conversiones | "Convierte 5 millas a km", "¿100 °F en celsius?", "¿Cuántos euros son 30 dólares?" (unidades y monedas) |
 | Apagar Echo | "Apágate", "Cierra Echo" (pide confirmación y se despide) |
 
@@ -54,6 +55,13 @@ lo cierra a la fuerza. Nunca cierra el Explorador de Windows.
 
 Para ver qué herramienta usa Echo en cada respuesta, pon `mostrar_herramientas: true`
 en `config.local.yaml`.
+**Archivos:** Echo puede buscar, leer y listar archivos, pero **solo leer** y **solo** en las
+carpetas de `archivos.carpetas` (por defecto Documentos, Escritorio y Descargas; las encuentra
+aunque estén en OneDrive). Nunca entra en su propia carpeta (donde están `.env` y tus datos),
+ni en carpetas como `.ssh` o `.git`, ni lee archivos de claves. Los archivos largos se leen
+por partes: si te resume solo el principio, te lo dice, y puedes pedirle la parte siguiente.
+Lo que lee se queda en tu ordenador: el modelo es local.
+
 Los cambios de moneda usan [Frankfurter](https://frankfurter.dev/) (tipos del Banco Central
 Europeo, gratis y sin clave; solo se envían los códigos de las monedas).
 Las búsquedas usan DuckDuckGo y el tiempo usa [Open-Meteo](https://open-meteo.com/):

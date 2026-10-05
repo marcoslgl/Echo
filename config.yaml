@@ -49,6 +49,12 @@ abrir_escritorio: true
 # Vacío = el navegador predeterminado del sistema.
 navegador: ""
 
+# Archivos que Echo puede leer (solo lectura). Valen "documentos", "escritorio" y
+# "descargas" (Echo busca dónde están de verdad, aunque estén en OneDrive) o rutas
+# completas, que mejor en config.local.yaml. Su propia carpeta nunca la lee.
+archivos:
+  carpetas: [documentos, escritorio, descargas]
+
 # Agenda: cuántos minutos antes avisar de un evento con hora (si dices que sí)
 agenda:
   aviso_minutos_antes: 60
