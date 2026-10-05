@@ -201,7 +201,8 @@ Los de tus datos (`/calendar`, `/notes`...) solo consultan: para apuntar o borra
 
 | Atajo | Qué hace |
 |---|---|
-| `Tab` | Autocompleta comandos y sus opciones (`/th` → `/theme`, `/theme v` → `violeta`) |
+| `Tab` | Autocompleta comandos y sus opciones (`/th` → `/theme`, `/theme v` → `violeta`). Con el menú abierto, **acepta** la opción marcada; si es una carpeta, entra y sigue |
+| `↑` / `↓` con el menú abierto | Se mueven por las opciones (luego Tab acepta) |
 | `@` + `Tab` | Adjunta un archivo: completa carpetas y nombres (`@Esc` → `@Escritorio/`) |
 | `↑` / `↓` | Recorre lo que has escrito antes, también en otras sesiones |
 | `→` | Acepta la sugerencia en gris (sale de lo que escribiste otras veces) |

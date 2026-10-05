@@ -16,6 +16,7 @@ from prompt_toolkit import PromptSession
 from prompt_toolkit import prompt as preguntar
 from prompt_toolkit.auto_suggest import AutoSuggestFromHistory
 from prompt_toolkit.completion import Completer
+from prompt_toolkit.filters import has_completions
 from prompt_toolkit.history import FileHistory
 from prompt_toolkit.key_binding import KeyBindings
 from prompt_toolkit.patch_stdout import patch_stdout
@@ -98,9 +99,9 @@ LOGO = """\
 # (tecla, qué hace)
 ATAJOS = [
     ("Ctrl+Alt+Shift+E", "abrir Echo desde cualquier sitio"),
-    ("Tab", "autocompletar comandos y opciones"),
+    ("Tab", "autocompletar y aceptar la opción marcada"),
     ("@ + Tab", "adjuntar un archivo al mensaje"),
-    ("↑ / ↓", "recuperar lo que escribiste antes"),
+    ("↑ / ↓", "historial, o moverse por el menú abierto"),
     ("→", "aceptar la sugerencia en gris"),
     ("Ctrl+C", "cortar una respuesta o borrar la línea"),
     ("Ctrl+C (vacío)", "cerrar Echo"),
@@ -246,6 +247,20 @@ class Consola:
                 buffer.reset()
             else:
                 evento.app.exit(exception=KeyboardInterrupt)
+
+        # Con el menú de sugerencias abierto, las flechas se mueven por él (eso ya
+        # lo hace prompt_toolkit) y Tab ACEPTA la opción marcada, en vez de pasar
+        # a la siguiente. Sin el menú abierto, Tab funciona como siempre (lo abre).
+        @teclas.add("tab", filter=has_completions)
+        def _(evento):
+            buffer = evento.app.current_buffer
+            estado = buffer.complete_state
+            elegida = estado.current_completion or estado.completions[0]
+            buffer.apply_completion(elegida)
+            # Si era una carpeta ("Escritorio/"), abrimos el menú otra vez con
+            # lo que hay dentro, para seguir montando la ruta.
+            if elegida.text.endswith("/"):
+                buffer.start_completion(select_first=False)
 
         return teclas
 
