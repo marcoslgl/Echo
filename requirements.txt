@@ -15,6 +15,10 @@ winrt-runtime; sys_platform == "win32"
 winrt-Windows.Foundation; sys_platform == "win32"
 winrt-Windows.Media.Control; sys_platform == "win32"
 
+# --- Archivos ---
+pypdf           # leer el texto de los PDF
+python-docx     # leer documentos de Word (.docx)
+
 # --- Consola (Fase 3) ---
 rich            # colores, paneles, tablas y markdown en la terminal
 prompt_toolkit  # línea de entrada: autocompletado con Tab, historial y barra inferior
