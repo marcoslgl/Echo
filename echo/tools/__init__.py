@@ -100,6 +100,7 @@ from echo.tools import (  # noqa: F401
     calculadora,
     cerrar,
     control,
+    conversiones,
     media,
     notes,
     reminders,

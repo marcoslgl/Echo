@@ -30,6 +30,7 @@ Por ahora, por texto en la terminal:
 | Spotify | "Pon Scarface de James Gabarres", "Pon música de Camin", "Pon mi playlist de gym", "Pon mis me gusta", "Añade Santo a la cola" (necesita configurarlo, ver abajo) |
 | Volumen | "Sube el volumen", "Ponlo al 30 %", "Silencia el ordenador", "Activa el sonido" |
 | Calculadora | "¿Cuánto es el 21 % de 1250?", "Si cobro 1837,50 al mes, ¿cuánto es al año?" (la cuenta la hace el código, exacta) |
+| Conversiones | "Convierte 5 millas a km", "¿100 °F en celsius?", "¿Cuántos euros son 30 dólares?" (unidades y monedas) |
 | Apagar Echo | "Apágate", "Cierra Echo" (pide confirmación y se despide) |
 
 Además recuerda lo dicho durante la sesión y sabe la fecha de hoy.
@@ -53,6 +54,8 @@ lo cierra a la fuerza. Nunca cierra el Explorador de Windows.
 
 Para ver qué herramienta usa Echo en cada respuesta, pon `mostrar_herramientas: true`
 en `config.local.yaml`.
+Los cambios de moneda usan [Frankfurter](https://frankfurter.dev/) (tipos del Banco Central
+Europeo, gratis y sin clave; solo se envían los códigos de las monedas).
 Las búsquedas usan DuckDuckGo y el tiempo usa [Open-Meteo](https://open-meteo.com/):
 los dos son gratis y sin API key, pero necesitan conexión a internet. Si no dices
 ciudad, Echo usa `ubicacion.ciudad` de tu `config.local.yaml`.
