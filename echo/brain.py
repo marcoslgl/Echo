@@ -55,6 +55,11 @@ Cómo respondes:
 MAX_RONDAS_HERRAMIENTAS = 5
 
 
+def _caracteres(mensajes: list) -> int:
+    """Cuánto texto ocupan unos mensajes (aprox. 3,5 caracteres por token)."""
+    return sum(len(m["content"] or "") for m in mensajes)
+
+
 class Cerebro:
     """Mantiene la conversación con el modelo de lenguaje."""
 
@@ -67,6 +72,7 @@ class Cerebro:
         cerebro = config["cerebro"]
         self.modelo = cerebro["modelo"]
         self.historial_max = cerebro.get("historial_max", 20)
+        self.historial_caracteres = cerebro.get("historial_caracteres", 7000)
         self.contexto = cerebro.get("contexto", 8192)
         self.cliente = Client(host=cerebro["host"])
 
@@ -94,6 +100,19 @@ class Cerebro:
         recientes = self.historial[-self.historial_max :]
         while recientes and recientes[0]["role"] != "user":
             recientes = recientes[1:]
+
+        # Recorte por tamaño: si los mensajes ocupan demasiado (por ejemplo,
+        # tras leer un archivo), quitamos turnos enteros por el principio. Si
+        # no, Ollama recortaría él solo por el principio... ¡y se llevaría la
+        # personalidad! El turno de ahora (desde mi último mensaje) nunca se quita.
+        while _caracteres(recientes) > self.historial_caracteres:
+            siguiente = next(
+                (i for i, m in enumerate(recientes) if i > 0 and m["role"] == "user"),
+                None,
+            )
+            if siguiente is None:
+                break  # solo queda el turno actual
+            recientes = recientes[siguiente:]
 
         # Añadimos la fecha de hoy para que el modelo sepa en qué día vive
         # (si no, cree que estamos en el año de sus datos de entrenamiento).

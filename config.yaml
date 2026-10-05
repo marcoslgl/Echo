@@ -13,6 +13,9 @@ cerebro:
   modelo: qwen3:8b # alternativa más ligera: qwen3:4b
   host: http://localhost:11434 # dirección del servidor de Ollama
   historial_max: 20 # mensajes que recuerda de la conversación (tuyos + suyos)
+  # Y como mucho este texto (unos 2000 tokens): al leer archivos el historial
+  # crece rápido; si no cupiera, Ollama recortaría la personalidad de Echo.
+  historial_caracteres: 7000
   # Memoria de trabajo del modelo, en tokens. Solo la personalidad y las
   # herramientas ya ocupan unos 2700: con los 4096 de Ollama por defecto se
   # recortaba la personalidad. 8192 cabe entero en una gráfica de 8 GB.
