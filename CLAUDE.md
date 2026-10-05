@@ -41,7 +41,8 @@ Construir **Echo**, un asistente personal para mi ordenador que vive en la termi
 | Cambio de moneda | **Frankfurter** (tipos del Banco Central Europeo) | Gratis y sin API key; solo se envían los códigos de moneda. |
 | Info del sistema | **psutil** | CPU, RAM, batería, etc. |
 | Música y volumen | **winrt** (panel multimedia de Windows) + teclas multimedia | Controla cualquier reproductor sin API. |
-| Documentos (RAG, Fase 5) | Embeddings de **Ollama** (`qwen3-embedding:0.6b`) + **SQLite** + **numpy**, y **pypdf** para los PDF | Gratis, local y sin servidores extra. |
+| Leer archivos | **pypdf** (PDF) + **python-docx** (Word) | Gratis y locales. Se añadieron en la Fase 4 para leer archivos. |
+| Documentos (RAG, Fase 5) | Embeddings de **Ollama** (`qwen3-embedding:0.6b`) + **SQLite** + **numpy** | Gratis, local y sin servidores extra. |
 | Configuración | **config.yaml** + **config.local.yaml** | `config.yaml` (sí se sube) tiene los valores por defecto sin datos personales; `config.local.yaml` (no se sube) tiene mis datos: ciudad, nombre, preferencias. |
 | Secretos | **.env** (no se sube) + **.env.example** (sí se sube, vacío) | Claves como la de Spotify. |
 | Control de versiones | **git** + **pre-commit** | Revisa cada commit antes de crearlo: secretos, archivos grandes, formato del código y del mensaje. |
@@ -137,6 +138,7 @@ echo/
 │       ├── weather.py     ← tiempo con Open-Meteo
 │       ├── calculadora.py ← cuentas exactas (ast, sin eval)
 │       ├── conversiones.py ← unidades y monedas (Frankfurter)
+│       ├── archivos.py    ← buscar, leer y listar archivos (solo lectura)
 │       ├── media.py       ← música y volumen
 │       ├── spotify.py     ← Spotify (API oficial)
 │       ├── reminders.py   ← temporizadores y recordatorios
@@ -209,7 +211,7 @@ echo/
 
 ### Fase 4 – Más herramientas
 - [x] Comandos directos, sin modelo: `/calendar [hoy|semana|mes]`, `/notes [nombre]`, `/reminders`, `/weather [ciudad]`.
-- [ ] Archivos (solo lectura y en carpetas permitidas en `config.yaml`): buscar, leer y resumir.
+- [x] Archivos (solo lectura y en carpetas permitidas en `config.yaml`): buscar, leer y resumir. Texto, código, PDF y Word, por partes.
 - [ ] Adjuntar un archivo al mensaje con `@ruta`, con autocompletado de rutas con Tab.
 - [ ] Portapapeles: leer lo copiado ("resume lo que tengo copiado") y copiar la última respuesta (`/copy`).
 - [x] Calculadora y conversiones de unidades exactas, hechas por código (el modelo no calcula). También monedas y los comandos `/calc` y `/convert`.
@@ -401,8 +403,8 @@ Repositorio en GitHub: **privado**. Si algún día lo hago público, revisar ant
 - **Entorno virtual:** `.venv` con Python 3.12
 - **Modelo elegido:** `qwen3:8b`. Cabe entero en la GPU (100 % GPU, ~5,6 GB) y responde en ~1 s una vez cargado.
 - **Fase actual:** Fase 4 – Más herramientas (en curso). Fase 3 terminada (`v0.3.0`)
-- **Última tarea hecha:** calculadora (`calcular`, con `ast`, sin `eval`) y conversiones de unidades y monedas (`convertir`, Frankfurter), más los comandos `/calc` y `/convert`. Antes: comandos directos `/calendar`, `/reminders`, `/notes` y `/weather` (tablas al instante, sin modelo) y todos los comandos pasados a inglés (los nombres antiguos en español siguen funcionando con un aviso). Antes: Fase 3: consola con `rich` + `prompt_toolkit` (temas, bienvenida con atajos, paneles con markdown, comandos `/` con Tab, historial, barra con recordatorios y próximo evento de la agenda), personalidad adaptada a texto, liberar la gráfica al salir, errores que no cierran Echo (`logs/errores.log`) y atajo `Ctrl+Alt+Shift+E` para abrirlo. Además: la agenda sin periodo mira 7 días y las confirmaciones solo las hace el código. Antes: cambio de rumbo a solo texto: la voz se archivó en la rama `archivo/voz`, se desinstalaron sus librerías y se borró `models/`; se rescataron `apagar_echo` ("apágate") y el arreglo del nombre de los temporizadores. Antes: borrar recordatorios y eventos por nombre; el modelo resume siempre lo que ha hecho con herramientas (`v0.2.1`). Antes: notas rápidas; "Listo cuando" de la Fase 2 probado tal cual con Spotify ("abre Spotify y dime qué tiempo hace mañana"). Antes: agenda y `echo/fechas.py`; temporizadores y recordatorios; contexto ampliado a 8192; Spotify con la API oficial; música y volumen (`tools/media.py`); cerrar programas sin confirmación salvo para forzar, y el tiempo con Open-Meteo. Probado el "Listo cuando" de la Fase 2 con Steam en vez de Spotify: "abre Steam y dime qué tiempo hace mañana" funciona
-- **Siguiente paso:** Fase 4: archivos (leer, buscar y resumir) y adjuntar con `@ruta`. Pendiente opcional: repositorio privado en GitHub
+- **Última tarea hecha:** archivos: `buscar_archivos`, `leer_archivo` (por partes) y `ver_carpeta`, solo lectura en Documentos, Escritorio y Descargas, sin entrar nunca en la carpeta de Echo ni en secretos; el cerebro recorta el historial por tamaño (`historial_caracteres`). Antes: calculadora (`calcular`, con `ast`, sin `eval`) y conversiones de unidades y monedas (`convertir`, Frankfurter), más los comandos `/calc` y `/convert`. Antes: comandos directos `/calendar`, `/reminders`, `/notes` y `/weather` (tablas al instante, sin modelo) y todos los comandos pasados a inglés (los nombres antiguos en español siguen funcionando con un aviso). Antes: Fase 3: consola con `rich` + `prompt_toolkit` (temas, bienvenida con atajos, paneles con markdown, comandos `/` con Tab, historial, barra con recordatorios y próximo evento de la agenda), personalidad adaptada a texto, liberar la gráfica al salir, errores que no cierran Echo (`logs/errores.log`) y atajo `Ctrl+Alt+Shift+E` para abrirlo. Además: la agenda sin periodo mira 7 días y las confirmaciones solo las hace el código. Antes: cambio de rumbo a solo texto: la voz se archivó en la rama `archivo/voz`, se desinstalaron sus librerías y se borró `models/`; se rescataron `apagar_echo` ("apágate") y el arreglo del nombre de los temporizadores. Antes: borrar recordatorios y eventos por nombre; el modelo resume siempre lo que ha hecho con herramientas (`v0.2.1`). Antes: notas rápidas; "Listo cuando" de la Fase 2 probado tal cual con Spotify ("abre Spotify y dime qué tiempo hace mañana"). Antes: agenda y `echo/fechas.py`; temporizadores y recordatorios; contexto ampliado a 8192; Spotify con la API oficial; música y volumen (`tools/media.py`); cerrar programas sin confirmación salvo para forzar, y el tiempo con Open-Meteo. Probado el "Listo cuando" de la Fase 2 con Steam en vez de Spotify: "abre Steam y dime qué tiempo hace mañana" funciona
+- **Siguiente paso:** Fase 4: adjuntar archivos al mensaje con `@ruta` y Tab. Pendiente opcional: repositorio privado en GitHub
 
 ## 9. Notas y problemas encontrados
 
@@ -447,3 +449,7 @@ _(Ir apuntando aquí errores, soluciones y cosas a recordar.)_
 - **Calculadora segura:** nunca `eval()` (ejecutaría cualquier código). `calculadora.py` recorre el árbol de `ast` y solo acepta números, operaciones y funciones de una lista; limita exponentes y factoriales para que `9^9^9^9` no cuelgue Echo. Python no convierte a texto enteros de más de 4300 cifras: se capturan como "demasiado grande".
 - **Frankfurter y `urllib`:** responde 403 a las peticiones con el `User-Agent` por defecto de Python (`Python-urllib`). Hay que mandar uno propio (`Echo`).
 - **Contexto lleno de herramientas:** con 30 herramientas, personalidad + descripciones ocupan ~4900 de los 8192 tokens. Con más herramientas habrá que acortar descripciones o subir `cerebro.contexto` (con 12288 ya no cabe entero en la GPU).
+- **Leer archivos sin llenar el contexto:** a 10240 tokens el modelo ya no cabe entero en la GPU (92 %), así que se queda en 8192. Por eso `leer_archivo` da partes de 3000 caracteres y el cerebro recorta turnos antiguos cuando el historial pasa de `historial_caracteres` (7000); si no, Ollama recortaría él solo por el principio y se perdería la personalidad. Con archivos el prompt ronda los 6500 tokens.
+- **Carpetas prohibidas, solo por debajo de la permitida:** comprobar `.ssh`, `appdata`... en la ruta entera bloqueaba carpetas permitidas que viven dentro de `AppData`. Se comprueba solo la parte de la ruta que hay por debajo de la carpeta permitida.
+- **El modelo inventa nombres de archivo:** pasa `ensayo_IA` o "factura de la luz". La búsqueda va por palabras (sin "de", "la"...) y trata `_`, `-` y `.` como espacios. Hay que decirle en la personalidad que SÍ puede leer archivos, o responde "no tengo acceso".
+- **pypdf escribe avisos** ("EOF marker not found") que salen en medio de la consola: se silencian con `logging.getLogger("pypdf").setLevel(logging.ERROR)`.
