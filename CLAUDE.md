@@ -38,6 +38,7 @@ Construir **Echo**, un asistente personal para mi ordenador que vive en la termi
 | Búsquedas web | **ddgs** (DuckDuckGo) | Gratis y sin API key. |
 | Spotify | **spotipy** + **python-dotenv** (API oficial, PKCE) | Gratis con mi Premium; Client ID en `.env`, permiso en `data/`. |
 | Tiempo meteorológico | **Open-Meteo** | Gratis y sin API key. |
+| Cambio de moneda | **Frankfurter** (tipos del Banco Central Europeo) | Gratis y sin API key; solo se envían los códigos de moneda. |
 | Info del sistema | **psutil** | CPU, RAM, batería, etc. |
 | Música y volumen | **winrt** (panel multimedia de Windows) + teclas multimedia | Controla cualquier reproductor sin API. |
 | Documentos (RAG, Fase 5) | Embeddings de **Ollama** (`qwen3-embedding:0.6b`) + **SQLite** + **numpy**, y **pypdf** para los PDF | Gratis, local y sin servidores extra. |
@@ -134,6 +135,8 @@ echo/
 │       ├── control.py     ← apagar el propio Echo (con confirmación)
 │       ├── web.py         ← búsquedas en internet
 │       ├── weather.py     ← tiempo con Open-Meteo
+│       ├── calculadora.py ← cuentas exactas (ast, sin eval)
+│       ├── conversiones.py ← unidades y monedas (Frankfurter)
 │       ├── media.py       ← música y volumen
 │       ├── spotify.py     ← Spotify (API oficial)
 │       ├── reminders.py   ← temporizadores y recordatorios
@@ -209,7 +212,7 @@ echo/
 - [ ] Archivos (solo lectura y en carpetas permitidas en `config.yaml`): buscar, leer y resumir.
 - [ ] Adjuntar un archivo al mensaje con `@ruta`, con autocompletado de rutas con Tab.
 - [ ] Portapapeles: leer lo copiado ("resume lo que tengo copiado") y copiar la última respuesta (`/copy`).
-- [ ] Calculadora y conversiones de unidades exactas, hechas por código (el modelo no calcula).
+- [x] Calculadora y conversiones de unidades exactas, hechas por código (el modelo no calcula). También monedas y los comandos `/calc` y `/convert`.
 - [ ] Guardar, retomar y exportar conversaciones (`/save`, `/load`, `/export` a `.md`).
 
 **Listo cuando:** "resume @apuntes.txt" funciona completando la ruta con Tab, y `/calendar semana` sale al instante.
@@ -398,8 +401,8 @@ Repositorio en GitHub: **privado**. Si algún día lo hago público, revisar ant
 - **Entorno virtual:** `.venv` con Python 3.12
 - **Modelo elegido:** `qwen3:8b`. Cabe entero en la GPU (100 % GPU, ~5,6 GB) y responde en ~1 s una vez cargado.
 - **Fase actual:** Fase 4 – Más herramientas (en curso). Fase 3 terminada (`v0.3.0`)
-- **Última tarea hecha:** comandos directos `/calendar`, `/reminders`, `/notes` y `/weather` (tablas al instante, sin modelo) y todos los comandos pasados a inglés (los nombres antiguos en español siguen funcionando con un aviso). Antes: Fase 3: consola con `rich` + `prompt_toolkit` (temas, bienvenida con atajos, paneles con markdown, comandos `/` con Tab, historial, barra con recordatorios y próximo evento de la agenda), personalidad adaptada a texto, liberar la gráfica al salir, errores que no cierran Echo (`logs/errores.log`) y atajo `Ctrl+Alt+Shift+E` para abrirlo. Además: la agenda sin periodo mira 7 días y las confirmaciones solo las hace el código. Antes: cambio de rumbo a solo texto: la voz se archivó en la rama `archivo/voz`, se desinstalaron sus librerías y se borró `models/`; se rescataron `apagar_echo` ("apágate") y el arreglo del nombre de los temporizadores. Antes: borrar recordatorios y eventos por nombre; el modelo resume siempre lo que ha hecho con herramientas (`v0.2.1`). Antes: notas rápidas; "Listo cuando" de la Fase 2 probado tal cual con Spotify ("abre Spotify y dime qué tiempo hace mañana"). Antes: agenda y `echo/fechas.py`; temporizadores y recordatorios; contexto ampliado a 8192; Spotify con la API oficial; música y volumen (`tools/media.py`); cerrar programas sin confirmación salvo para forzar, y el tiempo con Open-Meteo. Probado el "Listo cuando" de la Fase 2 con Steam en vez de Spotify: "abre Steam y dime qué tiempo hace mañana" funciona
-- **Siguiente paso:** Fase 4: calculadora y conversiones de unidades. Pendiente opcional: repositorio privado en GitHub
+- **Última tarea hecha:** calculadora (`calcular`, con `ast`, sin `eval`) y conversiones de unidades y monedas (`convertir`, Frankfurter), más los comandos `/calc` y `/convert`. Antes: comandos directos `/calendar`, `/reminders`, `/notes` y `/weather` (tablas al instante, sin modelo) y todos los comandos pasados a inglés (los nombres antiguos en español siguen funcionando con un aviso). Antes: Fase 3: consola con `rich` + `prompt_toolkit` (temas, bienvenida con atajos, paneles con markdown, comandos `/` con Tab, historial, barra con recordatorios y próximo evento de la agenda), personalidad adaptada a texto, liberar la gráfica al salir, errores que no cierran Echo (`logs/errores.log`) y atajo `Ctrl+Alt+Shift+E` para abrirlo. Además: la agenda sin periodo mira 7 días y las confirmaciones solo las hace el código. Antes: cambio de rumbo a solo texto: la voz se archivó en la rama `archivo/voz`, se desinstalaron sus librerías y se borró `models/`; se rescataron `apagar_echo` ("apágate") y el arreglo del nombre de los temporizadores. Antes: borrar recordatorios y eventos por nombre; el modelo resume siempre lo que ha hecho con herramientas (`v0.2.1`). Antes: notas rápidas; "Listo cuando" de la Fase 2 probado tal cual con Spotify ("abre Spotify y dime qué tiempo hace mañana"). Antes: agenda y `echo/fechas.py`; temporizadores y recordatorios; contexto ampliado a 8192; Spotify con la API oficial; música y volumen (`tools/media.py`); cerrar programas sin confirmación salvo para forzar, y el tiempo con Open-Meteo. Probado el "Listo cuando" de la Fase 2 con Steam en vez de Spotify: "abre Steam y dime qué tiempo hace mañana" funciona
+- **Siguiente paso:** Fase 4: archivos (leer, buscar y resumir) y adjuntar con `@ruta`. Pendiente opcional: repositorio privado en GitHub
 
 ## 9. Notas y problemas encontrados
 
@@ -441,3 +444,6 @@ _(Ir apuntando aquí errores, soluciones y cosas a recordar.)_
 - **Un error no debe cerrar la ventana:** con el acceso directo, si Python falla la ventana se cierra y no se ve nada. `main.py` captura los errores, los muestra y guarda el detalle en `logs/errores.log`.
 - **El modelo pide confirmación por su cuenta:** si el docstring dice "pide confirmación automáticamente", el modelo pregunta "¿seguro?" por escrito en vez de llamar a la herramienta y entra en bucle. Los docstrings dicen "llámala directamente" y la personalidad prohíbe confirmar por escrito.
 - **Parámetros vacíos:** el modelo rellena con algo un parámetro que debería ir vacío (ponía "hoy" en la agenda). Funciona mejor darle un valor explícito para ese caso ("próximos días").
+- **Calculadora segura:** nunca `eval()` (ejecutaría cualquier código). `calculadora.py` recorre el árbol de `ast` y solo acepta números, operaciones y funciones de una lista; limita exponentes y factoriales para que `9^9^9^9` no cuelgue Echo. Python no convierte a texto enteros de más de 4300 cifras: se capturan como "demasiado grande".
+- **Frankfurter y `urllib`:** responde 403 a las peticiones con el `User-Agent` por defecto de Python (`Python-urllib`). Hay que mandar uno propio (`Echo`).
+- **Contexto lleno de herramientas:** con 30 herramientas, personalidad + descripciones ocupan ~4900 de los 8192 tokens. Con más herramientas habrá que acortar descripciones o subir `cerebro.contexto` (con 12288 ya no cabe entero en la GPU).
