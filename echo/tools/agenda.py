@@ -104,6 +104,17 @@ def _listar(eventos: list[dict], vacio: str) -> str:
 
 # ---------------------------------------------------------------- periodos
 
+# Periodos que entiende la agenda (para autocompletar /calendar con Tab).
+PERIODOS = [
+    "hoy",
+    "mañana",
+    "esta semana",
+    "próxima semana",
+    "fin de semana",
+    "este mes",
+    "próximo mes",
+]
+
 
 # Cuántos días se miran si pregunto por la agenda sin decir un periodo.
 DIAS_POR_DEFECTO = 7
@@ -137,6 +148,30 @@ def _calcular_periodo(periodo: str) -> tuple[date, date] | None:
     # Un día suelto: "hoy", "mañana", "lunes", "15/10"...
     dia = calcular_dia(periodo)
     return (dia, dia) if dia else None
+
+
+def eventos_del_periodo(periodo: str = "") -> tuple[list[dict], date, date] | None:
+    """Eventos de un periodo, ordenados, con las fechas que abarca.
+
+    Devuelve None si no entiende el periodo. La usa el comando /calendar.
+    """
+    rango = _calcular_periodo(periodo)
+    if rango is None:
+        return None
+    desde, hasta = rango
+    eventos = [e for e in _cargar() if desde <= _fecha(e) <= hasta]
+    return sorted(eventos, key=_orden), desde, hasta
+
+
+def describir_evento(evento: dict) -> str:
+    """'Examen de física, el jueves 15 de octubre a las 09:00'."""
+    return _describir(evento)
+
+
+def siguiente_evento_despues(fecha: date) -> dict | None:
+    """El primer evento después de una fecha (para decir "lo siguiente")."""
+    despues = sorted((e for e in _cargar() if _fecha(e) > fecha), key=_orden)
+    return despues[0] if despues else None
 
 
 # ---------------------------------------------------------------- herramientas

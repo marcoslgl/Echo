@@ -328,10 +328,10 @@ class Consola:
         )
 
     @contextmanager
-    def pensando(self):
-        """Animación de "pensando…" mientras el modelo trabaja."""
+    def pensando(self, texto: str = "pensando…"):
+        """Animación con un texto ("pensando…") mientras algo tarda."""
         self._estado = self.consola.status(
-            "[tenue]pensando…[/]", spinner="dots", spinner_style=self.colores["acento"]
+            f"[tenue]{texto}[/]", spinner="dots", spinner_style=self.colores["acento"]
         )
         try:
             with self._estado:

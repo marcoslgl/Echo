@@ -17,6 +17,7 @@ from rich.box import ROUNDED
 from rich.table import Table
 
 from echo.consola import ATAJOS, TEMAS
+from echo.fechas import sin_tildes
 
 
 @dataclass
@@ -34,7 +35,9 @@ class Comando:
     descripcion: str
     funcion: Callable[[Contexto, str], bool | None]
     uso: str = ""  # cómo se escribe el argumento, p. ej. "[nombre]"
-    opciones: list[str] = field(default_factory=list)  # para autocompletar el argumento
+    # Para autocompletar el argumento: una lista, o una función que la devuelve
+    # (por ejemplo los títulos de mis notas, que cambian).
+    opciones: list[str] | Callable[[], list[str]] = field(default_factory=list)
 
 
 # Todos los comandos registrados: "/ayuda" -> Comando
@@ -89,8 +92,11 @@ class CompletadorComandos(Completer):
         nombre, _, argumento = texto.partition(" ")
         cmd = COMANDOS.get(nombre.lower())
         if cmd:
-            for opcion in cmd.opciones:
-                if opcion.startswith(argumento.lower()):
+            opciones = cmd.opciones() if callable(cmd.opciones) else cmd.opciones
+            buscado = sin_tildes(argumento.lower())
+            for opcion in opciones:
+                # Sin importar tildes ni mayúsculas: "proxima" encuentra "próxima".
+                if sin_tildes(opcion.lower()).startswith(buscado):
                     yield Completion(opcion, start_position=-len(argumento))
 
 
@@ -197,6 +203,12 @@ def _tema(ctx: Contexto, argumento: str) -> None:
         ctx.consola.error(
             f"No hay ningún tema «{argumento}». Opciones: {', '.join(TEMAS)}."
         )
+
+
+# Más comandos en otros archivos: al importarlos se registran con @comando.
+# Va aquí abajo porque esos archivos usan el decorador definido arriba, y
+# antes de /salir para que /salir salga el último en /ayuda y al pulsar Tab.
+from echo import comandos_directos  # noqa: F401
 
 
 @comando("/salir", "Cierra Echo")

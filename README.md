@@ -162,6 +162,7 @@ Escribe lo que necesites y pulsa Intro. Mientras piensa verás qué está hacien
 listas, tablas o código cuando ayudan a leerla.
 
 Lo que empieza por `/` es un **comando**: no pasa por el modelo, así que es instantáneo.
+Los de tus datos (`/calendar`, `/notes`...) solo consultan: para apuntar o borrar, pídeselo a Echo.
 
 | Comando | Qué hace |
 |---|---|
@@ -171,6 +172,10 @@ Lo que empieza por `/` es un **comando**: no pasa por el modelo, así que es ins
 | `/herramientas` | Lista lo que Echo sabe hacer |
 | `/modelo` | Modelo, memoria de la conversación y si está cargado en la gráfica |
 | `/tema [nombre]` | Cambia los colores: `violeta`, `cian`, `verde` o `sobrio` |
+| `/calendar [periodo]` | Tu agenda en una tabla: sin nada, los próximos 7 días; o `hoy`, `esta semana`, `este mes`, `lunes`… |
+| `/reminders` | Recordatorios y temporizadores pendientes, con cuánto falta |
+| `/notes [nombre]` | Todas tus notas, o una entera (Tab completa el nombre) |
+| `/weather [ciudad]` | El tiempo de ahora y de los próximos 3 días (sin ciudad, la tuya) |
 | `/salir` | Cierra Echo |
 
 | Atajo | Qué hace |

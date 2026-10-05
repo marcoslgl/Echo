@@ -57,6 +57,16 @@ def _describir(nota: dict) -> str:
     return f"Nota '{nota['titulo']}'. Contenido: {contenido}."
 
 
+def todas_las_notas() -> list[dict]:
+    """Todas las notas, la última modificada primero. La usa el comando /notes."""
+    return sorted(_cargar(), key=lambda n: n["modificada"], reverse=True)
+
+
+def notas_con_titulo(titulo: str) -> list[dict]:
+    """Notas cuyo título coincide (vale una parte). La usa el comando /notes."""
+    return _buscar_por_titulo(_cargar(), titulo)
+
+
 def _elegir_una(coincidencias: list[dict], titulo: str) -> dict | str:
     """La nota si hay exactamente una; si no, un texto explicando el problema."""
     if not coincidencias:

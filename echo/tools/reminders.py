@@ -68,6 +68,13 @@ def programar_aviso(texto: str, momento: datetime) -> dict:
     return recordatorio
 
 
+def pendientes() -> list[tuple[datetime, str]]:
+    """Los recordatorios pendientes como (cuándo, texto), del más cercano al
+    más lejano. La usa el comando /reminders."""
+    with _candado:
+        return sorted((_cuando(r), r["texto"]) for r in _recordatorios)
+
+
 def resumen_pendientes() -> str:
     """Resumen corto para la barra de la consola: '2 recordatorios · próximo: ...'."""
     with _candado:

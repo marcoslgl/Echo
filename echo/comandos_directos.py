@@ -1,0 +1,221 @@
+"""Comandos directos: consultar mis datos al instante, sin pasar por el modelo.
+
+/calendar, /reminders, /notes y /weather leen los mismos datos que las
+herramientas, pero los pinta el código en tablas: son inmediatos y exactos.
+Para cambiar algo (apuntar, borrar...) se le sigue pidiendo a Echo.
+"""
+
+from datetime import date, datetime
+
+from rich.box import ROUNDED
+from rich.panel import Panel
+from rich.table import Table
+from rich.text import Text
+
+from echo.comandos import Contexto, comando
+from echo.fechas import DIAS, MESES, ahora
+from echo.tools import agenda, notes, reminders, weather
+
+
+def _tabla(*columnas: str) -> Table:
+    """Tabla con el estilo de Echo."""
+    tabla = Table(box=ROUNDED, border_style="tenue", header_style="titulo")
+    for columna in columnas:
+        tabla.add_column(columna)
+    return tabla
+
+
+def _dia_corto(fecha: date) -> str:
+    """'hoy', 'mañana' o 'jueves 15 oct'."""
+    diferencia = (fecha - ahora().date()).days
+    if diferencia == 0:
+        return "[bold acento2]hoy[/]"
+    if diferencia == 1:
+        return "[acento2]mañana[/]"
+    return f"{DIAS[fecha.weekday()]} {fecha.day} {MESES[fecha.month - 1][:3]}"
+
+
+def _cuanto_falta(momento: datetime) -> str:
+    """'en 5 min', 'en 2 h 10 min', 'en 3 días'."""
+    minutos = max(0, round((momento - ahora()).total_seconds() / 60))
+    if minutos < 60:
+        return f"en {minutos} min"
+    if minutos < 24 * 60:
+        horas, resto = divmod(minutos, 60)
+        return f"en {horas} h {resto} min" if resto else f"en {horas} h"
+    dias = round(minutos / (24 * 60))
+    return "en 1 día" if dias == 1 else f"en {dias} días"
+
+
+# ---------------------------------------------------------------- /calendar
+
+
+@comando(
+    "/calendar",
+    "Tu agenda (sin nada: los próximos 7 días)",
+    uso="[periodo]",
+    opciones=agenda.PERIODOS,
+)
+def _agenda(ctx: Contexto, periodo: str) -> None:
+    resultado = agenda.eventos_del_periodo(periodo)
+    if resultado is None:
+        ctx.consola.error(f"No entiendo el periodo «{periodo}».")
+        ctx.consola.info(
+            "Prueba con: " + ", ".join(agenda.PERIODOS) + ", o un día (lunes, 15/10)."
+        )
+        return
+    eventos, _desde, hasta = resultado
+    titulo = periodo or f"próximos {agenda.DIAS_POR_DEFECTO} días"
+
+    if not eventos:
+        ctx.consola.info(f"Nada en la agenda ({titulo}).")
+        siguiente = agenda.siguiente_evento_despues(hasta)
+        if siguiente:
+            ctx.consola.info(f"Lo siguiente: {agenda.describir_evento(siguiente)}.")
+        return
+
+    tabla = _tabla("Día", "Hora", "Qué")
+    tabla.title = f"[titulo]Agenda · {titulo}[/]"
+    for evento in eventos:
+        tabla.add_row(
+            _dia_corto(date.fromisoformat(evento["fecha"])),
+            evento["hora"] or "[tenue]todo el día[/]",
+            f"[texto]{evento['titulo']}[/]",
+        )
+    ctx.consola.mostrar(tabla)
+
+
+# ---------------------------------------------------------------- /reminders
+
+
+@comando("/reminders", "Recordatorios y temporizadores pendientes")
+def _recordatorios(ctx: Contexto, _argumento: str) -> None:
+    lista = reminders.pendientes()
+    if not lista:
+        ctx.consola.info("No tienes recordatorios pendientes.")
+        return
+    tabla = _tabla("Cuándo", "Falta", "Qué")
+    tabla.title = "[titulo]Recordatorios[/]"
+    for momento, texto in lista:
+        tabla.add_row(
+            f"{_dia_corto(momento.date())} {momento:%H:%M}",
+            f"[aviso]{_cuanto_falta(momento)}[/]",
+            f"[texto]{texto}[/]",
+        )
+    ctx.consola.mostrar(tabla)
+
+
+# ---------------------------------------------------------------- /notes
+
+
+def _titulos_de_notas() -> list[str]:
+    """Para autocompletar /notes con los títulos de mis notas."""
+    return [n["titulo"] for n in notes.todas_las_notas()]
+
+
+@comando(
+    "/notes",
+    "Tus notas (con un nombre: esa nota entera)",
+    uso="[nombre]",
+    opciones=_titulos_de_notas,
+)
+def _notas(ctx: Contexto, titulo: str) -> None:
+    if not titulo:
+        todas = notes.todas_las_notas()
+        if not todas:
+            ctx.consola.info("No tienes notas. Pídeselo a Echo: «apunta que...».")
+            return
+        tabla = _tabla("Nota", "Contenido", "Cambiada")
+        tabla.title = "[titulo]Notas[/]"
+        for nota in todas:
+            lineas = nota["lineas"]
+            resumen = " · ".join(lineas[:3]) + (
+                f" [tenue](+{len(lineas) - 3})[/]" if len(lineas) > 3 else ""
+            )
+            tabla.add_row(
+                f"[acento]{nota['titulo']}[/]",
+                f"[texto]{resumen or '[tenue]vacía[/]'}[/]",
+                _dia_corto(date.fromisoformat(nota["modificada"])),
+            )
+        ctx.consola.mostrar(tabla)
+        ctx.consola.info(
+            "Escribe /notes <nombre> para ver una entera (Tab completa el nombre)."
+        )
+        return
+
+    encontradas = notes.notas_con_titulo(titulo)
+    if not encontradas:
+        ctx.consola.error(f"No tienes ninguna nota llamada «{titulo}».")
+        return
+    for nota in encontradas:
+        contenido = Text()
+        for i, linea in enumerate(nota["lineas"]):
+            if i:
+                contenido.append("\n")
+            contenido.append("• ", style="acento").append(linea, style="texto")
+        if not nota["lineas"]:
+            contenido.append("(vacía)", style="tenue")
+        ctx.consola.mostrar(
+            Panel(
+                contenido,
+                box=ROUNDED,
+                border_style=ctx.consola.colores["borde"],
+                title=f"[titulo]{nota['titulo']}[/]",
+                title_align="left",
+                padding=(0, 1),
+            )
+        )
+
+
+# ---------------------------------------------------------------- /weather
+
+# Un icono por tipo de tiempo. Son emojis "anchos" de verdad (sin el
+# modificador invisible), para que las columnas de la tabla no se descuadren.
+ICONOS = [
+    ((0,), "🌞"),
+    ((1, 2, 3), "⛅"),
+    ((45, 48), "🌁"),
+    ((51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82), "☔"),
+    ((71, 73, 75, 77, 85, 86), "⛄"),
+    ((95, 96, 99), "⚡"),
+]
+
+
+def _icono(codigo: int) -> str:
+    return next((icono for codigos, icono in ICONOS if codigo in codigos), "⛅")
+
+
+@comando("/weather", "El tiempo de hoy y los próximos días", uso="[ciudad]")
+def _tiempo(ctx: Contexto, ciudad: str) -> None:
+    with ctx.consola.pensando("consultando el tiempo…"):
+        try:
+            datos = weather.pronostico(ciudad, 3)
+        except OSError:  # sin internet o Open-Meteo caído
+            datos = "No puedo conectar con el servicio del tiempo. ¿Hay internet?"
+    if isinstance(datos, str):
+        ctx.consola.error(datos)
+        return
+
+    actual = datos["actual"]
+    codigo = actual["weather_code"]
+    ctx.consola.mostrar(
+        f"\n  {_icono(codigo)}  [bold texto]{datos['lugar']}[/] [tenue]ahora:[/] "
+        f"[texto]{weather.describir(codigo)}, [bold acento2]{round(actual['temperature_2m'])}°[/][/] "
+        f"[tenue](sensación {round(actual['apparent_temperature'])}°, "
+        f"viento {round(actual['wind_speed_10m'])} km/h)[/]"
+    )
+
+    diario = datos["diario"]
+    tabla = _tabla("Día", "", "Cielo", "Mín", "Máx", "Lluvia")
+    for i, fecha in enumerate(diario["time"]):
+        lluvia = diario["precipitation_probability_max"][i] or 0
+        color_lluvia = "aviso" if lluvia >= 50 else "tenue"
+        tabla.add_row(
+            _dia_corto(date.fromisoformat(fecha)),
+            _icono(diario["weather_code"][i]),
+            f"[texto]{weather.describir(diario['weather_code'][i])}[/]",
+            f"[acento]{round(diario['temperature_2m_min'][i])}°[/]",
+            f"[acento2]{round(diario['temperature_2m_max'][i])}°[/]",
+            f"[{color_lluvia}]{lluvia} %[/]",
+        )
+    ctx.consola.mostrar(tabla)

@@ -67,7 +67,7 @@ Construir **Echo**, un asistente personal para mi ordenador que vive en la termi
      ▼
  ┌─────────────────────┐   /comando   ┌──────────────────┐
  │ Consola             │ ───────────▶ │ Comandos propios │  código directo, sin
- │ prompt_toolkit+rich │              │ /agenda, /notas… │  pasar por el modelo
+ │ prompt_toolkit+rich │              │ /calendar /notes │  pasar por el modelo
  └─────────┬───────────┘              └──────────────────┘
            │ texto normal
            ▼
@@ -123,7 +123,7 @@ echo/
 │   ├── notificar.py       ← sonido y notificación de Windows para los avisos
 │   ├── fechas.py          ← cálculo de fechas compartido (lo hace el código, no el modelo)
 │   ├── consola.py         ← interfaz: entrada, autocompletado, colores (Fase 3)
-│   ├── comandos.py        ← comandos propios: /ayuda, /agenda... (Fase 3)
+│   ├── comandos.py        ← comandos propios: /ayuda, /calendar... (Fase 3)
 │   ├── documentos.py      ← RAG: indexar y buscar en mis documentos (Fase 5)
 │   ├── memory.py          ← memoria a largo plazo (Fase 6)
 │   └── tools/
@@ -205,14 +205,14 @@ echo/
 **Listo cuando:** abro Echo, escribo `/a` + Tab y se completa `/ayuda`; le pregunto "¿qué tengo esta semana?" y lo veo en una tabla bonita.
 
 ### Fase 4 – Más herramientas
-- [ ] Comandos directos, sin modelo: `/agenda [hoy|semana|mes]`, `/notas [nombre]`, `/recordatorios`, `/tiempo [ciudad]`.
+- [x] Comandos directos, sin modelo: `/calendar [hoy|semana|mes]`, `/notes [nombre]`, `/reminders`, `/weather [ciudad]`.
 - [ ] Archivos (solo lectura y en carpetas permitidas en `config.yaml`): buscar, leer y resumir.
 - [ ] Adjuntar un archivo al mensaje con `@ruta`, con autocompletado de rutas con Tab.
 - [ ] Portapapeles: leer lo copiado ("resume lo que tengo copiado") y copiar la última respuesta (`/copiar`).
 - [ ] Calculadora y conversiones de unidades exactas, hechas por código (el modelo no calcula).
 - [ ] Guardar, retomar y exportar conversaciones (`/guardar`, `/cargar`, `/exportar` a `.md`).
 
-**Listo cuando:** "resume @apuntes.txt" funciona completando la ruta con Tab, y `/agenda semana` sale al instante.
+**Listo cuando:** "resume @apuntes.txt" funciona completando la ruta con Tab, y `/calendar semana` sale al instante.
 
 ### Fase 5 – Documentos (RAG)
 - [ ] Decidir qué documentos indexar. Por defecto: una carpeta `documentos/` que no se sube a git.
