@@ -293,7 +293,13 @@ class Consola:
             self._estado.stop()
         try:
             self.consola.print(f"[aviso]?[/] [bold texto]{pregunta}[/] [tenue](s/n)[/]")
-            respuesta = preguntar([("class:simbolo", "  ❯ ")], style=self.sesion.style)
+            # Un Intro sin nada (por ejemplo, uno pulsado de más) no cuenta como
+            # respuesta: se vuelve a preguntar. Hasta que diga "sí", no se hace.
+            respuesta = ""
+            while not respuesta.strip():
+                respuesta = preguntar(
+                    [("class:simbolo", "  ❯ ")], style=self.sesion.style
+                )
         except (KeyboardInterrupt, EOFError):
             respuesta = ""  # ante la duda, no
         finally:
