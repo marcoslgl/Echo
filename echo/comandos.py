@@ -87,9 +87,13 @@ def ejecutar_comando(texto: str, contexto: Contexto) -> bool:
         nombre = nuevo
     cmd = COMANDOS.get(nombre)
     if cmd is None:
-        # ¿Se ha equivocado al escribirlo? Sugerimos el más parecido.
-        parecidos = difflib.get_close_matches(nombre, COMANDOS, n=1)
-        pista = f" ¿Querías decir [acento]{parecidos[0]}[/]?" if parecidos else ""
+        # ¿Lo ha dejado a medias ("/cal")? Todos los que empiezan así. Si no,
+        # ¿se ha equivocado al escribirlo? El más parecido.
+        parecidos = [c for c in COMANDOS if c.startswith(nombre)] or (
+            difflib.get_close_matches(nombre, COMANDOS, n=1)
+        )
+        opciones = " o ".join(f"[acento]{c}[/]" for c in parecidos)
+        pista = f" ¿Querías decir {opciones}?" if parecidos else ""
         contexto.consola.error(f"No conozco el comando {nombre}.")
         if pista:
             contexto.consola.info(pista.strip())
