@@ -12,12 +12,14 @@ import ctypes
 import time
 from ctypes import wintypes
 
-from echo.tools import herramienta
+from echo.tools import herramienta, mostrar_al_usuario, peticion_del_usuario
 
 CF_UNICODETEXT = 13  # texto Unicode
 GMEM_MOVEABLE = 0x0002
 # Como mucho se le pasa al modelo este texto (unos 1700 tokens), igual que un adjunto.
 MAX_CARACTERES = 6000
+# En pantalla, como mucho estas líneas de lo copiado.
+MAX_LINEAS = 30
 
 try:
     _user32 = ctypes.WinDLL("user32", use_last_error=True)
@@ -104,26 +106,50 @@ def copiar(texto: str) -> None:
 
 @herramienta
 def leer_portapapeles() -> str:
-    """Lee el texto que el usuario ha copiado (Ctrl+C). Úsala SIEMPRE que hable de "lo que he copiado", "esto que he copiado" o "el portapapeles" (resumirlo, traducirlo, corregirlo...): no pidas que te lo pegue."""
+    """Lee el texto que el usuario ha copiado (Ctrl+C). Úsala SIEMPRE que hable de "lo que he copiado", "esto que he copiado" o "el portapapeles" (verlo, resumirlo, traducirlo, corregirlo...): no pidas que te lo pegue."""
     try:
         texto = leer()
     except ErrorPortapapeles as error:
         return f"No puedo leer el portapapeles: {error}."
     if not texto.strip():
         return "El portapapeles está vacío o lo copiado no es texto (una imagen, archivos...)."
+
+    corto = texto[:MAX_CARACTERES]
+    aviso = ""
     if len(texto) > MAX_CARACTERES:
+        aviso = f"Solo el principio: {MAX_CARACTERES} de {len(texto)} caracteres; dilo si resumes.\n"
+
+    # Lo leído se enseña siempre en pantalla, tal cual, y lo pinta el código.
+    # Así "¿qué tengo copiado?" sale literal aunque el modelo se líe (antes a
+    # menudo lo resumía en vez de enseñarlo), y en "resúmelo" veo el original.
+    titulo = f"📋 Portapapeles · {len(texto)} caracteres"
+    if mostrar_al_usuario(titulo, _recortar_lineas(corto)):
         return (
-            f"Texto copiado (solo el principio: {MAX_CARACTERES} de {len(texto)} caracteres; "
-            f"dilo si resumes):\n{texto[:MAX_CARACTERES]}"
+            f"Texto copiado:\n{aviso}<<<\n{corto}\n>>>\n"
+            f"Lo que ha pedido el usuario: «{peticion_del_usuario()}»\n"
+            "Hazlo ahora con este texto (resumir, traducir, corregir, explicar...) "
+            "y da el resultado completo en el chat. El original ya le ha salido en "
+            "pantalla: si solo preguntaba qué tiene copiado, no lo escribas otra "
+            "vez, dile en una frase de qué trata."
         )
-    # Sin estas indicaciones, el modelo a veces repetía el texto en vez de
-    # resumirlo, o guardaba el resultado en el portapapeles sin enseñarlo.
+
+    # Sin pantalla (no debería pasar en el chat): el modelo da el texto.
     # La indicación va DESPUÉS del texto: el modelo hace más caso a lo último que lee.
     return (
-        f"Texto copiado:\n<<<\n{texto}\n>>>\n"
+        f"Texto copiado:\n{aviso}<<<\n{corto}\n>>>\n"
         "Ahora haz con este texto exactamente lo que ha pedido el usuario (resumir, "
         "traducir, corregir...) y da solo el resultado, sin repetir antes el texto. "
         "Si solo pregunta qué ha copiado, enséñaselo."
+    )
+
+
+def _recortar_lineas(texto: str) -> str:
+    """Para la pantalla: como mucho MAX_LINEAS, para no llenarla con un artículo."""
+    lineas = texto.splitlines()
+    if len(lineas) <= MAX_LINEAS:
+        return texto
+    return (
+        "\n".join(lineas[:MAX_LINEAS]) + f"\n… ({len(lineas) - MAX_LINEAS} líneas más)"
     )
 
 
