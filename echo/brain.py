@@ -75,6 +75,7 @@ class Cerebro:
         config: dict,
         al_usar_herramienta: Callable[[str, dict], None] | None = None,
         confirmar: Callable[[str], bool] | None = None,
+        mostrar: Callable[[str, str], None] | None = None,
     ):
         cerebro = config["cerebro"]
         self.modelo = cerebro["modelo"]
@@ -90,6 +91,9 @@ class Cerebro:
         # Función que me pregunta sí/no antes de una acción peligrosa.
         # Sin ella, las acciones peligrosas nunca se ejecutan.
         self.confirmar = confirmar
+
+        # Función que me enseña un texto tal cual (p. ej. lo que he copiado).
+        self.mostrar = mostrar
 
         # Si no hay nombre configurado, Echo se dirige a "el usuario".
         nombre = config.get("usuario", {}).get("nombre") or "el usuario"
@@ -176,7 +180,9 @@ class Cerebro:
                     argumentos = dict(llamada.function.arguments or {})
                     if self.al_usar_herramienta:
                         self.al_usar_herramienta(nombre, argumentos)
-                    resultado = ejecutar(nombre, argumentos, self.confirmar)
+                    resultado = ejecutar(
+                        nombre, argumentos, self.confirmar, self.mostrar, texto
+                    )
                     self.historial.append(
                         {"role": "tool", "content": resultado, "tool_name": nombre}
                     )

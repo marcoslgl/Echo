@@ -63,6 +63,7 @@ def main() -> None:
         config,
         al_usar_herramienta=consola.usando_herramienta,
         confirmar=consola.confirmar,
+        mostrar=consola.contenido,
     )
     contexto = Contexto(consola, cerebro, config)
 

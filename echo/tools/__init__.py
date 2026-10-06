@@ -12,6 +12,8 @@ Cómo escribir una herramienta (en su propio archivo dentro de echo/tools/):
   @requiere_confirmacion para que Echo me pregunte antes de hacerla.
 - Si la duda surge a mitad (p. ej. "no se ha cerrado, ¿lo fuerzo?"), usa
   preguntar_al_usuario() dentro de la herramienta.
+- Si hay que enseñarme un texto tal cual (sin que el modelo lo resuma), usa
+  mostrar_al_usuario().
 """
 
 from collections.abc import Callable
@@ -28,6 +30,12 @@ HERRAMIENTAS: dict[str, Callable[..., str]] = {}
 # Función que me pregunta sí/no mientras se ejecuta una herramienta.
 # La pone ejecutar() justo antes de llamar a la herramienta.
 _confirmar_actual: Callable[[str], bool] | None = None
+
+# Función que me enseña un texto en pantalla (título, texto). También la pone ejecutar().
+_mostrar_actual: Callable[[str, str], None] | None = None
+
+# Lo que he escrito en este turno. También lo pone ejecutar().
+_peticion_actual = ""
 
 
 def herramienta(funcion: Callable[..., str]) -> Callable[..., str]:
@@ -61,22 +69,51 @@ def preguntar_al_usuario(pregunta: str) -> bool:
     return _confirmar_actual is not None and _confirmar_actual(pregunta)
 
 
+def mostrar_al_usuario(titulo: str, texto: str) -> bool:
+    """Me enseña un texto en pantalla tal cual, desde dentro de una herramienta.
+
+    Lo pinta el código, no el modelo: así sale entero y sin cambios (el modelo
+    tiende a resumir lo que debería copiar). Devuelve False si no hay pantalla
+    donde enseñarlo; entonces la herramienta le pasa el texto al modelo.
+    """
+    if _mostrar_actual is None:
+        return False
+    _mostrar_actual(titulo, texto)
+    return True
+
+
+def peticion_del_usuario() -> str:
+    """Lo que he escrito en este turno (recortado), para recordárselo al modelo.
+
+    Tras leer un texto largo, el modelo a veces olvida qué le había pedido
+    (lo describía en vez de traducirlo). Repetir la petición después del
+    texto lo arregla: el modelo hace más caso a lo último que lee.
+    """
+    return _peticion_actual
+
+
 def ejecutar(
     nombre: str,
     argumentos: dict,
     confirmar: Callable[[str], bool] | None = None,
+    mostrar: Callable[[str, str], None] | None = None,
+    peticion: str = "",
 ) -> str:
     """Ejecuta la herramienta que pide el modelo y devuelve el resultado como texto.
 
-    'confirmar' es la función que me pregunta sí o no (la pone main.py).
+    'confirmar' es la función que me pregunta sí o no (la pone main.py), y
+    'mostrar' la que me enseña un texto en pantalla. 'peticion' es lo que he
+    escrito en este turno.
     Si la herramienta es peligrosa y no la confirmo, NO se ejecuta. Si no hay
     forma de preguntarme (confirmar es None), tampoco: ante la duda, no se hace.
 
     Si algo sale mal, no rompemos el programa: devolvemos el error como texto
     para que el modelo se lo pueda explicar al usuario.
     """
-    global _confirmar_actual
+    global _confirmar_actual, _mostrar_actual, _peticion_actual
     _confirmar_actual = confirmar
+    _mostrar_actual = mostrar
+    _peticion_actual = peticion[:300]
 
     funcion = HERRAMIENTAS.get(nombre)
     if funcion is None:

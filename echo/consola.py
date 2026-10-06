@@ -376,6 +376,22 @@ class Consola:
             )
         )
 
+    def contenido(self, titulo: str, texto: str) -> None:
+        """Un texto tal cual, sin formato (lo que he copiado...), en un panel.
+
+        Text en vez de Markdown: así un "#" o un "*" del texto se ven como son.
+        """
+        self.consola.print(
+            Panel(
+                Text(texto.strip("\n")),
+                box=ROUNDED,
+                border_style=self.colores["borde"],
+                title=f"[tenue]{titulo}[/]",
+                title_align="left",
+                padding=(0, 1),
+            )
+        )
+
     def aviso(self, texto: str) -> None:
         """Un recordatorio o temporizador que salta (puede llegar desde otro hilo)."""
         self.consola.print(
