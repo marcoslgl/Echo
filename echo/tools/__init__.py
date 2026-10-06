@@ -16,6 +16,7 @@ Cómo escribir una herramienta (en su propio archivo dentro de echo/tools/):
   mostrar_al_usuario().
 """
 
+import re
 from collections.abc import Callable
 
 from echo.fechas import sin_tildes
@@ -94,8 +95,21 @@ def peticion_del_usuario() -> str:
     return _peticion_actual
 
 
-# Palabras que no ayudan a buscar ("borra LOS exámenes DE física").
+# Palabras que no ayudan a buscar ("borra LOS exámenes DE física", "TODO LO
+# QUE HAYA PARA el 16").
 PALABRAS_VACIAS = {
+    "todo",
+    "todos",
+    "lo",
+    "que",
+    "haya",
+    "hay",
+    "para",
+    "al",
+    "en",
+    "agenda",
+    "evento",
+    "eventos",
     "el",
     "la",
     "los",
@@ -112,7 +126,7 @@ PALABRAS_VACIAS = {
 }
 
 
-def coincide(buscado: str, texto: str) -> bool:
+def coincide(buscado: str, texto: str, si_no_hay_palabras: bool = False) -> bool:
     """¿Encaja lo que busca el modelo con este título?
 
     Por palabras, sin tildes ni mayúsculas y aceptando plurales: "los exámenes"
@@ -122,8 +136,8 @@ def coincide(buscado: str, texto: str) -> bool:
     palabras = [
         p for p in sin_tildes(buscado.lower()).split() if p not in PALABRAS_VACIAS
     ]
-    if not palabras:
-        return False
+    if not palabras:  # solo palabras vacías ("todo lo que haya")
+        return si_no_hay_palabras
     # Cada palabra (o su singular: "examenes" -> "examen", "citas" -> "cita").
     return all(
         any(
@@ -137,6 +151,17 @@ def coincide(buscado: str, texto: str) -> bool:
 def es_si(valor) -> bool:
     """Un parámetro sí/no del modelo, que a veces llega como texto ("true")."""
     return str(valor).strip().lower() in ("true", "1", "si", "sí", "yes")
+
+
+def pide_varios() -> bool:
+    """¿Mi mensaje habla de varios? ("las citas", "los exámenes", "todas",
+    "ambas", "las dos"). El modelo a veces no marca todos=true aunque lo diga."""
+    return bool(
+        re.search(
+            r"\b(todas|todos|ambas|ambos|las|los)\b",
+            sin_tildes(_peticion_actual.lower()),
+        )
+    )
 
 
 def ejecutar(

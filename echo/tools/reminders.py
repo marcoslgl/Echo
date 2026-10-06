@@ -30,6 +30,7 @@ from echo.tools import (
     es_si,
     herramienta,
     peticion_del_usuario,
+    pide_varios,
     preguntar_al_usuario,
 )
 
@@ -233,7 +234,7 @@ def borrar_recordatorio(texto: str, todos: bool = False) -> str:
     def describir(r) -> str:
         return f"{r['texto']} ({describir_momento(_cuando(r))})"
 
-    if len(coincidencias) > 1 and es_si(todos):  # todos de una vez
+    if len(coincidencias) > 1 and (es_si(todos) or pide_varios()):  # todos a la vez
         lista = "; ".join(describir(r) for r in coincidencias)
         if not preguntar_al_usuario(
             f"¿Borro estos {len(coincidencias)} recordatorios: {lista}?"

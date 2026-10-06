@@ -20,6 +20,7 @@ from echo.fechas import (
     hoy,
     leer_hora,
     nombre_dia,
+    separar_fecha,
     sin_tildes,
 )
 from echo.tools import (
@@ -28,6 +29,7 @@ from echo.tools import (
     es_si,
     herramienta,
     peticion_del_usuario,
+    pide_varios,
     preguntar_al_usuario,
 )
 from echo.tools.reminders import programar_aviso
@@ -293,7 +295,7 @@ def borrar_evento(texto: str, todos: bool = False) -> str:
     """Borra uno o varios eventos de la agenda, buscándolos por su nombre. Llámala directamente, sin preguntar tú antes: la propia herramienta pide confirmación al usuario.
 
     Args:
-        texto: Palabras del evento tal y como las dice el usuario, por ejemplo "dentista" o "examen de física".
+        texto: Palabras del evento tal y como las dice el usuario, por ejemplo "dentista", "examen de física" o "citas del 16".
         todos: true si quiere borrar TODOS los que coinciden ("borra las dos", "borra todos los exámenes"); si no, false.
     """
     buscado = sin_tildes((texto or "").strip().lower())
@@ -302,10 +304,21 @@ def borrar_evento(texto: str, todos: bool = False) -> str:
     eventos = _cargar()
     coincidencias = [e for e in eventos if coincide(buscado, e["titulo"])]
     if not coincidencias:
+        # ¿Lo busca por el día? ("citas del 16", "todo lo del 16 de octubre").
+        # Solo si el nombre no encaja: así "Examen tema 3" no se lee como el día 3.
+        fecha, resto = separar_fecha(buscado)
+        if fecha is not None:
+            coincidencias = [
+                e
+                for e in eventos
+                if _fecha(e) == fecha
+                and coincide(resto, e["titulo"], si_no_hay_palabras=True)
+            ]
+    if not coincidencias:
         return f"No hay ningún evento con '{texto}' en la agenda."
     coincidencias.sort(key=_orden)
 
-    if len(coincidencias) > 1 and es_si(todos):  # todos de una vez
+    if len(coincidencias) > 1 and (es_si(todos) or pide_varios()):  # todos a la vez
         lista = "; ".join(_describir(e) for e in coincidencias)
         if not preguntar_al_usuario(
             f"¿Borro estos {len(coincidencias)} eventos de la agenda: {lista}?"

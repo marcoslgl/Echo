@@ -152,6 +152,24 @@ def completar_dia(dia: str, mensaje: str) -> str:
     return f"{limpio} {encontrado.group(1)}" if encontrado else dia
 
 
+def separar_fecha(texto: str) -> tuple[date | None, str]:
+    """Busca una fecha dentro de un texto: 'citas del 16 de octubre' ->
+    (16 de octubre, 'citas del'). Si no hay ninguna, (None, texto)."""
+    limpio = sin_tildes((texto or "").lower())
+    dias = "|".join(sin_tildes(d) for d in DIAS)
+    patron = (  # las formas con "/" y "-" primero: si no, en "16/10" cogería solo "16"
+        r"\b\d{1,2}/\d{1,2}(?:/\d{4})?\b|\b\d{4}-\d{2}-\d{2}\b"
+        rf"|\b(?:(?:{dias}),? )?(?:dia )?\d{{1,2}}(?: de (?:{'|'.join(MESES)}))?(?:,? de \d{{4}})?\b"
+        rf"|\bpasado mañana\b|\bmañana\b|\bhoy\b|\b(?:{dias})\b"
+    )
+    for encontrado in re.finditer(patron, limpio):
+        fecha = calcular_dia(encontrado.group())
+        if fecha is not None:
+            resto = (limpio[: encontrado.start()] + limpio[encontrado.end() :]).strip()
+            return fecha, resto
+    return None, texto
+
+
 def nombre_dia(fecha: date) -> str:
     """'hoy' / 'mañana' / 'el jueves 15 de octubre' (con el año si no es este)."""
     dia_de_hoy = hoy()
