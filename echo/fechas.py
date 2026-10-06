@@ -132,6 +132,26 @@ def _fecha_hablada(dia: str, dias_semana: list[str], dia_de_hoy: date) -> date |
         return None
 
 
+def completar_dia(dia: str, mensaje: str) -> str:
+    """Si el modelo manda solo 'viernes' pero yo escribí 'el viernes 16',
+    devuelve 'viernes 16'.
+
+    El modelo a veces se come el número al pasar el día a la herramienta, y
+    "viernes" a secas es el próximo viernes (el 9 en vez del 16). Mi mensaje
+    es la fuente fiable: si en él va ese día de la semana con un número
+    detrás, se usa eso.
+    """
+    limpio = sin_tildes((dia or "").strip().lower()).removeprefix("el ")
+    if limpio not in [sin_tildes(d) for d in DIAS]:
+        return dia  # ya trae número, o es "mañana", "15/10"...
+    meses = "|".join(MESES)
+    encontrado = re.search(
+        rf"\b{limpio},? (\d{{1,2}}(?: de (?:{meses}))?(?:,? de \d{{4}})?)\b",
+        sin_tildes((mensaje or "").lower()),
+    )
+    return f"{limpio} {encontrado.group(1)}" if encontrado else dia
+
+
 def nombre_dia(fecha: date) -> str:
     """'hoy' / 'mañana' / 'el jueves 15 de octubre' (con el año si no es este)."""
     dia_de_hoy = hoy()

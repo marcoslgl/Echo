@@ -18,12 +18,18 @@ from echo.config import RAIZ
 from echo.fechas import (
     ahora,
     calcular_dia,
+    completar_dia,
     describir_momento,
     leer_hora,
     numero,
     sin_tildes,
 )
-from echo.tools import CANCELADA, herramienta, preguntar_al_usuario
+from echo.tools import (
+    CANCELADA,
+    herramienta,
+    peticion_del_usuario,
+    preguntar_al_usuario,
+)
 
 ARCHIVO = RAIZ / "data" / "recordatorios.json"
 
@@ -178,7 +184,7 @@ def crear_recordatorio(
         hora_del_dia = leer_hora(hora)
         if hora_del_dia is None:
             return "Falta la hora (formato HH:MM). Pregunta al usuario a qué hora."
-        fecha = calcular_dia(dia, hora_del_dia)
+        fecha = calcular_dia(completar_dia(dia, peticion_del_usuario()), hora_del_dia)
         if fecha is None:
             return (
                 f"No entiendo el día '{dia}'. Si el usuario ya ha dicho la fecha, vuelve a "

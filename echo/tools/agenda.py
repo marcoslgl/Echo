@@ -15,13 +15,19 @@ from echo.config import RAIZ, cargar_config
 from echo.fechas import (
     ahora,
     calcular_dia,
+    completar_dia,
     describir_momento,
     hoy,
     leer_hora,
     nombre_dia,
     sin_tildes,
 )
-from echo.tools import CANCELADA, herramienta, preguntar_al_usuario
+from echo.tools import (
+    CANCELADA,
+    herramienta,
+    peticion_del_usuario,
+    preguntar_al_usuario,
+)
 from echo.tools.reminders import programar_aviso
 
 ARCHIVO = RAIZ / "data" / "agenda.json"
@@ -201,7 +207,7 @@ def anadir_evento(titulo: str, dia: str = "", hora: str = "") -> str:
         hora_del_dia = leer_hora(hora)
         if hora_del_dia is None:
             return "Hora no válida (formato HH:MM). Pregunta al usuario a qué hora es."
-    fecha = calcular_dia(dia, hora_del_dia)
+    fecha = calcular_dia(completar_dia(dia, peticion_del_usuario()), hora_del_dia)
     if fecha is None:
         return (
             f"No entiendo el día '{dia}'. Si el usuario ya ha dicho la fecha, vuelve a "
@@ -239,7 +245,7 @@ def ver_agenda(periodo: str = "") -> str:
     Args:
         periodo: "próximos días" si el usuario no dice ningún periodo (p. ej. "¿qué tengo en la agenda?", "¿qué tengo pendiente?"): mira los próximos 7 días. Si lo dice: "hoy", "mañana", "esta semana", "próxima semana", "fin de semana", "este mes", "próximo mes" o un día ("lunes", "15/10"). Usa "hoy" solo si dice "hoy".
     """
-    rango = _calcular_periodo(periodo)
+    rango = _calcular_periodo(completar_dia(periodo, peticion_del_usuario()))
     if rango is None:
         return f"No entiendo el periodo '{periodo}'."
     desde, hasta = rango
