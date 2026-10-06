@@ -146,7 +146,9 @@ navegador: chrome             # navegador para las webs (vacío = el del sistema
 
 ## Uso
 
-Con Ollama abierto, la forma más cómoda en Windows es un **acceso directo en el
+No hace falta abrir Ollama antes: si está cerrado, Echo lo abre en segundo plano y lo
+cierra al salir (si ya estaba abierto, lo deja como estaba). La forma más cómoda en
+Windows es un **acceso directo en el
 escritorio** llamado **Echo** (clic derecho en el escritorio → *Nuevo* → *Acceso directo*) con:
 
 - **Destino:** `<carpeta del proyecto>\.venv\Scripts\python.exe main.py`
@@ -225,7 +227,8 @@ mientras escribes, aparece encima sin borrar lo que llevas escrito.
 El tema de siempre se elige en `config.local.yaml` (`consola: tema: cian`). Al cerrar,
 Echo pide a Ollama que saque el modelo de la gráfica para liberarla al momento.
 
-La primera respuesta tarda unos segundos porque Ollama carga el modelo en memoria.
+Al abrir Echo, el modelo se carga en la gráfica en segundo plano mientras escribes (la
+barra pone `cargando…`); si preguntas antes, la primera respuesta tarda un poco más.
 Para que los colores y los bordes se vean bien, usa **Windows Terminal** (el que viene
 con Windows 11) o la terminal de VS Code.
 
@@ -236,6 +239,7 @@ con Windows 11) o la terminal de VS Code.
 ├── echo/
 │   ├── config.py            lee config.yaml + config.local.yaml
 │   ├── brain.py             conexión con Ollama, personalidad, historial y herramientas
+│   ├── servidor.py          abre Ollama si está cerrado y lo cierra al salir
 │   ├── consola.py           todo lo que se ve: temas, paneles, entrada con Tab e historial
 │   ├── comandos.py          comandos con "/" (se añaden con @comando)
 │   ├── conversaciones.py    guardar, retomar y exportar conversaciones
@@ -276,7 +280,7 @@ El hook `commit-msg` rechaza los mensajes que no cumplen el formato.
 - **`ollama` no se reconoce en la terminal tras instalarlo:** cierra y vuelve a abrir la terminal (o VS Code) para que se actualice el PATH.
 - **`py` usa una versión de Python demasiado nueva:** indica la versión al crear el entorno (`py -3.12 -m venv .venv`). Algunas librerías pueden no soportar aún la versión más reciente.
 - **PowerShell no deja activar el entorno:** ejecuta `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` una vez.
-- **`[No puedo hablar con Ollama]`:** abre la aplicación Ollama (debe verse la llama junto al reloj).
+- **`[No puedo hablar con Ollama]`:** Echo intenta abrirlo solo al arrancar; si no lo consigue (o lo has cerrado después), abre la aplicación Ollama (debe verse la llama junto al reloj). Lo que escribe Ollama cuando lo abre Echo está en `logs/ollama.log`.
 - **La primera respuesta del modelo tarda mucho:** es normal; la primera vez lo carga en memoria. Las siguientes son mucho más rápidas.
 - **Se ven símbolos raros o sin colores:** abre Echo en Windows Terminal o en la terminal de VS Code; la consola clásica (`conhost`) no muestra bien los bordes.
 - **Windows dice que la gráfica tiene 4 GB:** es una limitación de Windows al mostrarlo; usa `nvidia-smi` para ver la memoria real.

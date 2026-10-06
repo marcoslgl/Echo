@@ -5,11 +5,13 @@ momento); lo demás va al cerebro, que responde y usa herramientas.
 Ejecutar con:  python main.py
 """
 
+import threading
 import traceback
 
 from ollama import ResponseError
 from prompt_toolkit.completion import merge_completers
 
+from echo import servidor
 from echo.adjuntos import CompletadorArchivos, ErrorAdjunto, expandir
 from echo.brain import Cerebro
 from echo.comandos import CompletadorComandos, Contexto, ejecutar_comando
@@ -49,10 +51,15 @@ def main() -> None:
     config = cargar_config()
     modelo = config["cerebro"]["modelo"]
 
+    # Cómo va Ollama: "" (listo), "cargando…" o "sin Ollama". Lo cambia el
+    # hilo de preparar() y lo enseña la barra.
+    estado_modelo = {"texto": ""}
+
     # La barra de abajo: modelo, avisos pendientes, próximo evento y /help.
     def barra() -> str:
+        estado = f" ({estado_modelo['texto']})" if estado_modelo["texto"] else ""
         return (
-            f"{modelo}  │  ⏰ {resumen_pendientes()}  │  "
+            f"{modelo}{estado}  │  ⏰ {resumen_pendientes()}  │  "
             f"📅 {resumen_proximo_evento()}  │  /help"
         )
 
@@ -82,6 +89,46 @@ def main() -> None:
         modelo, saludo(nombre), f"{fecha_de_hoy()} · {resumen_pendientes()}"
     )
 
+    # Si Ollama está cerrado, lo abrimos (y al salir lo cerramos). Si ya
+    # estaba abierto, ollama_propio se queda en None y no lo tocamos.
+    host = config["cerebro"]["host"]
+    ollama_propio = None
+    if not servidor.abierto(host):
+        ollama_propio = servidor.abrir(host)
+        if ollama_propio:
+            consola.info("Ollama estaba cerrado: lo abro yo y lo cerraré al salir.")
+        else:
+            consola.error("Ollama está cerrado y no he podido abrirlo. Ábrelo tú.")
+
+    def preparar() -> None:
+        """En segundo plano, para poder escribir mientras: esperar a que
+        Ollama arranque (si lo hemos abierto) y cargar el modelo en la gráfica."""
+        estado_modelo["texto"] = "cargando…"
+        if ollama_propio and not servidor.esperar(host, ollama_propio):
+            estado_modelo["texto"] = "sin Ollama"
+            consola.error("Ollama no ha arrancado. Mira logs/ollama.log.")
+            return
+        try:
+            cerebro.precargar()
+            estado_modelo["texto"] = ""
+        except Exception:  # noqa: BLE001 (si falla, se verá al preguntar; no tumba Echo)
+            estado_modelo["texto"] = "sin Ollama"
+
+    # daemon: si cierro Echo a mitad de la carga, el hilo no lo retiene.
+    threading.Thread(target=preparar, daemon=True).start()
+
+    try:
+        conversar(consola, cerebro, contexto)
+    finally:
+        # Liberar la tarjeta gráfica al momento, sin esperar los 5 minutos de
+        # Ollama, y cerrar Ollama si lo abrimos nosotros.
+        cerebro.descargar()
+        servidor.cerrar(ollama_propio)
+    consola.info("Hasta luego.")
+
+
+def conversar(consola: Consola, cerebro: Cerebro, contexto: Contexto) -> None:
+    """El bucle del chat: leer lo que escribo y responder, hasta salir."""
     while True:
         try:
             texto = consola.leer()
@@ -132,10 +179,6 @@ def main() -> None:
         # "Apágate" confirmado: salir después de despedirse.
         if apagar.is_set():
             break
-
-    # Liberar la tarjeta gráfica al momento, sin esperar los 5 minutos de Ollama.
-    cerebro.descargar()
-    consola.info("Hasta luego.")
 
 
 if __name__ == "__main__":

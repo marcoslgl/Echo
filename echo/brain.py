@@ -205,6 +205,15 @@ class Cerebro:
         """Borra la conversación y empieza de cero."""
         self.historial.clear()
 
+    def precargar(self) -> None:
+        """Carga el modelo en la tarjeta gráfica sin preguntarle nada.
+
+        La primera carga tarda unos 15 s: así ocurre mientras escribo y no al
+        enviar la primera pregunta. Con el mismo num_ctx que pensar(): si no,
+        Ollama lo volvería a cargar con el contexto nuevo.
+        """
+        self.cliente.generate(model=self.modelo, options={"num_ctx": self.contexto})
+
     def descargar(self) -> None:
         """Pide a Ollama que saque el modelo de la memoria ya (keep_alive=0).
 
