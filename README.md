@@ -287,6 +287,7 @@ El hook `commit-msg` rechaza los mensajes que no cumplen el formato.
 - **`py` usa una versión de Python demasiado nueva:** indica la versión al crear el entorno (`py -3.12 -m venv .venv`). Algunas librerías pueden no soportar aún la versión más reciente.
 - **PowerShell no deja activar el entorno:** ejecuta `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` una vez.
 - **`[No puedo hablar con Ollama]`:** Echo intenta abrirlo solo al arrancar; si no lo consigue (o lo has cerrado después), abre la aplicación Ollama (debe verse la llama junto al reloj). Lo que escribe Ollama cuando lo abre Echo está en `logs/ollama.log`.
+- **Echo responde con datos antiguos:** lo que el modelo sabe de memoria es de 2024. Echo tiene la orden de buscar en internet todo lo que haya podido cambiar, pero si alguna vez no lo hace, pídeselo: "búscalo".
 - **La primera respuesta del modelo tarda mucho:** es normal; la primera vez lo carga en memoria. Las siguientes son mucho más rápidas.
 - **Se ven símbolos raros o sin colores:** abre Echo en Windows Terminal o en la terminal de VS Code; la consola clásica (`conhost`) no muestra bien los bordes.
 - **Windows dice que la gráfica tiene 4 GB:** es una limitación de Windows al mostrarlo; usa `nvidia-smi` para ver la memoria real.
