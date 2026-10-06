@@ -5,6 +5,36 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.4.0] - 2026-10-06
+
+Fase 4: más herramientas. Echo trabaja con archivos, el portapapeles y cuentas
+exactas, guarda conversaciones y se maneja como cualquier programa de Windows.
+
+### Añadido
+- Comandos directos, al instante y sin modelo: `/calendar [periodo]`, `/reminders`, `/notes [nombre]`, `/weather [ciudad]`, `/calc` y `/convert`.
+- Calculadora exacta hecha por código (`ast`, nunca `eval`), con porcentajes, raíces y factoriales.
+- Conversiones de unidades y de monedas (tipos del Banco Central Europeo con Frankfurter).
+- Archivos de solo lectura en Documentos, Escritorio y Descargas: buscar, leer por partes (texto, código, PDF y Word) y ver carpetas. Nunca entra en la carpeta de Echo ni en secretos.
+- Adjuntar archivos al mensaje con `@ruta`, con autocompletado de carpetas y nombres con Tab.
+- Portapapeles: "resume lo que tengo copiado", "cópiame eso" y `/copy` para copiar la última respuesta. Lo que lee se enseña tal cual en un panel.
+- Guardar, retomar y exportar conversaciones: `/save`, `/load` y `/export` a Markdown en `Documentos/Echo/`.
+- Echo abre Ollama si está cerrado (en segundo plano, sin hacer esperar) y lo cierra al salir si lo abrió él; el modelo se precarga mientras escribes.
+- Atajos de edición como en Windows: `Ctrl+←/→`, `Ctrl+Retroceso/Supr`, `Shift+flechas`, `Ctrl+A`, `Ctrl+C/X/V` con selección y `Ctrl+Z/Y`. `→` acepta la sugerencia en gris palabra a palabra y `Ctrl+→`, entera.
+- Borrar varios eventos o recordatorios a la vez ("borra los exámenes"), por fecha ("quita las citas del 16") y copias repetidas.
+
+### Cambiado
+- **Los comandos pasan a inglés** (`/help`, `/forget`, `/clear`, `/tools`, `/model`, `/theme`, `/exit`...). Los nombres antiguos en español siguen funcionando con un aviso.
+- Tab acepta la opción marcada del menú y, si es una carpeta, sigue dentro.
+- El historial que se envía al modelo se recorta por tamaño, para no perder la personalidad al leer archivos largos.
+- Lo que haya podido cambiar desde 2024 ("el último", "el actual") se busca en internet en vez de responderlo de memoria; las búsquedas llevan el año y se reintentan si DuckDuckGo falla.
+- Un comando a medias (`/cal`) sugiere todos los que empiezan igual.
+
+### Corregido
+- Fechas como "viernes 16", "el 16" o "16 de octubre" no se entendían y el modelo preguntaba el día en bucle; si se come el número, se completa con el mensaje.
+- Con Ollama cerrado salía un error genérico en vez del aviso de que está cerrado.
+- Un Intro vacío en una confirmación contaba como "no".
+- "¿Qué tengo en el portapapeles?" daba un resumen en vez del texto.
+
 ## [0.3.0] - 2026-10-04
 
 Fase 3: consola bonita. Echo pasa a ser un asistente solo de texto, con una

@@ -268,7 +268,7 @@ con Windows 11) o la terminal de VS Code.
 - [x] **Fase 1** – Cerebro por texto
 - [x] **Fase 2** – Herramientas
 - [x] **Fase 3** – Consola bonita: colores, markdown, comandos `/` con autocompletado
-- [ ] **Fase 4** – Más herramientas: archivos, portapapeles, calculadora, conversaciones guardadas
+- [x] **Fase 4** – Más herramientas: archivos, portapapeles, calculadora, conversaciones guardadas
 - [ ] **Fase 5** – Documentos (RAG): que Echo consulte tus documentos y cite la fuente
 - [ ] **Fase 6** – Memoria a largo plazo y resumen diario
 
