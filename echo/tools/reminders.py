@@ -26,6 +26,8 @@ from echo.fechas import (
 )
 from echo.tools import (
     CANCELADA,
+    coincide,
+    es_si,
     herramienta,
     peticion_del_usuario,
     preguntar_al_usuario,
@@ -213,26 +215,56 @@ def ver_recordatorios() -> str:
 
 
 @herramienta
-def borrar_recordatorio(texto: str) -> str:
-    """Borra o cancela un recordatorio o temporizador pendiente, buscándolo por lo que dice. Llámala directamente, sin preguntar tú antes: la propia herramienta pide confirmación al usuario.
+def borrar_recordatorio(texto: str, todos: bool = False) -> str:
+    """Borra o cancela uno o varios recordatorios o temporizadores pendientes, buscándolos por lo que dicen. Llámala directamente, sin preguntar tú antes: la propia herramienta pide confirmación al usuario.
 
     Args:
         texto: Palabras del recordatorio, por ejemplo "médico" o "temporizador".
+        todos: true si quiere borrar TODOS los que coinciden ("borra los dos", "quita todos los temporizadores"); si no, false.
     """
     buscado = sin_tildes((texto or "").strip().lower())
     if not buscado:
         return "Falta qué recordatorio borrar."
     with _candado:
-        coincidencias = [
-            r for r in _recordatorios if buscado in sin_tildes(r["texto"].lower())
-        ]
+        coincidencias = [r for r in _recordatorios if coincide(buscado, r["texto"])]
     if not coincidencias:
         return f"No hay ningún recordatorio con '{texto}'."
+
+    def describir(r) -> str:
+        return f"{r['texto']} ({describir_momento(_cuando(r))})"
+
+    if len(coincidencias) > 1 and es_si(todos):  # todos de una vez
+        lista = "; ".join(describir(r) for r in coincidencias)
+        if not preguntar_al_usuario(
+            f"¿Borro estos {len(coincidencias)} recordatorios: {lista}?"
+        ):
+            return CANCELADA
+        with _candado:
+            for r in coincidencias:
+                if r in _recordatorios:  # por si alguno saltó mientras preguntaba
+                    _recordatorios.remove(r)
+            _guardar()
+        return f"Borrados {len(coincidencias)} recordatorios: {lista}."
+
     if len(coincidencias) > 1:
-        opciones = "; ".join(
-            f"{r['texto']} ({describir_momento(_cuando(r))})" for r in coincidencias
+        # Copias idénticas: se borra una y se quedan las demás.
+        if len({describir(r) for r in coincidencias}) == 1:
+            r = coincidencias[-1]
+            if not preguntar_al_usuario(
+                f"Hay {len(coincidencias)} copias iguales de '{describir(r)}'. "
+                "¿Borro una y dejo las demás?"
+            ):
+                return CANCELADA
+            with _candado:
+                if r in _recordatorios:
+                    _recordatorios.remove(r)
+                    _guardar()
+            return f"Borrada una copia repetida de: {describir(r)}."
+        opciones = "; ".join(describir(r) for r in coincidencias)
+        return (
+            f"Hay varios recordatorios con '{texto}': {opciones}. Pregunta al usuario "
+            "cuál, o vuelve a llamarla con todos=true si quiere borrarlos todos."
         )
-        return f"Hay varios recordatorios con '{texto}': {opciones}. Pregunta al usuario cuál."
 
     r = coincidencias[0]
     if not preguntar_al_usuario(

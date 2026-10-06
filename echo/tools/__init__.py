@@ -18,6 +18,8 @@ Cómo escribir una herramienta (en su propio archivo dentro de echo/tools/):
 
 from collections.abc import Callable
 
+from echo.fechas import sin_tildes
+
 # Lo que recibe el modelo cuando digo que no a una confirmación.
 CANCELADA = (
     "Acción cancelada: el usuario ha dicho que no. Díselo en una frase, sin "
@@ -90,6 +92,51 @@ def peticion_del_usuario() -> str:
     texto lo arregla: el modelo hace más caso a lo último que lee.
     """
     return _peticion_actual
+
+
+# Palabras que no ayudan a buscar ("borra LOS exámenes DE física").
+PALABRAS_VACIAS = {
+    "el",
+    "la",
+    "los",
+    "las",
+    "un",
+    "una",
+    "unos",
+    "unas",
+    "de",
+    "del",
+    "mi",
+    "mis",
+    "y",
+}
+
+
+def coincide(buscado: str, texto: str) -> bool:
+    """¿Encaja lo que busca el modelo con este título?
+
+    Por palabras, sin tildes ni mayúsculas y aceptando plurales: "los exámenes"
+    encaja con "Examen de física", y "cita alergología" con "Cita de alergología".
+    """
+    texto = sin_tildes(texto.lower())
+    palabras = [
+        p for p in sin_tildes(buscado.lower()).split() if p not in PALABRAS_VACIAS
+    ]
+    if not palabras:
+        return False
+    # Cada palabra (o su singular: "examenes" -> "examen", "citas" -> "cita").
+    return all(
+        any(
+            forma and forma in texto
+            for forma in (p, p.removesuffix("es"), p.removesuffix("s"))
+        )
+        for p in palabras
+    )
+
+
+def es_si(valor) -> bool:
+    """Un parámetro sí/no del modelo, que a veces llega como texto ("true")."""
+    return str(valor).strip().lower() in ("true", "1", "si", "sí", "yes")
 
 
 def ejecutar(

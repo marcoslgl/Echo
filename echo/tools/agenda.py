@@ -24,6 +24,8 @@ from echo.fechas import (
 )
 from echo.tools import (
     CANCELADA,
+    coincide,
+    es_si,
     herramienta,
     peticion_del_usuario,
     preguntar_al_usuario,
@@ -274,7 +276,7 @@ def buscar_en_agenda(texto: str) -> str:
     buscado = sin_tildes((texto or "").strip().lower())
     if not buscado:
         return "Falta qué buscar."
-    eventos = [e for e in _cargar() if buscado in sin_tildes(e["titulo"].lower())]
+    eventos = [e for e in _cargar() if coincide(buscado, e["titulo"])]
     # Primero los que aún no han pasado.
     futuros = [e for e in eventos if _fecha(e) >= hoy()]
     pasados = [e for e in eventos if _fecha(e) < hoy()]
@@ -287,23 +289,48 @@ def buscar_en_agenda(texto: str) -> str:
 
 
 @herramienta
-def borrar_evento(texto: str) -> str:
-    """Borra un evento de la agenda, buscándolo por su nombre. Llámala directamente, sin preguntar tú antes: la propia herramienta pide confirmación al usuario.
+def borrar_evento(texto: str, todos: bool = False) -> str:
+    """Borra uno o varios eventos de la agenda, buscándolos por su nombre. Llámala directamente, sin preguntar tú antes: la propia herramienta pide confirmación al usuario.
 
     Args:
-        texto: Palabras del evento tal y como las dice el usuario, por ejemplo "dentista" o "examen de física". Si hay varios parecidos, la herramienta lo dirá y tendrás que preguntar cuál.
+        texto: Palabras del evento tal y como las dice el usuario, por ejemplo "dentista" o "examen de física".
+        todos: true si quiere borrar TODOS los que coinciden ("borra las dos", "borra todos los exámenes"); si no, false.
     """
     buscado = sin_tildes((texto or "").strip().lower())
     if not buscado:
         return "Falta qué evento borrar."
     eventos = _cargar()
-    coincidencias = [e for e in eventos if buscado in sin_tildes(e["titulo"].lower())]
+    coincidencias = [e for e in eventos if coincide(buscado, e["titulo"])]
     if not coincidencias:
         return f"No hay ningún evento con '{texto}' en la agenda."
+    coincidencias.sort(key=_orden)
+
+    if len(coincidencias) > 1 and es_si(todos):  # todos de una vez
+        lista = "; ".join(_describir(e) for e in coincidencias)
+        if not preguntar_al_usuario(
+            f"¿Borro estos {len(coincidencias)} eventos de la agenda: {lista}?"
+        ):
+            return CANCELADA
+        _guardar([e for e in eventos if e not in coincidencias])
+        return f"Borrados {len(coincidencias)} eventos de la agenda: {lista}."
+
     if len(coincidencias) > 1:
-        opciones = "; ".join(_describir(e) for e in sorted(coincidencias, key=_orden))
+        # Copias idénticas (apuntado dos veces): no hay "cuál" que elegir, se
+        # borra una y se quedan las demás.
+        if len({_describir(e) for e in coincidencias}) == 1:
+            evento = coincidencias[-1]
+            if not preguntar_al_usuario(
+                f"Hay {len(coincidencias)} copias iguales de '{_describir(evento)}'. "
+                "¿Borro una y dejo las demás?"
+            ):
+                return CANCELADA
+            eventos.remove(evento)
+            _guardar(eventos)
+            return f"Borrada una copia repetida de: {_describir(evento)}."
+        opciones = "; ".join(_describir(e) for e in coincidencias)
         return (
-            f"Hay varios eventos con '{texto}': {opciones}. Pregunta al usuario cuál."
+            f"Hay varios eventos con '{texto}': {opciones}. Pregunta al usuario cuál "
+            "quiere borrar, o vuelve a llamarla con todos=true si quiere borrarlos todos."
         )
 
     evento = coincidencias[0]
