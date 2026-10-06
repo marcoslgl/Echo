@@ -25,7 +25,7 @@ Por ahora, por texto en la terminal:
 | Qué suena | "¿Qué canción es esta?" |
 | Temporizadores | "Pon un temporizador de 10 minutos para la pasta" |
 | Recordatorios | "Recuérdame mañana a las 10 llamar al médico", "¿Qué recordatorios tengo?", "Borra el del médico" (pide confirmación) |
-| Agenda | "Apunta que tengo examen de física el 15 de octubre a las 9", "¿Qué tengo esta semana?", "¿Cuándo es el examen?" |
+| Agenda | "Apunta que tengo examen de física el 15 de octubre a las 9", "El viernes 16 tengo cita en el alergólogo", "¿Qué tengo esta semana?", "¿Cuándo es el examen?" |
 | Notas | "Apunta que el wifi de los abuelos es…", "Añade queso a la lista de la compra", "Quita la leche de la lista", "Borra la nota del wifi" |
 | Spotify | "Pon Scarface de James Gabarres", "Pon música de Camin", "Pon mi playlist de gym", "Pon mis me gusta", "Añade Santo a la cola" (necesita configurarlo, ver abajo) |
 | Volumen | "Sube el volumen", "Ponlo al 30 %", "Silencia el ordenador", "Activa el sonido" |

@@ -203,7 +203,11 @@ def anadir_evento(titulo: str, dia: str = "", hora: str = "") -> str:
             return "Hora no válida (formato HH:MM). Pregunta al usuario a qué hora es."
     fecha = calcular_dia(dia, hora_del_dia)
     if fecha is None:
-        return f"No entiendo el día '{dia}'. Pregunta al usuario qué día es."
+        return (
+            f"No entiendo el día '{dia}'. Si el usuario ya ha dicho la fecha, vuelve a "
+            "llamar a la herramienta con el día en formato DD/MM (p. ej. '16/10'). "
+            "Pregúntale solo si de verdad no ha dicho qué día."
+        )
 
     eventos = _cargar()
     evento = {

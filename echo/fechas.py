@@ -4,6 +4,7 @@ Regla de oro: las fechas las calcula el código, no el modelo. Los modelos
 pequeños se equivocan a menudo contando días ("el lunes" -> sábado 10).
 """
 
+import re
 from datetime import date, datetime, time, timedelta
 
 # Nombres en español escritos a mano, para no depender del idioma de Windows.
@@ -58,7 +59,8 @@ def leer_hora(texto: str) -> time | None:
 
 def calcular_dia(dia: str, hora_del_dia: time | None = None) -> date | None:
     """Convierte 'hoy', 'mañana', 'pasado mañana', 'lunes'... o una fecha
-    ('2026-10-15', '15/10', '15/10/2026') en un día concreto. None si no se entiende.
+    ('2026-10-15', '15/10', '15/10/2026', 'viernes 16', '16 de octubre',
+    'el 16') en un día concreto. None si no se entiende.
 
     Con un día de la semana se elige el próximo con ese nombre. Si es hoy y
     la hora ya ha pasado, el de la semana que viene.
@@ -79,6 +81,9 @@ def calcular_dia(dia: str, hora_del_dia: time | None = None) -> date | None:
         if faltan == 0 and hora_del_dia is not None and hora_del_dia <= ahora().time():
             faltan = 7
         return dia_de_hoy + timedelta(days=faltan)
+    hablada = _fecha_hablada(dia, dias_semana, dia_de_hoy)
+    if hablada is not None:
+        return hablada
     try:
         if "-" in dia:  # 2026-10-15
             return date.fromisoformat(dia)
@@ -95,6 +100,36 @@ def calcular_dia(dia: str, hora_del_dia: time | None = None) -> date | None:
     except ValueError:
         pass
     return None
+
+
+def _fecha_hablada(dia: str, dias_semana: list[str], dia_de_hoy: date) -> date | None:
+    """Fechas como las decimos: 'viernes 16', 'el 16', 'día 16', '16 de octubre',
+    'viernes 16 de octubre de 2026'. El nombre del día se ignora: manda el número.
+    Sin mes, el próximo día 16 (este mes, o el que viene si ya pasó); sin año,
+    este año (o el que viene si ya pasó)."""
+    patron = (
+        rf"(?:(?:{'|'.join(dias_semana)}),? )?(?:dia )?(\d{{1,2}})"
+        rf"(?: de ({'|'.join(MESES)}))?(?:,? de (\d{{4}}))?"
+    )
+    encontrado = re.fullmatch(patron, dia)
+    if not encontrado:
+        return None
+    numero_dia, mes, anio = encontrado.groups()
+    try:
+        if mes is None:  # "el 16": este mes o el siguiente
+            fecha = dia_de_hoy.replace(day=int(numero_dia))
+            if fecha < dia_de_hoy:
+                siguiente = dia_de_hoy.replace(day=1) + timedelta(days=32)
+                fecha = siguiente.replace(day=int(numero_dia))
+            return fecha
+        fecha = date(
+            int(anio or dia_de_hoy.year), MESES.index(mes) + 1, int(numero_dia)
+        )
+        if anio is None and fecha < dia_de_hoy:
+            fecha = fecha.replace(year=dia_de_hoy.year + 1)
+        return fecha
+    except ValueError:  # 31 de febrero...
+        return None
 
 
 def nombre_dia(fecha: date) -> str:

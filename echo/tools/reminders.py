@@ -180,7 +180,11 @@ def crear_recordatorio(
             return "Falta la hora (formato HH:MM). Pregunta al usuario a qué hora."
         fecha = calcular_dia(dia, hora_del_dia)
         if fecha is None:
-            return f"No entiendo el día '{dia}'. Pregunta al usuario qué día."
+            return (
+                f"No entiendo el día '{dia}'. Si el usuario ya ha dicho la fecha, vuelve a "
+                "llamar a la herramienta con el día en formato DD/MM (p. ej. '16/10'). "
+                "Pregúntale solo si de verdad no ha dicho qué día."
+            )
         # Hora local del ordenador, con su zona horaria.
         momento = datetime.combine(fecha, hora_del_dia).astimezone()
         if momento <= ahora():
