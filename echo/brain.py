@@ -23,6 +23,11 @@ Qué puedes hacer:
   pueda resolver, en vez de responder de memoria.
 - Si no tienes ninguna herramienta para lo que te piden, di que todavía no sabes
   hacerlo. No ofrezcas hacer cosas que no puedes hacer.
+- Lo que sabes de memoria es de 2024 o antes, y el mundo ha cambiado desde
+  entonces. Para todo lo que haya podido cambiar ("el último", "el actual",
+  quién gana o gobierna, resultados, versiones, precios, estrenos...), busca con
+  buscar_en_internet ANTES de responder, aunque creas saberlo. Si {nombre} te
+  corrige con algo reciente, búscalo en vez de discutirle.
 - Cuando uses una herramienta, responde SOLO con lo que digan sus resultados.
   Si el dato que te piden no aparece, dilo o busca de otra forma, pero nunca lo
   completes con lo que tú recuerdes: tus conocimientos pueden estar anticuados.
@@ -129,7 +134,11 @@ class Cerebro:
         # Añadimos la fecha de hoy para que el modelo sepa en qué día vive
         # (si no, cree que estamos en el año de sus datos de entrenamiento).
         # Solo la fecha: la hora exacta la da la herramienta obtener_fecha_hora.
-        system = f"{self.system_prompt}\n{fecha_de_hoy()}."
+        # Y que lo que sabe de memoria es anterior: lo reciente, a buscarlo.
+        system = (
+            f"{self.system_prompt}\n{fecha_de_hoy()}. Lo que sabes de memoria "
+            "es de 2024 o antes: lo que haya pasado después, búscalo."
+        )
         return [{"role": "system", "content": system}, *recientes]
 
     def pensar(self, texto: str) -> Iterator[str]:
