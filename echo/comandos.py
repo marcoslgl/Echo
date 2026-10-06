@@ -27,6 +27,11 @@ class Contexto:
     consola: object  # echo.consola.Consola
     cerebro: object  # echo.brain.Cerebro
     config: dict
+    # La conversación guardada que tengo abierta (/save, /load), si hay alguna,
+    # y cuántos mensajes tenía al guardarla: si hay más, hay algo sin guardar.
+    conversacion: str | None = None
+    titulo: str = ""
+    guardados: int = 0
 
 
 @dataclass
@@ -147,6 +152,7 @@ def _ayuda(ctx: Contexto, _argumento: str) -> None:
 @comando("/forget", "Borra la conversación y empieza de cero")
 def _olvidar(ctx: Contexto, _argumento: str) -> None:
     ctx.cerebro.olvidar()
+    ctx.conversacion, ctx.titulo, ctx.guardados = None, "", 0
     ctx.consola.exito("Conversación borrada. Empezamos de cero.")
 
 
@@ -230,7 +236,7 @@ def _tema(ctx: Contexto, argumento: str) -> None:
 # Más comandos en otros archivos: al importarlos se registran con @comando.
 # Va aquí abajo porque esos archivos usan el decorador definido arriba, y
 # antes de /exit para que /exit salga el último en /help y al pulsar Tab.
-from echo import comandos_directos  # noqa: F401
+from echo import comandos_conversaciones, comandos_directos  # noqa: F401
 
 
 @comando("/exit", "Cierra Echo")

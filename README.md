@@ -184,10 +184,18 @@ leer el resto si se lo pides. Un `@` pegado a una palabra (`juan@gmail.com`) no 
 Lo que empieza por `/` es un **comando**: no pasa por el modelo, así que es instantáneo.
 Los de tus datos (`/calendar`, `/notes`...) solo consultan: para apuntar o borrar, pídeselo a Echo.
 
+Las conversaciones guardadas viven en `data/conversaciones/` (no se suben a git) e incluyen
+todo, también lo que devolvieron las herramientas: al retomarlas, Echo sabe lo mismo que sabía.
+Si la conversación de ahora tiene algo sin guardar, `/load` te pregunta antes de cambiarla.
+El `.md` exportado solo lleva lo que os habéis escrito (los adjuntos salen como `📎 nombre`).
+
 | Comando | Qué hace |
 |---|---|
 | `/help` | Muestra los comandos y los atajos |
 | `/forget` | Borra la conversación y empieza de cero |
+| `/save [nombre]` | Guarda la conversación para seguirla otro día (sin nombre, la titula con tu primer mensaje) |
+| `/load [nombre]` | Sin nombre, lista las guardadas; con nombre, la retoma donde la dejaste (Tab completa el nombre) |
+| `/export [nombre]` | Pasa la conversación de ahora, o una guardada, a un `.md` en `Documentos/Echo/` |
 | `/clear` | Limpia la pantalla (no borra la conversación) |
 | `/tools` | Lista lo que Echo sabe hacer |
 | `/model` | Modelo, memoria de la conversación y si está cargado en la gráfica |
@@ -230,6 +238,7 @@ con Windows 11) o la terminal de VS Code.
 │   ├── brain.py             conexión con Ollama, personalidad, historial y herramientas
 │   ├── consola.py           todo lo que se ve: temas, paneles, entrada con Tab e historial
 │   ├── comandos.py          comandos con "/" (se añaden con @comando)
+│   ├── conversaciones.py    guardar, retomar y exportar conversaciones
 │   ├── adjuntos.py          adjuntar archivos con @ (y su autocompletado)
 │   ├── notificar.py         sonido y notificación de Windows para los avisos
 │   ├── fechas.py            cálculo de fechas compartido ("el lunes", "mañana"...)
@@ -248,7 +257,7 @@ con Windows 11) o la terminal de VS Code.
 - [x] **Fase 0** – Preparar el entorno
 - [x] **Fase 1** – Cerebro por texto
 - [x] **Fase 2** – Herramientas
-- [ ] **Fase 3** – Consola bonita: colores, markdown, comandos `/` con autocompletado
+- [x] **Fase 3** – Consola bonita: colores, markdown, comandos `/` con autocompletado
 - [ ] **Fase 4** – Más herramientas: archivos, portapapeles, calculadora, conversaciones guardadas
 - [ ] **Fase 5** – Documentos (RAG): que Echo consulte tus documentos y cite la fuente
 - [ ] **Fase 6** – Memoria a largo plazo y resumen diario
