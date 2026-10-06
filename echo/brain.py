@@ -4,6 +4,7 @@ y usa herramientas cuando las necesita."""
 from collections.abc import Callable, Iterator
 from contextlib import suppress
 
+import httpx  # viene con la librería ollama (la usa para hablar con el servidor)
 from ollama import Client, Message
 
 from echo.tools import HERRAMIENTAS, ejecutar
@@ -188,6 +189,12 @@ class Cerebro:
                     )
 
             yield "Perdona, me he liado usando herramientas. ¿Me lo repites de otra forma?"
+        except httpx.ConnectError:
+            # Ollama cerrado. Con stream=True la librería ollama no convierte
+            # este error en ConnectionError (sin stream sí): lo hacemos aquí
+            # para que main.py dé el aviso de "¿Está abierto Ollama?".
+            del self.historial[inicio:]
+            raise ConnectionError("Ollama no responde") from None
         except BaseException:
             # Si algo falla (Ollama apagado, Ctrl+C...), deshacemos esta pregunta
             # para que el historial no se quede a medias.
