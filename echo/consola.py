@@ -18,7 +18,7 @@ from prompt_toolkit.auto_suggest import AutoSuggestFromHistory
 from prompt_toolkit.completion import Completer
 from prompt_toolkit.filters import has_completions
 from prompt_toolkit.history import FileHistory
-from prompt_toolkit.key_binding import KeyBindings
+from prompt_toolkit.key_binding import KeyBindings, merge_key_bindings
 from prompt_toolkit.patch_stdout import patch_stdout
 from prompt_toolkit.styles import Style
 from rich.box import ROUNDED
@@ -30,6 +30,7 @@ from rich.text import Text
 from rich.theme import Theme
 
 from echo.config import RAIZ
+from echo.teclas import teclas_de_edicion
 
 ARCHIVO_HISTORIAL = RAIZ / "data" / "historial_consola.txt"
 
@@ -102,7 +103,10 @@ ATAJOS = [
     ("Tab", "autocompletar y aceptar la opción marcada"),
     ("@ + Tab", "adjuntar un archivo al mensaje"),
     ("↑ / ↓", "historial, o moverse por el menú abierto"),
-    ("→", "aceptar la sugerencia en gris"),
+    ("→ / Ctrl+→", "aceptar la sugerencia en gris: una palabra / entera"),
+    ("Ctrl+← / Ctrl+→", "saltar de palabra en palabra"),
+    ("Ctrl+Retroceso", "borrar la palabra anterior"),
+    ("Ctrl+A · Ctrl+Z", "seleccionar todo · deshacer"),
     ("Ctrl+C", "cortar una respuesta o borrar la línea"),
     ("Ctrl+C (vacío)", "cerrar Echo"),
 ]
@@ -176,7 +180,9 @@ class Consola:
             auto_suggest=AutoSuggestFromHistory(),  # sugerencia en gris; → la acepta
             completer=completador,
             complete_while_typing=True,  # el menú sale solo al escribir "/"
-            key_bindings=self._teclas(),
+            # Las de edición van después: si coinciden, mandan ellas (p. ej.
+            # Ctrl+C con texto seleccionado copia en vez de borrar la línea).
+            key_bindings=merge_key_bindings([self._teclas(), teclas_de_edicion()]),
             bottom_toolbar=self._texto_barra if barra else None,
             refresh_interval=5,  # refrescar la barra (recordatorios) cada 5 s
         )

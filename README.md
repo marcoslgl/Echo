@@ -217,8 +217,13 @@ El `.md` exportado solo lleva lo que os habéis escrito (los adjuntos salen como
 | `↑` / `↓` con el menú abierto | Se mueven por las opciones (luego Tab acepta) |
 | `@` + `Tab` | Adjunta un archivo: completa carpetas y nombres (`@Esc` → `@Escritorio/`) |
 | `↑` / `↓` | Recorre lo que has escrito antes, también en otras sesiones |
-| `→` | Acepta la sugerencia en gris (sale de lo que escribiste otras veces) |
-| `Ctrl+C` | Corta una respuesta · borra la línea · con la línea vacía, cierra Echo |
+| `→` / `Ctrl+→` | Acepta la sugerencia en gris (sale de lo que escribiste otras veces): palabra a palabra / entera |
+| `Ctrl+←` / `Ctrl+→` | Saltan de palabra en palabra |
+| `Ctrl+Retroceso` / `Ctrl+Supr` | Borran una palabra hacia atrás / hacia delante |
+| `Shift+flechas` · `Ctrl+A` | Seleccionan (con `Ctrl+Shift+flechas`, por palabras) · seleccionan todo; lo que escribas sustituye lo seleccionado |
+| `Ctrl+C` / `Ctrl+X` / `Ctrl+V` con selección | Copian, cortan y pegan con el portapapeles de Windows |
+| `Ctrl+Z` / `Ctrl+Y` | Deshacen / rehacen |
+| `Ctrl+C` (sin selección) | Corta una respuesta · borra la línea · con la línea vacía, cierra Echo |
 
 Abajo hay una barra con el modelo, tus recordatorios pendientes (⏰, los avisos que van a
 saltar) y el próximo evento de la agenda (📅). Si salta un aviso
@@ -241,6 +246,7 @@ con Windows 11) o la terminal de VS Code.
 │   ├── brain.py             conexión con Ollama, personalidad, historial y herramientas
 │   ├── servidor.py          abre Ollama si está cerrado y lo cierra al salir
 │   ├── consola.py           todo lo que se ve: temas, paneles, entrada con Tab e historial
+│   ├── teclas.py            atajos de edición como en Windows (Ctrl+flechas, Ctrl+Z...)
 │   ├── comandos.py          comandos con "/" (se añaden con @comando)
 │   ├── conversaciones.py    guardar, retomar y exportar conversaciones
 │   ├── adjuntos.py          adjuntar archivos con @ (y su autocompletado)
