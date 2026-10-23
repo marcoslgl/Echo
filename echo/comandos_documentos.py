@@ -7,11 +7,17 @@ Normalmente no hace falta /docs reindex: Echo se pone al día solo al abrirse
 y antes de cada búsqueda.
 """
 
+from collections import Counter
+from pathlib import PurePosixPath
+
 from rich.box import ROUNDED
 from rich.table import Table
 
 from echo import documentos
 from echo.comandos import Contexto, comando
+
+# Hasta cuántos documentos sin texto se listan uno a uno en /docs.
+MAX_LISTADOS = 5
 
 
 def _reindexar(ctx: Contexto) -> None:
@@ -51,14 +57,30 @@ def _docs(ctx: Contexto, argumento: str) -> None:
             "o ahora con /docs reindex."
         )
         return
+    buenos = [f for f in filas if not f[2]]
+    sin_nada = [f for f in filas if f[2]]
+    # Pocos sin texto: se listan. Muchos (datos de práctica...): una línea
+    # de resumen, para que no entierren los apuntes de verdad.
+    listar = buenos + (sin_nada if len(sin_nada) <= MAX_LISTADOS else [])
+
     tabla = Table(box=ROUNDED, border_style="tenue", header_style="titulo")
     tabla.add_column("Documento", style="texto")
     tabla.add_column("Fragmentos", justify="right", style="tenue")
-    for ruta, trozos, error in filas:
+    for ruta, trozos, error in listar:
         tabla.add_row(ruta, f"[error]{error}[/]" if error else str(trozos))
     ctx.consola.mostrar(tabla)
-    total = sum(t for _, t, e in filas if not e)
+
+    if len(sin_nada) > MAX_LISTADOS:
+        # La carpeta donde hay más, para saber qué excluir.
+        carpetas = Counter(str(PurePosixPath(ruta).parent) for ruta, _, _ in sin_nada)
+        carpeta, cuantos = carpetas.most_common(1)[0]
+        ctx.consola.info(
+            f"Y {len(sin_nada)} sin texto útil (no se listan; {cuantos} en {carpeta}). "
+            "Si son datos de práctica, puedes excluir su carpeta en "
+            "config.local.yaml (documentos: excluir)."
+        )
+    total = sum(t for _, t, _ in buenos)
     ctx.consola.info(
-        f"{len(filas)} documentos, {total} fragmentos. Pregúntame por ellos: "
+        f"{len(buenos)} documentos, {total} fragmentos. Pregúntame por ellos: "
         "«¿qué decía la guía de MongoDB sobre conectarse?»"
     )

@@ -39,7 +39,10 @@ POR_LOTE = 16  # fragmentos que se mandan juntos a Ollama
 # (probado: "receta de tortilla" daba 0,25 con mis apuntes; "mi horario", 0,42).
 UMBRAL = 0.35
 # Si cambia cómo se trocea, se sube este número y todo se vuelve a indexar.
-VERSION = 2
+VERSION = 3
+# Por qué un documento no tiene fragmentos (en /docs se resumen, no se listan).
+SIN_TEXTO = "sin texto (si es un PDF, puede que sea escaneado)"
+MUY_CORTO = "demasiado corto"
 # Siempre el mismo num_ctx: si cambia, Ollama vuelve a cargar el modelo.
 OPCIONES = {"num_ctx": 2048}
 # Qwen3-Embedding busca mejor si la pregunta (no los documentos) lleva esta indicación.
@@ -147,10 +150,17 @@ def parecido(consulta: list[float], guardado: bytes) -> float:
 
 
 def documentos_en_disco() -> dict[Path, tuple[float, int]]:
-    """{ruta: (fecha de modificación, tamaño)} de los documentos permitidos."""
+    """{ruta: (fecha de modificación, tamaño)} de los documentos permitidos,
+    sin los que estén dentro de una carpeta de documentos.excluir."""
+    # En las carpetas excluidas ni se entra: recorrer los ~1000 archivos de
+    # unos datos de práctica tardaba 0,7 s en cada búsqueda.
+    excluir = frozenset(
+        str(nombre).strip().lower()
+        for nombre in cargar_config().get("documentos", {}).get("excluir") or []
+    )
     encontrados = {}
     for carpeta in archivos.PERMITIDAS.values():
-        for ruta in archivos.recorrer(carpeta):
+        for ruta in archivos.recorrer(carpeta, excluir=excluir):
             if ruta.suffix.lower() not in EXTENSIONES:
                 continue
             try:
@@ -211,8 +221,10 @@ def _indexar(conexion: sqlite3.Connection, ruta: Path) -> str | None:
         return f"no se puede leer: {error}"
     trozos = trocear(texto)
     if not trozos:
-        # Típico de un PDF escaneado: son fotos de páginas, sin texto.
-        return "sin texto (si es un PDF, puede que sea escaneado)"
+        if not texto.replace("[Página", "").strip(" \n0123456789]"):
+            # Típico de un PDF escaneado: son fotos de páginas, sin texto.
+            return SIN_TEXTO
+        return MUY_CORTO  # unas pocas palabras: nada que buscar
     for inicio in range(0, len(trozos), POR_LOTE):
         lote = trozos[inicio : inicio + POR_LOTE]
         for numero, (trozo, vector) in enumerate(

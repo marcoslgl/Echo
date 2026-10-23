@@ -55,6 +55,12 @@ navegador: ""
 archivos:
   carpetas: [documentos, escritorio, descargas]
 
+# Buscar dentro de tus documentos (RAG): usa las carpetas de "archivos".
+# excluir: nombres de carpetas que no se indexan, estén donde estén (p. ej.
+# datos de práctica con miles de archivos). Echo las sigue pudiendo leer con @.
+documentos:
+  excluir: []
+
 # Agenda: cuántos minutos antes avisar de un evento con hora (si dices que sí)
 agenda:
   aviso_minutos_antes: 60

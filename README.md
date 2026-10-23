@@ -198,7 +198,10 @@ Para buscar dentro de tus documentos, Echo indexa los PDF, Word (`.docx`), `.txt
 las carpetas que puede leer (las de `archivos.carpetas`). El índice está en
 `data/documentos.sqlite` (no se sube a git; nada sale del ordenador) y se pone al día solo:
 al abrir Echo y antes de cada búsqueda indexa lo nuevo y lo cambiado y quita lo borrado.
-Los PDF escaneados (fotos de páginas) no tienen texto y no se pueden buscar.
+Los PDF escaneados (fotos de páginas) no tienen texto y no se pueden buscar. Si una carpeta
+trae datos de práctica con miles de archivos, exclúyela en `config.local.yaml`:
+`documentos: excluir: [datos]` (vale para cualquier carpeta con ese nombre; con `@` se sigue
+pudiendo leer).
 
 Las conversaciones guardadas viven en `data/conversaciones/` (no se suben a git) e incluyen
 todo, también lo que devolvieron las herramientas: al retomarlas, Echo sabe lo mismo que sabía.
