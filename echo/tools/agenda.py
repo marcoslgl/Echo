@@ -265,7 +265,12 @@ def ver_agenda(periodo: str = "") -> str:
         vacio = "No hay nada en la agenda en ese periodo."
     if despues:
         vacio += f" Lo siguiente: {_describir(despues[0])}."
-    return vacio
+    # "¿Qué horario tengo el jueves?" suele ser el horario de clase, que está
+    # en sus documentos, no en la agenda.
+    return vacio + (
+        " Si preguntaba por su horario de clases, búscalo también con "
+        "buscar_en_documentos."
+    )
 
 
 @herramienta
@@ -283,7 +288,13 @@ def buscar_en_agenda(texto: str) -> str:
     futuros = [e for e in eventos if _fecha(e) >= hoy()]
     pasados = [e for e in eventos if _fecha(e) < hoy()]
     if not eventos:
-        return f"No hay nada en la agenda con '{texto}'."
+        # Fechas de exámenes, entregas... a menudo están en un horario o una
+        # guía de clase, no en la agenda.
+        return (
+            f"No hay nada en la agenda con '{texto}'. Si puede estar en sus "
+            "documentos (un horario, una guía de clase...), búscalo con "
+            "buscar_en_documentos antes de responder."
+        )
     texto_resultado = _listar(futuros, "")
     if pasados:
         texto_resultado += "\nYa pasados:\n" + _listar(pasados, "")

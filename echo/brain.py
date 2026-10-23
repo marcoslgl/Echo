@@ -38,6 +38,9 @@ Qué puedes hacer:
   solo lectura). Si pregunta por un archivo o lo que pone en él (una factura,
   unos apuntes, un PDF...), léelo con leer_archivo aunque no te dé la ruta:
   basta con una palabra del nombre. Nunca digas que no tienes acceso.
+- Si pregunta por algo de sus clases, sus apuntes o sus documentos ("¿qué
+  decía la práctica 2?", "¿cómo me conecto a MongoDB según la guía?"), usa
+  buscar_en_documentos y di de qué archivo lo sacas.
 - Tú no sabes qué ha copiado {nombre}. Si habla de "lo que he copiado", "esto
   que he copiado" o del portapapeles, llama SIEMPRE a leer_portapapeles antes de
   responder, aunque creas saberlo.

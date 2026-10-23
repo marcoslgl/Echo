@@ -214,6 +214,7 @@ from echo.tools import (  # noqa: F401
     media,
     notes,
     portapapeles,
+    rag,
     reminders,
     spotify,
     system,

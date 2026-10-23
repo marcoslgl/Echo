@@ -119,6 +119,7 @@ ACCIONES = {
     "consultar_tiempo": "consultando el tiempo",
     "buscar_en_internet": "buscando en internet",
     "buscar_noticias": "buscando noticias",
+    "buscar_en_documentos": "buscando en tus documentos",
     "abrir_programa": "abriendo el programa",
     "abrir_web": "abriendo la web",
     "cerrar_programa": "cerrando el programa",
