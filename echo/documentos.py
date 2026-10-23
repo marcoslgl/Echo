@@ -122,11 +122,28 @@ def trocear(texto: str) -> list[str]:
     return trozos
 
 
-def _vectores(textos: list[str]) -> list[list[float]]:
+def vectores(textos: list[str]) -> list[list[float]]:
+    """Los embeddings de unos textos. También los usa la memoria (memory.py)."""
     respuesta = _cliente().embed(
         model=MODELO, input=textos, options=OPCIONES, keep_alive="5m"
     )
     return respuesta.embeddings
+
+
+def a_bytes(vector: list[float]) -> bytes:
+    """Un vector en binario, para guardarlo en SQLite (4 bytes por número)."""
+    return array("f", vector).tobytes()
+
+
+def parecido(consulta: list[float], guardado: bytes) -> float:
+    """De -1 a 1: cuánto se parecen dos vectores (uno ya en binario).
+
+    Los vectores de Ollama vienen normalizados (longitud 1): el producto
+    escalar es directamente el parecido (coseno).
+    """
+    vector = array("f")
+    vector.frombytes(guardado)
+    return sum(a * b for a, b in zip(consulta, vector, strict=True))
 
 
 def documentos_en_disco() -> dict[Path, tuple[float, int]]:
@@ -199,11 +216,11 @@ def _indexar(conexion: sqlite3.Connection, ruta: Path) -> str | None:
     for inicio in range(0, len(trozos), POR_LOTE):
         lote = trozos[inicio : inicio + POR_LOTE]
         for numero, (trozo, vector) in enumerate(
-            zip(lote, _vectores(lote), strict=True), start=inicio
+            zip(lote, vectores(lote), strict=True), start=inicio
         ):
             conexion.execute(
                 "INSERT INTO trozos VALUES (?, ?, ?, ?)",
-                (str(ruta), numero, trozo, array("f", vector).tobytes()),
+                (str(ruta), numero, trozo, a_bytes(vector)),
             )
     return None
 
@@ -211,27 +228,23 @@ def _indexar(conexion: sqlite3.Connection, ruta: Path) -> str | None:
 def buscar(pregunta: str, cuantos: int = 4) -> list[Fragmento]:
     """Los fragmentos de mis documentos que más tienen que ver con la pregunta."""
     sincronizar()  # por si he añadido o cambiado algo desde la última vez
-    consulta = _vectores([INDICACION + pregunta])[0]
-    resultados = []
+    consulta = vectores([INDICACION + pregunta])[0]
     with _conectar() as conexion:
-        for ruta, texto, blob in conexion.execute(
-            "SELECT ruta, texto, vector FROM trozos"
-        ):
-            vector = array("f")
-            vector.frombytes(blob)
-            # Los vectores de Ollama vienen normalizados (longitud 1): el
-            # producto escalar es directamente el parecido (coseno).
-            parecido = sum(a * b for a, b in zip(consulta, vector, strict=True))
-            resultados.append((parecido, ruta, texto))
+        resultados = [
+            (parecido(consulta, blob), ruta, texto)
+            for ruta, texto, blob in conexion.execute(
+                "SELECT ruta, texto, vector FROM trozos"
+            )
+        ]
     resultados.sort(reverse=True)
     elegidos, vistos = [], set()
-    for parecido, ruta, texto in resultados:
-        if parecido < UMBRAL or len(elegidos) == cuantos:
+    for nota, ruta, texto in resultados:
+        if nota < UMBRAL or len(elegidos) == cuantos:
             break
         if texto in vistos:
             continue  # el mismo archivo copiado en dos carpetas: una vez basta
         vistos.add(texto)
-        elegidos.append(Fragmento(archivos.mostrar(Path(ruta)), texto, parecido))
+        elegidos.append(Fragmento(archivos.mostrar(Path(ruta)), texto, nota))
     return elegidos
 
 
