@@ -225,8 +225,12 @@ def _indexar(conexion: sqlite3.Connection, ruta: Path) -> str | None:
     return None
 
 
-def buscar(pregunta: str, cuantos: int = 4) -> list[Fragmento]:
-    """Los fragmentos de mis documentos que más tienen que ver con la pregunta."""
+def buscar(pregunta: str, cuantos: int = 3) -> list[Fragmento]:
+    """Los fragmentos de mis documentos que más tienen que ver con la pregunta.
+
+    3 y no más: con 38 herramientas y la memoria, 4 fragmentos dejaban el
+    prompt en ~7700 de 8192 tokens, sin sitio para respuestas largas.
+    """
     sincronizar()  # por si he añadido o cambiado algo desde la última vez
     consulta = vectores([INDICACION + pregunta])[0]
     with _conectar() as conexion:
