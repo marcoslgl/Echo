@@ -161,7 +161,7 @@ def mostrar(ruta: Path) -> str:
     return ruta.name
 
 
-def _recorrer(carpeta: Path, carpetas: bool = False):
+def recorrer(carpeta: Path, carpetas: bool = False):
     """Todos los archivos permitidos de una carpeta y sus subcarpetas (o, con
     carpetas=True, las subcarpetas). Para en MAX_ARCHIVOS_REVISADOS."""
     revisados = 0
@@ -224,7 +224,7 @@ def _buscar(buscado: str, carpetas: bool = False) -> list[Path]:
     encontrados = [
         (puntos, ruta)
         for carpeta in PERMITIDAS.values()
-        for ruta in _recorrer(carpeta, carpetas)
+        for ruta in recorrer(carpeta, carpetas)
         if (puntos := _coincide(ruta, buscado))
     ]
     exactos = [r for p, r in encontrados if p == 2]
