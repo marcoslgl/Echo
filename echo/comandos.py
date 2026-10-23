@@ -244,6 +244,7 @@ from echo import (  # noqa: F401
     comandos_conversaciones,
     comandos_directos,
     comandos_documentos,
+    comandos_memoria,
 )
 
 
