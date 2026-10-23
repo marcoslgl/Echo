@@ -161,16 +161,21 @@ def mostrar(ruta: Path) -> str:
     return ruta.name
 
 
-def recorrer(carpeta: Path, carpetas: bool = False):
+def recorrer(carpeta: Path, carpetas: bool = False, excluir: frozenset = frozenset()):
     """Todos los archivos permitidos de una carpeta y sus subcarpetas (o, con
-    carpetas=True, las subcarpetas). Para en MAX_ARCHIVOS_REVISADOS."""
+    carpetas=True, las subcarpetas). Para en MAX_ARCHIVOS_REVISADOS.
+
+    excluir: nombres de carpetas (en minúsculas) en las que ni se entra.
+    """
     revisados = 0
     for raiz, subcarpetas, archivos in os.walk(carpeta):
         # Quitar de la lista las carpetas que no hay que visitar (os.walk lo respeta).
         subcarpetas[:] = [
             s
             for s in subcarpetas
-            if not s.startswith(".") and permitido(Path(raiz) / s)
+            if not s.startswith(".")
+            and s.lower() not in excluir
+            and permitido(Path(raiz) / s)
         ]
         for nombre in subcarpetas if carpetas else archivos:
             revisados += 1
