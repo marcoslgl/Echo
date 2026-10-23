@@ -7,11 +7,12 @@ Ejecutar con:  python main.py
 
 import threading
 import traceback
+from contextlib import suppress
 
 from ollama import ResponseError
 from prompt_toolkit.completion import merge_completers
 
-from echo import servidor
+from echo import documentos, servidor
 from echo.adjuntos import CompletadorArchivos, ErrorAdjunto, expandir
 from echo.brain import Cerebro
 from echo.comandos import CompletadorComandos, Contexto, ejecutar_comando
@@ -102,7 +103,8 @@ def main() -> None:
 
     def preparar() -> None:
         """En segundo plano, para poder escribir mientras: esperar a que
-        Ollama arranque (si lo hemos abierto) y cargar el modelo en la gráfica."""
+        Ollama arranque (si lo hemos abierto), cargar el modelo en la gráfica
+        y poner al día el índice de mis documentos (solo lo nuevo o cambiado)."""
         estado_modelo["texto"] = "cargando…"
         if ollama_propio and not servidor.esperar(host, ollama_propio):
             estado_modelo["texto"] = "sin Ollama"
@@ -110,9 +112,14 @@ def main() -> None:
             return
         try:
             cerebro.precargar()
-            estado_modelo["texto"] = ""
         except Exception:  # noqa: BLE001 (si falla, se verá al preguntar; no tumba Echo)
             estado_modelo["texto"] = "sin Ollama"
+            return
+        estado_modelo["texto"] = "indexando…"
+        # Si falla, no pasa nada: se vuelve a intentar antes de cada búsqueda.
+        with suppress(Exception):
+            documentos.sincronizar()
+        estado_modelo["texto"] = ""
 
     # daemon: si cierro Echo a mitad de la carga, el hilo no lo retiene.
     threading.Thread(target=preparar, daemon=True).start()

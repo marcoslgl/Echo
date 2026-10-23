@@ -376,6 +376,11 @@ class Consola:
         if self.mostrar_herramientas:
             self.consola.print(f"  [tenue]⚙ {nombre} {argumentos or ''}[/]")
 
+    def progreso(self, texto: str) -> None:
+        """Cambia el texto de la animación ("indexando tema2.pdf…")."""
+        if self._estado:
+            self._estado.update(f"[tenue]{texto}…[/]")
+
     def respuesta(self, texto: str) -> None:
         """La respuesta de Echo, con formato markdown, dentro de un panel."""
         self.consola.print(

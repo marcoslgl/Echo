@@ -31,6 +31,7 @@ Por ahora, por texto en la terminal:
 | Volumen | "Sube el volumen", "Ponlo al 30 %", "Silencia el ordenador", "Activa el sonido" |
 | Calculadora | "¿Cuánto es el 21 % de 1250?", "Si cobro 1837,50 al mes, ¿cuánto es al año?" (la cuenta la hace el código, exacta) |
 | Archivos | "¿Dónde tengo los apuntes de física?", "¿Qué pone en la factura de la luz?", "Resúmeme mi ensayo", "¿Qué hay en Descargas?" (solo lectura; texto, código, PDF y Word) |
+| Tus documentos | "¿Qué comandos de HDFS vimos en la clase 5?", "Según mi guía, ¿cómo conecto Compass a Atlas?", "¿Qué horario tengo los jueves?" (busca dentro de tus PDF, Word, `.txt` y `.md` y te dice de qué archivo lo saca) |
 | Portapapeles | "¿Qué tengo copiado?", "Resume lo que tengo copiado", "Tradúceme al inglés lo que he copiado", "Cópiame ese resumen" (solo lo lee o lo cambia cuando se lo pides, y lo que lee te lo enseña tal cual en un panel) |
 | Conversiones | "Convierte 5 millas a km", "¿100 °F en celsius?", "¿Cuántos euros son 30 dólares?" (unidades y monedas) |
 | Apagar Echo | "Apágate", "Cierra Echo" (pide confirmación y se despide) |
@@ -120,6 +121,7 @@ navegador: chrome             # navegador para las webs (vacío = el del sistema
    basta con usarlo en local. Después descarga el modelo:
    ```bash
    ollama pull qwen3:8b      # o qwen3:4b si tu equipo va justo
+   ollama pull qwen3-embedding:0.6b   # para buscar en tus documentos (~640 MB)
    ollama run qwen3:8b       # prueba rápida; sal con /bye
    ```
 2. **Clona el repositorio** y entra en la carpeta.
@@ -186,6 +188,12 @@ leer el resto si se lo pides. Un `@` pegado a una palabra (`juan@gmail.com`) no 
 Lo que empieza por `/` es un **comando**: no pasa por el modelo, así que es instantáneo.
 Los de tus datos (`/calendar`, `/notes`...) solo consultan: para apuntar o borrar, pídeselo a Echo.
 
+Para buscar dentro de tus documentos, Echo indexa los PDF, Word (`.docx`), `.txt` y `.md` de
+las carpetas que puede leer (las de `archivos.carpetas`). El índice está en
+`data/documentos.sqlite` (no se sube a git; nada sale del ordenador) y se pone al día solo:
+al abrir Echo y antes de cada búsqueda indexa lo nuevo y lo cambiado y quita lo borrado.
+Los PDF escaneados (fotos de páginas) no tienen texto y no se pueden buscar.
+
 Las conversaciones guardadas viven en `data/conversaciones/` (no se suben a git) e incluyen
 todo, también lo que devolvieron las herramientas: al retomarlas, Echo sabe lo mismo que sabía.
 Si la conversación de ahora tiene algo sin guardar, `/load` te pregunta antes de cambiarla.
@@ -207,6 +215,7 @@ El `.md` exportado solo lleva lo que os habéis escrito (los adjuntos salen como
 | `/notes [nombre]` | Todas tus notas, o una entera (Tab completa el nombre) |
 | `/weather [ciudad]` | El tiempo de ahora y de los próximos 3 días (sin ciudad, la tuya) |
 | `/calc <cuenta>` | Calcula al instante: `/calc (1200 - 350) * 1,21`, `/calc 80 + 21%`, `/calc raiz(2)` |
+| `/docs [reindex]` | Los documentos en los que busca Echo; `reindex` los pone al día ya (normalmente lo hace solo) |
 | `/copy` | Copia la última respuesta de Echo al portapapeles, para pegarla donde quieras |
 | `/convert <cantidad> <de> a <a>` | Convierte al instante: `/convert 3 millas a km`, `/convert 50 dólares a euros` |
 | `/exit` | Cierra Echo |
@@ -249,6 +258,7 @@ con Windows 11) o la terminal de VS Code.
 │   ├── teclas.py            atajos de edición como en Windows (Ctrl+flechas, Ctrl+Z...)
 │   ├── comandos.py          comandos con "/" (se añaden con @comando)
 │   ├── conversaciones.py    guardar, retomar y exportar conversaciones
+│   ├── documentos.py        RAG: indexar y buscar dentro de tus documentos
 │   ├── adjuntos.py          adjuntar archivos con @ (y su autocompletado)
 │   ├── notificar.py         sonido y notificación de Windows para los avisos
 │   ├── fechas.py            cálculo de fechas compartido ("el lunes", "mañana"...)
@@ -269,7 +279,7 @@ con Windows 11) o la terminal de VS Code.
 - [x] **Fase 2** – Herramientas
 - [x] **Fase 3** – Consola bonita: colores, markdown, comandos `/` con autocompletado
 - [x] **Fase 4** – Más herramientas: archivos, portapapeles, calculadora, conversaciones guardadas
-- [ ] **Fase 5** – Documentos (RAG): que Echo consulte tus documentos y cite la fuente
+- [x] **Fase 5** – Documentos (RAG): que Echo consulte tus documentos y cite la fuente
 - [ ] **Fase 6** – Memoria a largo plazo y resumen diario
 
 Al principio Echo iba a ser por voz. Se descartó para centrarse en el texto, que es más

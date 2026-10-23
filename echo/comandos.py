@@ -240,7 +240,11 @@ def _tema(ctx: Contexto, argumento: str) -> None:
 # Más comandos en otros archivos: al importarlos se registran con @comando.
 # Va aquí abajo porque esos archivos usan el decorador definido arriba, y
 # antes de /exit para que /exit salga el último en /help y al pulsar Tab.
-from echo import comandos_conversaciones, comandos_directos  # noqa: F401
+from echo import (  # noqa: F401
+    comandos_conversaciones,
+    comandos_directos,
+    comandos_documentos,
+)
 
 
 @comando("/exit", "Cierra Echo")
