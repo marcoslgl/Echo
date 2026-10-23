@@ -5,6 +5,20 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.5.0] - 2026-10-23
+
+Fase 5: documentos (RAG). Echo busca dentro de tus apuntes y documentos y te
+dice de qué archivo saca cada respuesta. Todo local: nada sale del ordenador.
+
+### Añadido
+- Índice de tus documentos (PDF, Word `.docx`, `.txt` y `.md`) de las carpetas que puede leer Echo, con embeddings de `qwen3-embedding:0.6b` en Ollama, guardado en `data/documentos.sqlite` (no se sube a git).
+- Herramienta `buscar_en_documentos`: el modelo recibe solo los fragmentos que tienen que ver con la pregunta y cita el archivo. Si no hay nada, lo dice en vez de inventarlo.
+- El índice se pone al día solo, al abrir Echo y antes de cada búsqueda: indexa lo nuevo y lo cambiado y quita lo borrado.
+- Comandos `/docs` (qué documentos hay indexados) y `/docs reindex` (ponerlo al día ya).
+
+### Cambiado
+- Si la agenda no encuentra algo (exámenes, horario de clase), Echo prueba también en tus documentos.
+
 ## [0.4.0] - 2026-10-06
 
 Fase 4: más herramientas. Echo trabaja con archivos, el portapapeles y cuentas
