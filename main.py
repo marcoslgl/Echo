@@ -12,7 +12,7 @@ from contextlib import suppress
 from ollama import ResponseError
 from prompt_toolkit.completion import merge_completers
 
-from echo import documentos, servidor
+from echo import documentos, memory, servidor
 from echo.adjuntos import CompletadorArchivos, ErrorAdjunto, expandir
 from echo.brain import Cerebro
 from echo.comandos import CompletadorComandos, Contexto, ejecutar_comando
@@ -72,6 +72,8 @@ def main() -> None:
         al_usar_herramienta=consola.usando_herramienta,
         confirmar=consola.confirmar,
         mostrar=consola.contenido,
+        # Lo que recuerdo que viene al caso (y guardar si digo "recuerda que...").
+        notas=lambda texto: memory.nota(texto, cerebro.nombre, consola.confirmar),
     )
     contexto = Contexto(consola, cerebro, config)
 

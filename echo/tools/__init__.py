@@ -212,6 +212,7 @@ from echo.tools import (  # noqa: F401
     control,
     conversiones,
     media,
+    memoria,
     notes,
     portapapeles,
     rag,

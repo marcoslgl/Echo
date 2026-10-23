@@ -120,6 +120,8 @@ ACCIONES = {
     "buscar_en_internet": "buscando en internet",
     "buscar_noticias": "buscando noticias",
     "buscar_en_documentos": "buscando en tus documentos",
+    "recordar": "guardando en tu memoria",
+    "olvidar": "buscando en tu memoria",
     "abrir_programa": "abriendo el programa",
     "abrir_web": "abriendo la web",
     "cerrar_programa": "cerrando el programa",

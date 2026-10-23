@@ -41,6 +41,10 @@ Qué puedes hacer:
 - Si pregunta por algo de sus clases, sus apuntes o sus documentos ("¿qué
   decía la práctica 2?", "¿cómo me conecto a MongoDB según la guía?"), usa
   buscar_en_documentos y di de qué archivo lo sacas.
+- De {nombre} solo sabes lo que te cuenta y lo que recuerdas de otras
+  conversaciones (te lo paso junto a su mensaje). Nunca te inventes
+  datos suyos. Si te pide que recuerdes algo, o corrige algo que recordabas,
+  usa recordar.
 - Tú no sabes qué ha copiado {nombre}. Si habla de "lo que he copiado", "esto
   que he copiado" o del portapapeles, llama SIEMPRE a leer_portapapeles antes de
   responder, aunque creas saberlo.
@@ -85,6 +89,7 @@ class Cerebro:
         al_usar_herramienta: Callable[[str, dict], None] | None = None,
         confirmar: Callable[[str], bool] | None = None,
         mostrar: Callable[[str, str], None] | None = None,
+        notas: Callable[[str], tuple[str | None, tuple | None]] | None = None,
     ):
         cerebro = config["cerebro"]
         self.modelo = cerebro["modelo"]
@@ -106,13 +111,20 @@ class Cerebro:
 
         # Si no hay nombre configurado, Echo se dirige a "el usuario".
         nombre = config.get("usuario", {}).get("nombre") or "el usuario"
+        self.nombre = nombre
         self.system_prompt = PERSONALIDAD.format(nombre=nombre)
+
+        # Función que da una nota para el modelo según mi mensaje: lo que
+        # recuerdo de otras conversaciones que viene al caso (echo/memory.py;
+        # la pone main.py). El cerebro no sabe nada de memoria: solo la pega.
+        self.notas = notas
 
         # Historial: lista de mensajes (míos, de Echo y resultados de herramientas).
         self.historial: list[dict | Message] = []
 
-    def _mensajes_para_el_modelo(self) -> list:
-        """La personalidad + los últimos mensajes del historial.
+    def _mensajes_para_el_modelo(self, nota: str | None = None) -> list:
+        """La personalidad + los últimos mensajes del historial (+ la nota del
+        de notas(), junto a mi último mensaje).
 
         El recorte siempre empieza en un mensaje mío, para no dejar el
         resultado de una herramienta sin la pregunta que lo provocó.
@@ -142,7 +154,21 @@ class Cerebro:
             f"{self.system_prompt}\n{fecha_de_hoy()}. Lo que sabes de memoria "
             "es de 2024 o antes: lo que haya pasado después, búscalo."
         )
-        return [{"role": "system", "content": system}, *recientes]
+        mensajes = [{"role": "system", "content": system}, *recientes]
+
+        # La nota va con mi último mensaje, no en la personalidad: Ollama
+        # reaprovecha el principio del prompt (~6000 tokens) si no cambia, y
+        # la nota cambia con cada mensaje. Como mensaje "system" aparte no
+        # vale: la plantilla de Qwen3 en Ollama junta todos los system al
+        # principio. Se añade a la copia que se envía; el historial no cambia.
+        if nota:
+            ultimo = max(i for i, m in enumerate(mensajes) if m["role"] == "user")
+            mio = mensajes[ultimo]["content"]
+            mensajes[ultimo] = {
+                "role": "user",
+                "content": f"{mio}\n\n[Nota interna, no la ha escrito {self.nombre}: {nota}]",
+            }
+        return mensajes
 
     def pensar(self, texto: str) -> Iterator[str]:
         """Envía mi mensaje al modelo y devuelve la respuesta a trozos.
@@ -154,6 +180,28 @@ class Cerebro:
         inicio = len(self.historial)
         self.historial.append({"role": "user", "content": texto})
 
+        # La nota de notas() (lo que recuerdo que viene al caso...): una vez
+        # por mensaje. Si falla (Ollama aún cargando...), seguimos sin ella.
+        # Devuelve el texto de la nota y, si el código ya ha hecho algo por su
+        # cuenta (guardar un "recuerda que..."), qué herramienta habría usado:
+        # (nombre, argumentos, resultado).
+        nota = hecho = None
+        if self.notas:
+            with suppress(Exception):
+                nota, hecho = self.notas(texto[:2000])
+        if hecho:
+            # Se apunta en el historial como si el modelo la hubiera llamado.
+            # Si no, ve turnos en los que respondió sin herramientas y los
+            # imita: tras dos "recuerda que", respondía el tiempo de memoria.
+            nombre, argumentos, resultado = hecho
+            llamada = Message.ToolCall(
+                function=Message.ToolCall.Function(name=nombre, arguments=argumentos)
+            )
+            self.historial += [
+                Message(role="assistant", content="", tool_calls=[llamada]),
+                {"role": "tool", "content": resultado, "tool_name": nombre},
+            ]
+
         try:
             for _ in range(MAX_RONDAS_HERRAMIENTAS):
                 respuesta = ""
@@ -161,7 +209,7 @@ class Cerebro:
 
                 trozos = self.cliente.chat(
                     model=self.modelo,
-                    messages=self._mensajes_para_el_modelo(),
+                    messages=self._mensajes_para_el_modelo(nota),
                     tools=list(HERRAMIENTAS.values()),
                     stream=True,  # recibir la respuesta poco a poco
                     think=False,  # sin "pensar en voz alta": responde más rápido
