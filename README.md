@@ -219,6 +219,7 @@ El `.md` exportado solo lleva lo que os habéis escrito (los adjuntos salen como
 | `/tools` | Lista lo que Echo sabe hacer |
 | `/model` | Modelo, memoria de la conversación y si está cargado en la gráfica |
 | `/theme [nombre]` | Cambia los colores: `violeta`, `cian`, `verde` o `sobrio` |
+| `/morning` | Tu día en un panel: el tiempo, la agenda y los recordatorios de hoy, y lo de mañana. Sale solo al abrir Echo por la mañana (una vez al día; se quita con `morning: al_abrir: false`) |
 | `/calendar [periodo]` | Tu agenda en una tabla: sin nada, los próximos 7 días; o `hoy`, `esta semana`, `este mes`, `lunes`… |
 | `/reminders` | Recordatorios y temporizadores pendientes, con cuánto falta |
 | `/notes [nombre]` | Todas tus notas, o una entera (Tab completa el nombre) |
@@ -291,7 +292,7 @@ con Windows 11) o la terminal de VS Code.
 - [x] **Fase 3** – Consola bonita: colores, markdown, comandos `/` con autocompletado
 - [x] **Fase 4** – Más herramientas: archivos, portapapeles, calculadora, conversaciones guardadas
 - [x] **Fase 5** – Documentos (RAG): que Echo consulte tus documentos y cite la fuente
-- [ ] **Fase 6** – Memoria a largo plazo y resumen diario
+- [x] **Fase 6** – Memoria a largo plazo y resumen diario
 
 Al principio Echo iba a ser por voz. Se descartó para centrarse en el texto, que es más
 rápido, más fiable y permite más cosas. Ese trabajo está guardado en la rama `archivo/voz`.

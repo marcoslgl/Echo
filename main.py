@@ -16,6 +16,7 @@ from echo import documentos, memory, servidor
 from echo.adjuntos import CompletadorArchivos, ErrorAdjunto, expandir
 from echo.brain import Cerebro
 from echo.comandos import CompletadorComandos, Contexto, ejecutar_comando
+from echo.comandos_directos import toca_resumen
 from echo.config import RAIZ, cargar_config
 from echo.consola import Consola
 from echo.fechas import ahora
@@ -125,6 +126,10 @@ def main() -> None:
 
     # daemon: si cierro Echo a mitad de la carga, el hilo no lo retiene.
     threading.Thread(target=preparar, daemon=True).start()
+
+    # Por la mañana, la primera vez del día: el resumen del día (/morning).
+    if toca_resumen(config):
+        ejecutar_comando("/morning", contexto)
 
     try:
         conversar(consola, cerebro, contexto)

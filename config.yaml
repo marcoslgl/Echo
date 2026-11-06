@@ -61,6 +61,12 @@ archivos:
 documentos:
   excluir: []
 
+# Resumen del día (/morning): enseñarlo solo al abrir Echo por la mañana
+# (antes de la hora "hasta"), una vez al día.
+morning:
+  al_abrir: true
+  hasta: 13
+
 # Agenda: cuántos minutos antes avisar de un evento con hora (si dices que sí)
 agenda:
   aviso_minutos_antes: 60

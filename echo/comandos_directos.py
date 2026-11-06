@@ -6,6 +6,7 @@ Para cambiar algo (apuntar, borrar...) se le sigue pidiendo a Echo.
 """
 
 import re
+from contextlib import suppress
 from datetime import date, datetime
 
 from rich.box import ROUNDED
@@ -14,6 +15,7 @@ from rich.table import Table
 from rich.text import Text
 
 from echo.comandos import Contexto, comando
+from echo.config import RAIZ
 from echo.fechas import DIAS, MESES, ahora
 from echo.tools import (
     agenda,
@@ -375,8 +377,30 @@ def resumen_del_dia(nombre: str = "") -> tuple[str, str]:
     return f"☀ {saludo} · {fecha}", "\n".join(partes)
 
 
+# Qué día se enseñó el resumen por última vez (para no repetirlo al abrir Echo).
+ULTIMO_RESUMEN = RAIZ / "data" / "ultimo_morning.txt"
+
+
+def toca_resumen(config: dict) -> bool:
+    """¿Hay que enseñar /morning al abrir Echo? Por la mañana, una vez al día."""
+    ajustes = config.get("morning", {})
+    if not ajustes.get("al_abrir", True) or ahora().hour >= ajustes.get("hasta", 13):
+        return False
+    try:
+        return (
+            ULTIMO_RESUMEN.read_text(encoding="utf-8").strip()
+            != ahora().date().isoformat()
+        )
+    except OSError:
+        return True  # nunca se ha enseñado
+
+
 @comando("/morning", "Tu día: el tiempo, la agenda y los recordatorios de hoy")
 def _morning(ctx: Contexto, _argumento: str) -> None:
+    # Si lo pido a mano por la mañana, tampoco sale solo al volver a abrir Echo.
+    with suppress(OSError):
+        ULTIMO_RESUMEN.parent.mkdir(exist_ok=True)
+        ULTIMO_RESUMEN.write_text(ahora().date().isoformat(), encoding="utf-8")
     nombre = ctx.config.get("usuario", {}).get("nombre", "")
     with ctx.consola.pensando("preparando tu día…"):
         titulo, texto = resumen_del_dia(nombre)
