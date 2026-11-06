@@ -5,6 +5,26 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+## [0.6.0] - 2026-11-06
+
+Fase 6: memoria y resumen diario. Es la última fase del plan: Echo recuerda lo
+que le pides entre conversaciones y te enseña tu día por la mañana.
+
+### Añadido
+- Memoria a largo plazo: "recuerda que...", "acuérdate de que..." o "que no se te olvide que..." guarda el dato con tus palabras en `data/memoria.sqlite` (no se sube a git). En cada mensaje, Echo le pasa al modelo lo que recuerda que viene al caso, y no se inventa nada más sobre ti.
+- Si lo nuevo se parece a algo que ya recordaba, Echo pregunta antes de sustituirlo. "Olvida lo de..." borra con confirmación.
+- Comando `/memory`: lo que Echo recuerda de ti.
+- Comando `/morning`: el tiempo, la agenda y los recordatorios de hoy, y lo de mañana, en un panel. Sale solo al abrir Echo por la mañana, una vez al día (`morning.al_abrir` y `morning.hasta` en `config.yaml`).
+- RAG: carpetas excluidas del índice (`documentos.excluir`, por ejemplo datos de práctica), en las que ni se entra.
+
+### Cambiado
+- `/docs` resume los documentos sin texto en vez de listarlos uno a uno, y distingue los PDF escaneados de los archivos demasiado cortos.
+- El RAG pasa 3 fragmentos al modelo en vez de 4, para dejar sitio a la respuesta con las 38 herramientas.
+
+### Corregido
+- Recorrer las carpetas de documentos con miles de archivos de práctica añadía 0,7 s a cada búsqueda (ahora 0,1 s).
+- El modelo copiaba el ejemplo `**negritas**` de la personalidad al principio de algunas respuestas.
+
 ## [0.5.0] - 2026-10-23
 
 Fase 5: documentos (RAG). Echo busca dentro de tus apuntes y documentos y te
