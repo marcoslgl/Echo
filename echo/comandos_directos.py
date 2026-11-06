@@ -303,3 +303,90 @@ def _copy(ctx: Contexto, _argumento: str) -> None:
     ctx.consola.exito(
         f"Copiada la última respuesta ({len(ultima.strip())} caracteres). Pégala con Ctrl+V."
     )
+
+
+# ---------------------------------------------------------------- /morning
+
+
+def _linea_tiempo() -> str:
+    """'🌞 Madrid: despejado, 19° ahora · hoy 6°–18° · lluvia 10 %'."""
+    try:
+        datos = weather.pronostico("", 3)
+    except OSError:  # sin internet: el resto del resumen sale igual
+        return "[tenue]No puedo consultar el tiempo ahora (¿hay internet?).[/]"
+    if isinstance(datos, str):
+        return f"[tenue]{datos}[/]"
+    actual, diario = datos["actual"], datos["diario"]
+    lluvia = diario["precipitation_probability_max"][0] or 0
+    color_lluvia = "aviso" if lluvia >= 50 else "tenue"
+    return (
+        f"{_icono(actual['weather_code'])}  [bold texto]{datos['lugar']}[/]: "
+        f"[texto]{weather.describir(actual['weather_code'])}, "
+        f"[bold acento2]{round(actual['temperature_2m'])}°[/] ahora[/] [tenue]·[/] "
+        f"[texto]hoy [acento]{round(diario['temperature_2m_min'][0])}°[/]–"
+        f"[acento2]{round(diario['temperature_2m_max'][0])}°[/][/] [tenue]·[/] "
+        f"[{color_lluvia}]lluvia {lluvia} %[/]"
+    )
+
+
+def _lineas_agenda(periodo: str) -> list[str]:
+    """Los eventos de 'hoy' o 'mañana', una línea cada uno."""
+    eventos, _desde, _hasta = agenda.eventos_del_periodo(periodo)
+    return [
+        # Ancho fijo, para que "todo el día" no descuadre las horas.
+        f"  [acento]{(e['hora'] or 'todo el día'):<11}[/]  [texto]{e['titulo']}[/]"
+        for e in eventos
+    ]
+
+
+def resumen_del_dia(nombre: str = "") -> tuple[str, str]:
+    """(título, texto) de /morning: tiempo, agenda y recordatorios de hoy, y mañana."""
+    hoy = ahora()
+    partes = [_linea_tiempo(), ""]
+
+    partes.append("[titulo]Hoy en la agenda[/]")
+    agenda_hoy = _lineas_agenda("hoy")
+    if agenda_hoy:
+        partes += agenda_hoy
+    else:
+        partes.append("  [tenue]Nada apuntado.[/]")
+        siguiente = agenda.siguiente_evento_despues(hoy.date())
+        if siguiente:
+            partes.append(
+                f"  [tenue]Lo siguiente: {agenda.describir_evento(siguiente)}.[/]"
+            )
+
+    partes += ["", "[titulo]Recordatorios de hoy[/]"]
+    de_hoy = [(m, t) for m, t in reminders.pendientes() if m.date() == hoy.date()]
+    if de_hoy:
+        partes += [
+            f"  [acento]{m:%H:%M}{'':<6}[/]  [texto]{t}[/] [aviso]({_cuanto_falta(m)})[/]"
+            for m, t in de_hoy
+        ]
+    else:
+        partes.append("  [tenue]Ninguno.[/]")
+
+    manana = _lineas_agenda("mañana")
+    if manana:
+        partes += ["", "[titulo]Mañana[/]", *manana]
+
+    saludo = f"Buenos días, {nombre}" if nombre and hoy.hour < 14 else "Tu día"
+    fecha = f"{DIAS[hoy.weekday()]} {hoy.day} de {MESES[hoy.month - 1]}"
+    return f"☀ {saludo} · {fecha}", "\n".join(partes)
+
+
+@comando("/morning", "Tu día: el tiempo, la agenda y los recordatorios de hoy")
+def _morning(ctx: Contexto, _argumento: str) -> None:
+    nombre = ctx.config.get("usuario", {}).get("nombre", "")
+    with ctx.consola.pensando("preparando tu día…"):
+        titulo, texto = resumen_del_dia(nombre)
+    ctx.consola.mostrar(
+        Panel(
+            texto,
+            box=ROUNDED,
+            border_style=ctx.consola.colores["borde"],
+            title=f"[titulo]{titulo}[/]",
+            title_align="left",
+            padding=(1, 2),
+        )
+    )
