@@ -1,6 +1,7 @@
 """El cerebro de Echo: habla con el modelo de Ollama, recuerda la conversación
 y usa herramientas cuando las necesita."""
 
+import re
 from collections.abc import Callable, Iterator
 from contextlib import suppress
 
@@ -59,7 +60,7 @@ Cómo respondes:
 - Puedes usar markdown: negrita para lo importante, listas y tablas cuando
   ayuden a leer (varios eventos de la agenda, una comparación, pasos a seguir).
   Para una respuesta corta, texto normal sin títulos.
-- Emojis, como mucho uno y solo de vez en cuando.
+- Sin emojis.
 - Después de usar herramientas, di siempre en una frase qué has hecho o qué has
   encontrado (si fueron varias, todas). No respondas solo con una pregunta.
 - No termines cada respuesta con una pregunta u ofrecimiento: responde y ya está.
@@ -73,6 +74,20 @@ Cómo respondes:
 # Cuántas veces seguidas puede pedir herramientas el modelo en una sola respuesta.
 # Evita que se quede en bucle llamando herramientas sin parar.
 MAX_RONDAS_HERRAMIENTAS = 5
+
+# Emojis y pictogramas (caras, objetos, el tiempo, banderas...) y las piezas
+# invisibles que los combinan (U+FE0F, U+200D). Aunque la personalidad dice
+# que no los use, Qwen3 se los salta: los quita el código. No toca °, €, ·
+# ni flechas, y los iconos que pinta la consola (📎, ⏰) no pasan por aquí.
+# En r"..." los códigos los lee la expresión regular, y se ven tal cual en el
+# código. Se salta de \U00002713 a \U00002718: ✓ ✔ ✕ ✖ ✗ sí valen en una lista.
+EMOJIS = re.compile(
+    r"[\U0001F000-\U0001FAFF\U00002600-\U00002712\U00002719-\U000027BF\U00002B00-\U00002BFF\U00002300-\U000023FF\U0000FE0F\U0000200D]"
+)
+
+
+def _sin_emojis(texto: str) -> str:
+    return EMOJIS.sub("", texto)
 
 
 def _caracteres(mensajes: list) -> int:
@@ -219,8 +234,11 @@ class Cerebro:
                 )
                 for trozo in trozos:
                     if trozo.message.content:
-                        respuesta += trozo.message.content
-                        yield trozo.message.content
+                        # Sin emojis también en el historial: si ve los suyos
+                        # de antes, los sigue poniendo.
+                        texto_limpio = _sin_emojis(trozo.message.content)
+                        respuesta += texto_limpio
+                        yield texto_limpio
                     if trozo.message.tool_calls:
                         llamadas += trozo.message.tool_calls
 
