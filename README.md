@@ -4,12 +4,13 @@ Asistente personal para el ordenador que vive en la terminal, en español, inspi
 Funciona **100 % en local y gratis**: le escribes, entiende lo que quieres, usa herramientas
 (abrir programas, buscar en internet, el tiempo, la música, tu agenda...) y te responde.
 
-> **Estado:** en desarrollo. Fase 2 terminada (`v0.2.1`): chat por texto con herramientas.
-> Lo siguiente es la Fase 3: una consola bonita, con comandos propios y autocompletado con Tab.
+> **Estado:** las 6 fases del plan están terminadas (`v0.6.0`): chat por texto con
+> herramientas, consola con comandos `/`, archivos, documentos (RAG) y memoria. Ahora toca
+> usarlo en el día a día y pulir lo que falle antes de la `v1.0.0`.
 
 ## Qué sabe hacer
 
-Por ahora, por texto en la terminal:
+Todo por texto en la terminal:
 
 | Herramienta | Ejemplo |
 |---|---|
@@ -58,6 +59,7 @@ lo cierra a la fuerza. Nunca cierra el Explorador de Windows.
 
 Para ver qué herramienta usa Echo en cada respuesta, pon `mostrar_herramientas: true`
 en `config.local.yaml`.
+
 **Archivos:** Echo puede buscar, leer y listar archivos, pero **solo leer** y **solo** en las
 carpetas de `archivos.carpetas` (por defecto Documentos, Escritorio y Descargas; las encuentra
 aunque estén en OneDrive). Nunca entra en su propia carpeta (donde están `.env` y tus datos),
@@ -268,6 +270,7 @@ con Windows 11) o la terminal de VS Code.
 │   ├── consola.py           todo lo que se ve: temas, paneles, entrada con Tab e historial
 │   ├── teclas.py            atajos de edición como en Windows (Ctrl+flechas, Ctrl+Z...)
 │   ├── comandos.py          comandos con "/" (se añaden con @comando)
+│   ├── comandos_*.py        más comandos: /calendar, /save, /docs, /memory...
 │   ├── conversaciones.py    guardar, retomar y exportar conversaciones
 │   ├── documentos.py        RAG: indexar y buscar dentro de tus documentos
 │   ├── memory.py            memoria a largo plazo ("recuerda que...")
@@ -283,6 +286,42 @@ con Windows 11) o la terminal de VS Code.
 ├── .env.example             plantilla de secretos
 └── CHANGELOG.md             cambios por versión
 ```
+
+### Cómo añadir una herramienta nueva
+
+Una herramienta es una función de Python normal. El modelo no la ejecuta: lee su nombre,
+su docstring y sus parámetros, decide si la necesita y con qué valores, y Echo la ejecuta
+y le pasa el resultado.
+
+1. Crea un archivo en `echo/tools/`, por ejemplo `echo/tools/dados.py`:
+   ```python
+   """Herramienta para tirar dados."""
+
+   import random
+
+   from echo.tools import herramienta
+
+
+   @herramienta
+   def tirar_dado(caras: int = 6) -> str:
+       """Tira un dado y dice el resultado. Úsala cuando pidan tirar un dado.
+
+       Args:
+           caras: número de caras del dado (6 si no lo dicen).
+       """
+       return f"Ha salido un {random.randint(1, caras)}."
+   ```
+2. Añádelo a la lista de imports del final de `echo/tools/__init__.py` (así se registra).
+3. Reglas:
+   - La primera línea del docstring dice **qué hace y cuándo usarla**: es lo que lee el modelo.
+   - Los parámetros opcionales, **siempre con valor por defecto** (el modelo a veces no los manda).
+   - Devuelve siempre un texto, que el modelo usará para redactar la respuesta.
+   - Si hace algo peligroso (borrar, enviar...), añade `@requiere_confirmacion(lambda ...: "¿Pregunta?")`
+     debajo de `@herramienta`: sin un "sí" tuyo, no se ejecuta.
+4. Pruébalo: abre Echo, mira que sale en `/tools` y pídeselo ("tira un dado de 20").
+
+Cada herramienta ocupa sitio en la memoria de trabajo del modelo (`cerebro.contexto`):
+con las que hay ya va justo, así que mejor descripciones cortas.
 
 ## Fases
 
