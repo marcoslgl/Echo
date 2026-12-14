@@ -5,6 +5,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+### Corregido
+- El modelo colaba emojis en las respuestas aunque la personalidad se lo prohíbe: ahora el código los quita antes de enseñarlas y de guardarlas en el historial (deja ✓ ✗, °, € y flechas).
+
 ## [0.6.0] - 2026-11-06
 
 Fase 6: memoria y resumen diario. Es la última fase del plan: Echo recuerda lo
