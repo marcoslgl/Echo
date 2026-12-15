@@ -30,7 +30,7 @@ from rich.text import Text
 from rich.theme import Theme
 
 from echo import language
-from echo.config import RAIZ
+from echo.config import DATA
 from echo.keys import teclas_de_edicion
 from echo.language import t
 
@@ -38,14 +38,17 @@ from echo.language import t
 # (en inglés también vale "sí": así nadie dice que no sin querer).
 RESPUESTAS_SI = ("s", "si", "sí", "vale", "ok", "claro", "y", "yes", "yeah", "sure")
 
-ARCHIVO_HISTORIAL = RAIZ / "data" / "historial_consola.txt"
+ARCHIVO_HISTORIAL = DATA / "console_history.txt"
 
 # ---------------------------------------------------------------- temas de color
 # Cada tema es una paleta de colores en hexadecimal (#rrggbb).
 # acento y acento2 se usan para el logo (degradado de uno a otro).
+# Theme names up to v0.7 (still valid in config.local.yaml and /theme).
+OLD_THEMES = {"violeta": "violet", "cian": "cyan", "verde": "green", "sobrio": "plain"}
+
 TEMAS = {
     # Violeta y rosa (paleta Catppuccin Mocha)
-    "violeta": {
+    "violet": {
         "acento": "#cba6f7",
         "acento2": "#f5c2e7",
         "texto": "#cdd6f4",
@@ -57,7 +60,7 @@ TEMAS = {
         "error": "#f38ba8",
     },
     # Cian y ámbar, como el HUD de Jarvis
-    "cian": {
+    "cyan": {
         "acento": "#22d3ee",
         "acento2": "#fbbf24",
         "texto": "#e0f2fe",
@@ -69,7 +72,7 @@ TEMAS = {
         "error": "#f87171",
     },
     # Verde fósforo de terminal antigua
-    "verde": {
+    "green": {
         "acento": "#4ade80",
         "acento2": "#a3e635",
         "texto": "#d1fae5",
@@ -81,7 +84,7 @@ TEMAS = {
         "error": "#f87171",
     },
     # Grises con un solo acento azul
-    "sobrio": {
+    "plain": {
         "acento": "#60a5fa",
         "acento2": "#93c5fd",
         "texto": "#e5e7eb",
@@ -175,8 +178,8 @@ class Consola:
         completador: Completer | None = None,
         barra: Callable[[], str] | None = None,
     ):
-        ajustes = config.get("consola", {})
-        self.mostrar_herramientas = config.get("mostrar_herramientas", False)
+        ajustes = config.get("console", {})
+        self.mostrar_herramientas = config.get("show_tools", False)
         self.consola = Console(
             highlight=False
         )  # highlight: no colorear números sueltos
@@ -195,12 +198,13 @@ class Consola:
             bottom_toolbar=self._texto_barra if barra else None,
             refresh_interval=5,  # refrescar la barra (recordatorios) cada 5 s
         )
-        self.cambiar_tema(ajustes.get("tema", "violeta"))
+        self.cambiar_tema(ajustes.get("theme", "violet"))
 
     # ------------------------------------------------------------ tema
 
     def cambiar_tema(self, nombre: str) -> bool:
         """Aplica un tema de TEMAS. Devuelve False si no existe."""
+        nombre = OLD_THEMES.get(nombre, nombre)
         if nombre not in TEMAS:
             return False
         self.tema = nombre

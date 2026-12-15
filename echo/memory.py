@@ -20,10 +20,10 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from echo import documents
-from echo.config import RAIZ
+from echo.config import DATA
 from echo.dates import ahora, sin_tildes
 
-BASE = RAIZ / "data" / "memoria.sqlite"
+BASE = DATA / "memory.sqlite"
 # Hasta este número de recuerdos, se le pasan todos al modelo (unos 400 tokens).
 TODOS_HASTA = 12
 # Con más, solo los que más se parecen a mi mensaje, y como mucho estos.

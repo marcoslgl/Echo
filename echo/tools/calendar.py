@@ -18,7 +18,7 @@ from contextlib import suppress
 from datetime import date, datetime, timedelta
 
 from echo import google_calendar as google
-from echo.config import RAIZ, cargar_config
+from echo.config import DATA, load_config
 from echo.dates import (
     ahora,
     calcular_dia,
@@ -41,10 +41,10 @@ from echo.tools import (
 )
 from echo.tools.reminders import programar_aviso
 
-ARCHIVO = RAIZ / "data" / "agenda.json"
+ARCHIVO = DATA / "calendar.json"
 
 # Cuánto antes avisar de un evento con hora (si digo que sí). Se cambia en la config.
-MINUTOS_AVISO = cargar_config().get("agenda", {}).get("aviso_minutos_antes", 60)
+MINUTOS_AVISO = load_config().get("calendar", {}).get("reminder_minutes_before", 60)
 
 
 # ---------------------------------------------------------------- guardar y cargar

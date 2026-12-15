@@ -21,14 +21,14 @@ import spotipy
 from dotenv import load_dotenv
 from spotipy.oauth2 import SpotifyPKCE
 
-from echo.config import RAIZ
+from echo.config import DATA, ROOT
 from echo.tools import herramienta
 
-load_dotenv(RAIZ / ".env")  # mete las variables de .env en os.environ
+load_dotenv(ROOT / ".env")  # mete las variables de .env en os.environ
 
 # Tiene que coincidir con la "Redirect URI" de la app en Spotify for Developers.
 REDIRECT_URI = "http://127.0.0.1:8888/callback"
-ARCHIVO_PERMISO = RAIZ / "data" / "spotify_token.json"
+ARCHIVO_PERMISO = DATA / "spotify_token.json"
 
 # Permisos que pide Echo: ver y controlar la reproducción, y leer mis
 # playlists y mis "Me gusta". Nada de modificar mi cuenta.

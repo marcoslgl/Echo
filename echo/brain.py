@@ -168,11 +168,11 @@ class Cerebro:
         mostrar: Callable[[str, str], None] | None = None,
         notas: Callable[[str], tuple[str | None, tuple | None]] | None = None,
     ):
-        cerebro = config["cerebro"]
-        self.modelo = cerebro["modelo"]
-        self.historial_max = cerebro.get("historial_max", 20)
-        self.historial_caracteres = cerebro.get("historial_caracteres", 7000)
-        self.contexto = cerebro.get("contexto", 8192)
+        cerebro = config["brain"]
+        self.modelo = cerebro["model"]
+        self.historial_max = cerebro.get("history_max", 20)
+        self.historial_caracteres = cerebro.get("history_chars", 7000)
+        self.contexto = cerebro.get("context", 8192)
         self.cliente = Client(host=cerebro["host"])
 
         # Función opcional para avisar cuando se usa una herramienta
@@ -188,7 +188,7 @@ class Cerebro:
 
         # Si no hay nombre configurado, Echo se dirige a "el usuario" (o "the
         # user"): eso se decide en cada petición, según el idioma de ahora.
-        self.nombre_configurado = config.get("usuario", {}).get("nombre") or ""
+        self.nombre_configurado = config.get("user", {}).get("name") or ""
 
         # Función que da una nota para el modelo según mi mensaje: lo que
         # recuerdo de otras conversaciones que viene al caso (echo/memory.py;

@@ -13,10 +13,10 @@ import webbrowser
 from pathlib import Path
 from urllib.parse import urlparse
 
-from echo.config import cargar_config
+from echo.config import load_config
 from echo.tools import herramienta
 
-_CONFIG = cargar_config()
+_CONFIG = load_config()
 
 
 def _accesos_del_escritorio() -> dict[str, str]:
@@ -48,18 +48,15 @@ def _accesos_del_escritorio() -> dict[str, str]:
 # Primero el escritorio y después la configuración, para que si un nombre
 # está en los dos sitios gane lo que yo he puesto en la configuración.
 APLICACIONES = {}
-if _CONFIG.get("abrir_escritorio") and sys.platform == "win32":
+if _CONFIG.get("desktop_shortcuts") and sys.platform == "win32":
     APLICACIONES.update(_accesos_del_escritorio())
 APLICACIONES.update(
-    {
-        nombre.lower(): destino
-        for nombre, destino in _CONFIG.get("aplicaciones", {}).items()
-    }
+    {nombre.lower(): destino for nombre, destino in _CONFIG.get("apps", {}).items()}
 )
 
 # Navegador elegido para las webs. Si está en la lista blanca usamos su destino
 # ("chrome" -> chrome); si no, el nombre tal cual. Vacío = predeterminado del sistema.
-_navegador = (_CONFIG.get("navegador") or "").strip()
+_navegador = (_CONFIG.get("browser") or "").strip()
 NAVEGADOR = APLICACIONES.get(_navegador.lower(), _navegador)
 
 

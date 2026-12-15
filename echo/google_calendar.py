@@ -20,13 +20,13 @@ from datetime import date, datetime, time, timedelta
 
 from dotenv import load_dotenv
 
-from echo.config import RAIZ, cargar_config
+from echo.config import ROOT, load_config
 from echo.dates import hoy as dia_de_hoy
 
-load_dotenv(RAIZ / ".env")  # mete las variables de .env en os.environ
+load_dotenv(ROOT / ".env")  # mete las variables de .env en os.environ
 
-_CONFIG = cargar_config().get("google_calendar", {})
-CALENDARIO = _CONFIG.get("calendario") or "primary"
+_CONFIG = load_config().get("google_calendar", {})
+CALENDARIO = _CONFIG.get("calendar_id") or "primary"
 URL = os.environ.get("GOOGLE_SCRIPT_URL", "").strip()
 CLAVE = os.environ.get("GOOGLE_SCRIPT_CLAVE", "").strip()
 ESPERA = 15  # segundos como mucho por petición: sin internet, que no se cuelgue
@@ -41,7 +41,7 @@ class SinConexion(Exception):
 
 def activo() -> bool:
     """¿Está conectada la agenda con Google?"""
-    return bool(_CONFIG.get("activado")) and bool(URL) and bool(CLAVE)
+    return bool(_CONFIG.get("enabled")) and bool(URL) and bool(CLAVE)
 
 
 def _pedir(accion: str, **datos) -> dict:
@@ -149,7 +149,7 @@ def probar() -> None:
         print(f"No funciona: {error}")
         return
     print(f"Todo bien: {len(eventos)} eventos en los próximos 30 días.")
-    if not _CONFIG.get("activado"):
+    if not _CONFIG.get("enabled"):
         print(
             "Falta activarlo: pon 'google_calendar: activado: true' en config.local.yaml"
         )

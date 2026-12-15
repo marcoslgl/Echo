@@ -15,7 +15,7 @@ from rich.table import Table
 from rich.text import Text
 
 from echo.commands import Contexto, comando
-from echo.config import RAIZ
+from echo.config import DATA
 from echo.dates import DIAS, MESES, ahora
 from echo.tools import (
     calculator,
@@ -378,13 +378,13 @@ def resumen_del_dia(nombre: str = "") -> tuple[str, str]:
 
 
 # Qué día se enseñó el resumen por última vez (para no repetirlo al abrir Echo).
-ULTIMO_RESUMEN = RAIZ / "data" / "ultimo_morning.txt"
+ULTIMO_RESUMEN = DATA / "last_morning.txt"
 
 
 def toca_resumen(config: dict) -> bool:
     """¿Hay que enseñar /morning al abrir Echo? Por la mañana, una vez al día."""
     ajustes = config.get("morning", {})
-    if not ajustes.get("al_abrir", True) or ahora().hour >= ajustes.get("hasta", 13):
+    if not ajustes.get("on_open", True) or ahora().hour >= ajustes.get("until", 13):
         return False
     try:
         return (
@@ -401,7 +401,7 @@ def _morning(ctx: Contexto, _argumento: str) -> None:
     with suppress(OSError):
         ULTIMO_RESUMEN.parent.mkdir(exist_ok=True)
         ULTIMO_RESUMEN.write_text(ahora().date().isoformat(), encoding="utf-8")
-    nombre = ctx.config.get("usuario", {}).get("nombre", "")
+    nombre = ctx.config.get("user", {}).get("name", "")
     with ctx.consola.pensando("preparando tu día…"):
         titulo, texto = resumen_del_dia(nombre)
     ctx.consola.mostrar(

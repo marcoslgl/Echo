@@ -25,10 +25,10 @@ from pathlib import Path
 
 from ollama import Client
 
-from echo.config import RAIZ, cargar_config
+from echo.config import DATA, load_config
 from echo.tools import files
 
-BASE = RAIZ / "data" / "documentos.sqlite"
+BASE = DATA / "documents.sqlite"
 MODELO = "qwen3-embedding:0.6b"
 EXTENSIONES = {".pdf", ".docx", ".txt", ".md"}
 MAX_TAMANO = 30 * 1024 * 1024  # 30 MB: más es raro que sea un apunte
@@ -66,7 +66,7 @@ class Fragmento:
 def _cliente() -> Client:
     """Siempre el mismo cliente: abrir una conexión nueva a "localhost" en
     Windows tarda ~2 s (prueba antes IPv6, donde Ollama no escucha)."""
-    return Client(host=cargar_config()["cerebro"]["host"])
+    return Client(host=load_config()["brain"]["host"])
 
 
 def _conectar() -> sqlite3.Connection:
@@ -156,7 +156,7 @@ def documentos_en_disco() -> dict[Path, tuple[float, int]]:
     # unos datos de práctica tardaba 0,7 s en cada búsqueda.
     excluir = frozenset(
         str(nombre).strip().lower()
-        for nombre in cargar_config().get("documentos", {}).get("excluir") or []
+        for nombre in load_config().get("documents", {}).get("exclude") or []
     )
     encontrados = {}
     for carpeta in files.PERMITIDAS.values():

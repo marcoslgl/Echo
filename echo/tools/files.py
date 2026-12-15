@@ -20,7 +20,7 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
-from echo.config import RAIZ, cargar_config
+from echo.config import ROOT, load_config
 from echo.dates import sin_tildes
 from echo.tools import herramienta
 
@@ -39,6 +39,12 @@ CARPETAS_DE_WINDOWS = {
     "escritorio": ("Escritorio", "{B4BFCC3A-DB2C-424C-B029-7FE99A87C641}", "Desktop"),
     "documentos": ("Documentos", "{FDD39AD0-238F-46AF-ADB4-6C85480369C7}", "Documents"),
     "descargas": ("Descargas", "{374DE290-123F-4565-9164-39C4925E467B}", "Downloads"),
+}
+# English names (the ones in config.yaml); the Spanish ones are still valid.
+CARPETAS_DE_WINDOWS |= {
+    "desktop": CARPETAS_DE_WINDOWS["escritorio"],
+    "documents": CARPETAS_DE_WINDOWS["documentos"],
+    "downloads": CARPETAS_DE_WINDOWS["descargas"],
 }
 
 # Nunca se entra en estas carpetas ni se leen estos archivos.
@@ -107,7 +113,7 @@ def _carpeta_de_windows(guid: str) -> Path | None:
 
 def _carpetas_permitidas() -> dict[str, Path]:
     """{"Escritorio": Path(...), ...} según archivos.carpetas de la configuración."""
-    nombres = cargar_config().get("archivos", {}).get("carpetas") or []
+    nombres = load_config().get("files", {}).get("folders") or []
     carpetas = {}
     for nombre in nombres:
         clave = sin_tildes(str(nombre).strip().lower())
@@ -135,7 +141,7 @@ def permitido(ruta: Path) -> bool:
     base = next((c for c in PERMITIDAS.values() if _dentro_de(ruta, c)), None)
     if base is None:
         return False  # fuera de las carpetas permitidas
-    if _dentro_de(ruta, RAIZ.resolve()):
+    if _dentro_de(ruta, ROOT.resolve()):
         return False  # la carpeta de Echo: secretos y datos personales
     # Solo se mira lo que hay por debajo de la carpeta permitida (si no, una
     # carpeta permitida que viviera dentro de "AppData" quedaría bloqueada).

@@ -13,11 +13,11 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from echo.config import RAIZ
+from echo.config import DATA
 from echo.dates import ahora, sin_tildes
 from echo.tools.files import CARPETAS_DE_WINDOWS, _carpeta_de_windows
 
-CARPETA = RAIZ / "data" / "conversaciones"
+CARPETA = DATA / "conversations"
 
 # Lo que adjuntos.py pega al mensaje por cada @archivo.
 ADJUNTO = re.compile(

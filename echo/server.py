@@ -15,7 +15,7 @@ from urllib.parse import urlparse
 import httpx  # viene con la librería ollama
 import psutil
 
-from echo.config import RAIZ
+from echo.config import LOGS
 
 # Cuánto esperar como mucho a que Ollama esté listo tras abrirlo.
 ESPERA_MAXIMA = 60  # segundos
@@ -67,7 +67,7 @@ def abrir(host: str) -> subprocess.Popen | None:
         return None
 
     # Lo que escribe Ollama va a logs/ollama.log (por si hay que mirar algo).
-    registro = RAIZ / "logs" / "ollama.log"
+    registro = LOGS / "ollama.log"
     registro.parent.mkdir(exist_ok=True)
     with registro.open("a", encoding="utf-8") as salida:
         return subprocess.Popen(

@@ -165,7 +165,7 @@ def _export(ctx: Contexto, argumento: str) -> None:
     if not conversations.turnos(mensajes):
         ctx.consola.info("Todavía no hay nada que exportar.")
         return
-    usuario = ctx.config.get("usuario", {}).get("nombre", "")
+    usuario = ctx.config.get("user", {}).get("nombre", "")
     try:
         archivo = conversations.exportar(titulo, mensajes, usuario)
     except OSError as error:

@@ -12,7 +12,7 @@ import urllib.request
 from datetime import date
 from functools import cache
 
-from echo.config import cargar_config
+from echo.config import load_config
 from echo.dates import DIAS, MESES
 from echo.tools import herramienta
 
@@ -20,7 +20,7 @@ URL_GEOCODIFICAR = "https://geocoding-api.open-meteo.com/v1/search"
 URL_PRONOSTICO = "https://api.open-meteo.com/v1/forecast"
 
 # Ciudad por defecto: la de config.local.yaml.
-CIUDAD_POR_DEFECTO = (cargar_config().get("ubicacion", {}).get("ciudad") or "").strip()
+CIUDAD_POR_DEFECTO = (load_config().get("location", {}).get("city") or "").strip()
 
 # Códigos del tiempo de la OMM que usa Open-Meteo, traducidos a texto.
 # https://open-meteo.com/en/docs (sección "WMO Weather interpretation codes")

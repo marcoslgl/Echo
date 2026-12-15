@@ -10,11 +10,11 @@
 import json
 from datetime import date
 
-from echo.config import RAIZ
+from echo.config import DATA
 from echo.dates import hoy, nombre_dia, sin_tildes
 from echo.tools import herramienta, requiere_confirmacion
 
-ARCHIVO = RAIZ / "data" / "notas.json"
+ARCHIVO = DATA / "notes.json"
 
 # Cada nota: {"id": 1, "titulo": "Lista de la compra", "lineas": ["leche", "pan"],
 #             "creada": "2026-10-02", "modificada": "2026-10-02"}

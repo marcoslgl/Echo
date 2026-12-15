@@ -14,7 +14,7 @@ import threading
 from collections.abc import Callable
 from datetime import datetime, timedelta
 
-from echo.config import RAIZ
+from echo.config import DATA
 from echo.dates import (
     ahora,
     calcular_dia,
@@ -34,7 +34,7 @@ from echo.tools import (
     preguntar_al_usuario,
 )
 
-ARCHIVO = RAIZ / "data" / "recordatorios.json"
+ARCHIVO = DATA / "reminders.json"
 
 # Lista de recordatorios: {"id": 1, "texto": "...", "cuando": "2026-10-03T10:00:00"}
 # El candado (Lock) evita que el hilo de avisos y el chat la toquen a la vez.

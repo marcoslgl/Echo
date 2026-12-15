@@ -16,7 +16,7 @@ from echo import documents, language, memory, server
 from echo.attachments import CompletadorArchivos, ErrorAdjunto, expandir
 from echo.brain import Cerebro
 from echo.commands import CompletadorComandos, Contexto, ejecutar_comando
-from echo.config import RAIZ, cargar_config
+from echo.config import LOGS, load_config
 from echo.console import Consola
 from echo.dates import ahora
 from echo.direct_commands import toca_resumen
@@ -30,7 +30,7 @@ from echo.tools.system import fecha_de_hoy
 def registrar_error(texto: str) -> None:
     """Guarda el error completo en logs/errores.log (no se sube a git) para
     poder ver qué pasó aunque la ventana ya no esté."""
-    archivo = RAIZ / "logs" / "errores.log"
+    archivo = LOGS / "errors.log"
     archivo.parent.mkdir(exist_ok=True)
     with archivo.open("a", encoding="utf-8") as f:
         f.write(f"\n=== {ahora():%Y-%m-%d %H:%M:%S} · al escribir: {texto}\n")
@@ -50,8 +50,8 @@ def saludo(nombre: str) -> str:
 
 
 def main() -> None:
-    config = cargar_config()
-    modelo = config["cerebro"]["modelo"]
+    config = load_config()
+    modelo = config["brain"]["model"]
 
     # Cómo va Ollama: "" (listo), "cargando…" o "sin Ollama". Lo cambia el
     # hilo de preparar() y lo enseña la barra.
@@ -94,14 +94,14 @@ def main() -> None:
     # cada pocos minutos, en segundo plano (sin internet, sigue con la copia local).
     iniciar_sincronizacion()
 
-    nombre = config.get("usuario", {}).get("nombre", "")
+    nombre = config.get("user", {}).get("nombre", "")
     consola.bienvenida(
         modelo, saludo(nombre), f"{fecha_de_hoy()} · {resumen_pendientes()}"
     )
 
     # Si Ollama está cerrado, lo abrimos (y al salir lo cerramos). Si ya
     # estaba abierto, ollama_propio se queda en None y no lo tocamos.
-    host = config["cerebro"]["host"]
+    host = config["brain"]["host"]
     ollama_propio = None
     if not server.abierto(host):
         ollama_propio = server.abrir(host)

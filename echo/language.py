@@ -8,11 +8,11 @@
   pregunta actual() cada vez, en vez de guardárselo al arrancar.
 """
 
-from echo.config import RAIZ
+from echo.config import DATA
 from echo.dates import sin_tildes
 from echo.texts import en, es
 
-ARCHIVO = RAIZ / "data" / "idioma.txt"
+ARCHIVO = DATA / "language.txt"
 POR_DEFECTO = "es"
 
 # Código -> nombre del idioma escrito en ese idioma (para elegirlo).

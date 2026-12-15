@@ -5,7 +5,7 @@ ejecuta el código directamente, así que son instantáneos y siempre exactos.
 
 Cómo añadir un comando: una función con el decorador @comando, que recibe el
 Contexto (consola, cerebro y configuración) y el texto que va detrás del
-comando ("/theme verde" -> "verde"). Si devuelve True, Echo se cierra.
+comando ("/theme green" -> "green"). Si devuelve True, Echo se cierra.
 """
 
 import difflib
@@ -125,7 +125,7 @@ class CompletadorComandos(Completer):
                         display_meta=cmd.descripcion,
                     )
             return
-        # Completar el argumento ("/theme v" -> "violeta").
+        # Completar el argumento ("/theme v" -> "violet").
         nombre, _, argumento = texto.partition(" ")
         cmd = COMANDOS.get(nombre.lower())
         if cmd:
