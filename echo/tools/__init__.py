@@ -204,6 +204,7 @@ def ejecutar(
 # Importamos cada archivo de herramientas para que se registren.
 # Van al final porque esos archivos usan el decorador definido arriba.
 from echo.tools import (  # noqa: F401
+    abrir_archivo,
     agenda,
     apps,
     archivos,

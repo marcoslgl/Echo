@@ -31,6 +31,7 @@ Por ahora, por texto en la terminal:
 | Volumen | "Sube el volumen", "Ponlo al 30 %", "Silencia el ordenador", "Activa el sonido" |
 | Calculadora | "¿Cuánto es el 21 % de 1250?", "Si cobro 1837,50 al mes, ¿cuánto es al año?" (la cuenta la hace el código, exacta) |
 | Archivos | "¿Dónde tengo los apuntes de física?", "¿Qué pone en la factura de la luz?", "Resúmeme mi ensayo", "¿Qué hay en Descargas?" (solo lectura; texto, código, PDF y Word) |
+| Abrir archivos | "Ábreme la práctica 6", "Abre la carpeta de Big Data" (con su programa de siempre; solo documentos, imágenes, audio, vídeo y carpetas: nunca nada que se pueda ejecutar) |
 | Memoria | "Recuerda que prefiero las respuestas cortas", "¿Qué sabes de mí?", "Olvida lo del pádel" (lo usa en otras conversaciones; si corriges algo que ya recordaba, te pregunta antes de cambiarlo, y olvidar pide confirmación) |
 | Tus documentos | "¿Qué comandos de HDFS vimos en la clase 5?", "Según mi guía, ¿cómo conecto Compass a Atlas?", "¿Qué horario tengo los jueves?" (busca dentro de tus PDF, Word, `.txt` y `.md` y te dice de qué archivo lo saca) |
 | Portapapeles | "¿Qué tengo copiado?", "Resume lo que tengo copiado", "Tradúceme al inglés lo que he copiado", "Cópiame ese resumen" (solo lo lee o lo cambia cuando se lo pides, y lo que lee te lo enseña tal cual en un panel) |
