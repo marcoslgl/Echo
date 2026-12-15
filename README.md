@@ -1,185 +1,189 @@
 # Echo
 
-Asistente personal para el ordenador que vive en la terminal, en español, inspirado en Jarvis.
-Funciona **100 % en local y gratis**: le escribes, entiende lo que quieres, usa herramientas
-(abrir programas, buscar en internet, el tiempo, la música, tu agenda...) y te responde.
+*[Leer en español](README.es.md)*
 
-> **Estado:** las 6 fases del plan están terminadas (`v0.6.0`): chat por texto con
-> herramientas, consola con comandos `/`, archivos, documentos (RAG) y memoria. Ahora toca
-> usarlo en el día a día y pulir lo que falle antes de la `v1.0.0`.
+A personal assistant for your computer that lives in the terminal, in **English or Spanish**,
+inspired by Jarvis. It runs **100 % locally and for free**: you write to it, it understands
+what you want, uses tools (opening programs, searching the internet, the weather, music,
+your calendar...) and answers you.
 
-## Qué sabe hacer
+> **Status:** phases 0 to 6 are done (`v0.6.0`): text chat with tools, a console with `/`
+> commands, files, documents (RAG) and memory. Phase 7, a bilingual Echo, is almost
+> finished. Next: using it every day and polishing what fails before `v1.0.0`.
 
-Todo por texto en la terminal:
+## What it can do
 
-| Herramienta | Ejemplo |
+Everything by text in the terminal:
+
+| Tool | Example |
 |---|---|
-| Fecha y hora | "¿Qué hora es?", "¿Qué día es hoy?" |
-| Estado del ordenador | "¿Cómo va el ordenador?", "¿Cuánta batería me queda?" |
-| Abrir programas | "Abre la calculadora", "Abre Steam" (lista `aplicaciones` + accesos directos del escritorio) |
-| Cerrar programas | "Cierra Discord" (como pulsar la X; si no se cierra, te pregunta si forzarlo) |
-| Abrir webs | "Abre youtube" (solo direcciones http/https) |
-| Buscar en internet | "¿Quién ganó el último Mundial?", "¿Cuánto mide la torre Eiffel?" |
-| Noticias | "¿Qué noticias hay sobre inteligencia artificial?" |
-| El tiempo | "¿Qué tiempo hace?", "¿Va a llover mañana?", "¿Qué tiempo hará el lunes en Barcelona?" |
-| Música | "Pon música", "Pausa", "Siguiente canción", "Vuelve a la anterior", "Activa el aleatorio", "Repite esta canción" (Spotify, YouTube...) |
-| Qué suena | "¿Qué canción es esta?" |
-| Temporizadores | "Pon un temporizador de 10 minutos para la pasta" |
-| Recordatorios | "Recuérdame mañana a las 10 llamar al médico", "¿Qué recordatorios tengo?", "Borra el del médico" o "quita todos los temporizadores" (pide confirmación) |
-| Agenda | "Apunta que tengo examen de física el 15 de octubre a las 9", "El viernes 16 tengo cita en el alergólogo", "¿Qué tengo esta semana?", "¿Cuándo es el examen?", "Borra los exámenes", "Quita todo lo del 16" (pide confirmación; si hay una cita repetida, borra la copia) |
-| Notas | "Apunta que el wifi de los abuelos es…", "Añade queso a la lista de la compra", "Quita la leche de la lista", "Borra la nota del wifi" |
-| Spotify | "Pon Scarface de James Gabarres", "Pon música de Camin", "Pon mi playlist de gym", "Pon mis me gusta", "Añade Santo a la cola" (necesita configurarlo, ver abajo) |
-| Volumen | "Sube el volumen", "Ponlo al 30 %", "Silencia el ordenador", "Activa el sonido" |
-| Calculadora | "¿Cuánto es el 21 % de 1250?", "Si cobro 1837,50 al mes, ¿cuánto es al año?" (la cuenta la hace el código, exacta) |
-| Archivos | "¿Dónde tengo los apuntes de física?", "¿Qué pone en la factura de la luz?", "Resúmeme mi ensayo", "¿Qué hay en Descargas?" (solo lectura; texto, código, PDF y Word) |
-| Abrir archivos | "Ábreme la práctica 6", "Abre la carpeta de Big Data" (con su programa de siempre; solo documentos, imágenes, audio, vídeo y carpetas: nunca nada que se pueda ejecutar) |
-| Memoria | "Recuerda que prefiero las respuestas cortas", "¿Qué sabes de mí?", "Olvida lo del pádel" (lo usa en otras conversaciones; si corriges algo que ya recordaba, te pregunta antes de cambiarlo, y olvidar pide confirmación) |
-| Tus documentos | "¿Qué comandos de HDFS vimos en la clase 5?", "Según mi guía, ¿cómo conecto Compass a Atlas?", "¿Qué horario tengo los jueves?" (busca dentro de tus PDF, Word, `.txt` y `.md` y te dice de qué archivo lo saca) |
-| Portapapeles | "¿Qué tengo copiado?", "Resume lo que tengo copiado", "Tradúceme al inglés lo que he copiado", "Cópiame ese resumen" (solo lo lee o lo cambia cuando se lo pides, y lo que lee te lo enseña tal cual en un panel) |
-| Conversiones | "Convierte 5 millas a km", "¿100 °F en celsius?", "¿Cuántos euros son 30 dólares?" (unidades y monedas) |
-| Apagar Echo | "Apágate", "Cierra Echo" (pide confirmación y se despide) |
+| Date and time | "What time is it?", "What day is it today?" |
+| Computer status | "How's the computer doing?", "How much battery is left?" |
+| Open programs | "Open the calculator", "Open Steam" (the `apps` list + desktop shortcuts) |
+| Close programs | "Close Discord" (like pressing the X; if it doesn't close, it asks whether to force it) |
+| Open websites | "Open youtube" (only http/https addresses) |
+| Search the internet | "Who won the last World Cup?", "How tall is the Eiffel Tower?" |
+| News | "What's the news on artificial intelligence?" |
+| Weather | "What's the weather like?", "Will it rain tomorrow?", "What will the weather be on Monday in Barcelona?" |
+| Music | "Put some music on", "Pause", "Next song", "Go back", "Turn shuffle on", "Repeat this song" (Spotify, YouTube...) |
+| What's playing | "What song is this?" |
+| Timers | "Set a 10 minute timer for the pasta" |
+| Reminders | "Remind me tomorrow at 10 to call the doctor", "What reminders do I have?", "Delete the doctor one" or "remove all the timers" (asks for confirmation) |
+| Calendar | "I have a physics exam on October 15th at 9", "On Friday the 16th I have the allergist", "What do I have this week?", "When is the exam?", "Delete the exams", "Remove everything on the 16th" (asks for confirmation; if an event is repeated, it deletes the copy) |
+| Notes | "Write down that the grandparents' wifi is…", "Add cheese to the shopping list", "Take the milk off the list", "Delete the wifi note" |
+| Spotify | "Play Scarface by James Gabarres", "Play some Camin", "Play my gym playlist", "Play my liked songs", "Add Santo to the queue" (needs setting up, see below) |
+| Volume | "Turn the volume up", "Set it to 30 %", "Mute the computer", "Unmute" |
+| Calculator | "What's 21 % of 1250?", "If I earn 1837.50 a month, how much is that a year?" (the code does the maths, exactly) |
+| Files | "Where are my physics notes?", "What does the electricity bill say?", "Summarise my essay", "What's in Downloads?" (read only; text, code, PDF and Word) |
+| Open files | "Open assignment 6", "Open the Big Data folder" (with their usual program; only documents, images, audio, video and folders: never anything that can run) |
+| Memory | "Remember that I prefer short answers", "What do you know about me?", "Forget about padel" (used in other conversations; if you correct something it remembered, it asks before changing it, and forgetting asks for confirmation) |
+| Your documents | "Which HDFS commands did we see in class 5?", "According to my guide, how do I connect Compass to Atlas?", "What's my Thursday timetable?" (searches inside your PDF, Word, `.txt` and `.md` files and says which file it comes from) |
+| Clipboard | "What have I copied?", "Summarise what I copied", "Translate what I copied into Spanish", "Copy that summary" (it only reads or changes it when you ask, and what it reads is shown as it is in a panel) |
+| Conversions | "Convert 5 miles to km", "100 °F in celsius?", "How many euros are 30 dollars?" (units and currencies) |
+| Language | "Switch to Spanish", "Cambia el idioma a inglés" |
+| Shut down Echo | "Shut down", "Close Echo" (asks for confirmation and says goodbye) |
 
-Además recuerda lo dicho durante la sesión y sabe la fecha de hoy.
+It also remembers what was said during the session and knows today's date.
 
-Los recordatorios se guardan en `data/recordatorios.json` (no se sube a git) y sobreviven
-aunque cierres Echo: si tocaba avisar con Echo cerrado, te avisa al abrirlo. El aviso sale
-en el chat, con un sonido y con una notificación de Windows.
+Reminders are stored in `data/reminders.json` (never committed) and survive closing Echo:
+if an alert was due while Echo was closed, it alerts you when it opens. The alert shows up
+in the chat, with a sound and a Windows notification.
 
-La agenda se guarda en `data/agenda.json` (no se sube a git). A diferencia de un recordatorio,
-un evento no avisa por sí solo: se consulta. Si preguntas sin decir cuándo ("¿qué tengo en la agenda?"),
-mira los próximos 7 días y, si están libres, te dice cuál es lo siguiente. Al apuntar uno con hora, Echo pregunta si
-quieres un aviso antes (`agenda.aviso_minutos_antes` en la configuración, 60 por defecto).
+The calendar is stored in `data/calendar.json` (never committed). Unlike a reminder, an
+event doesn't alert by itself: you check it. If you ask without saying when ("what's on my
+calendar?"), it looks at the next 7 days and, if they're free, tells you what comes next.
+When you add one with a time, Echo asks whether you want an alert before
+(`calendar.reminder_minutes_before` in the settings, 60 by default).
 
-Las notas se guardan en `data/notas.json` (no se sube a git), **en texto normal, sin cifrar**:
-mejor no apuntar contraseñas importantes. Quitar algo de una nota o borrarla pide confirmación.
+Notes are stored in `data/notes.json` (never committed), **in plain text, not encrypted**:
+better not to write down important passwords. Removing something from a note or deleting
+it asks for confirmation.
 
-**Acciones peligrosas:** Echo pregunta `(s/n)` y solo sigue si respondes que sí.
-Al cerrar un programa, primero lo intenta por las buenas sin preguntar (si hay algo
-sin guardar, el propio programa te lo pregunta). Solo si no se cierra te pregunta si
-lo cierra a la fuerza. Nunca cierra el Explorador de Windows.
+**Dangerous actions:** Echo asks `(y/n)` and only goes on if you say yes. When closing a
+program, it first tries nicely without asking (if something is unsaved, the program itself
+asks you). Only if it doesn't close does it ask whether to force it. It never closes the
+Windows Explorer.
 
-Para ver qué herramienta usa Echo en cada respuesta, pon `mostrar_herramientas: true`
-en `config.local.yaml`.
+To see which tool Echo uses in each answer, set `show_tools: true` in `config.local.yaml`.
 
-**Archivos:** Echo puede buscar, leer y listar archivos, pero **solo leer** y **solo** en las
-carpetas de `archivos.carpetas` (por defecto Documentos, Escritorio y Descargas; las encuentra
-aunque estén en OneDrive). Nunca entra en su propia carpeta (donde están `.env` y tus datos),
-ni en carpetas como `.ssh` o `.git`, ni lee archivos de claves. Los archivos largos se leen
-por partes: si te resume solo el principio, te lo dice, y puedes pedirle la parte siguiente.
-Lo que lee se queda en tu ordenador: el modelo es local.
+**Files:** Echo can search, read and list files, but **only read**, and **only** in the
+folders of `files.folders` (by default Documents, Desktop and Downloads; it finds them even
+if they're in OneDrive). It never goes into its own folder (where `.env` and your data are),
+nor into folders like `.ssh` or `.git`, nor reads key files. Long files are read in parts:
+if it summarises only the beginning, it says so, and you can ask for the next part. What it
+reads stays on your computer: the model is local.
 
-Los cambios de moneda usan [Frankfurter](https://frankfurter.dev/) (tipos del Banco Central
-Europeo, gratis y sin clave; solo se envían los códigos de las monedas).
-Las búsquedas usan DuckDuckGo y el tiempo usa [Open-Meteo](https://open-meteo.com/):
-los dos son gratis y sin API key, pero necesitan conexión a internet. Si no dices
-ciudad, Echo usa `ubicacion.ciudad` de tu `config.local.yaml`.
+Currency rates use [Frankfurter](https://frankfurter.dev/) (European Central Bank rates,
+free and without a key; only the currency codes are sent). Searches use DuckDuckGo and the
+weather uses [Open-Meteo](https://open-meteo.com/): both are free and without an API key, but
+need an internet connection. If you don't say a city, Echo uses `location.city` from your
+`config.local.yaml`.
 
-### Spotify (opcional, necesita Premium)
+### Spotify (optional, needs Premium)
 
-Para que Echo ponga canciones, artistas, álbumes o playlists concretos usa la API
-oficial de Spotify. Pausar, pasar de canción o el volumen funcionan sin esto.
+To play specific songs, artists, albums or playlists, Echo uses Spotify's official API.
+Pausing, skipping songs or the volume work without this.
 
-1. Entra en <https://developer.spotify.com/dashboard> con tu cuenta Premium y pulsa
-   **Create app**. Redirect URI: `http://127.0.0.1:8888/callback` (con `127.0.0.1`,
-   Spotify no admite `localhost`). API: **Web API**.
-2. Copia el **Client ID** (el *Client Secret* no hace falta) y ponlo en `.env`:
+1. Go to <https://developer.spotify.com/dashboard> with your Premium account and click
+   **Create app**. Redirect URI: `http://127.0.0.1:8888/callback` (with `127.0.0.1`:
+   Spotify doesn't accept `localhost`). API: **Web API**.
+2. Copy the **Client ID** (the *Client Secret* isn't needed) and put it in `.env`:
    `SPOTIFY_CLIENT_ID=...`
-3. La primera vez que pidas algo, se abrirá el navegador para dar permiso a Echo. El
-   permiso se guarda en `data/spotify_token.json` y se renueva solo.
+3. The first time you ask for something, the browser opens to give Echo permission. The
+   permission is stored in `data/spotify_token.json` and renews itself.
 
-Límites del modo desarrollo de Spotify: la cuenta dueña de la app debe ser Premium y
-como mucho 5 usuarios. **Privacidad:** las búsquedas y órdenes de Spotify salen a sus
-servidores. Si la música no sale en este ordenador, abre Spotify y repítelo.
+Limits of Spotify's development mode: the app's owner account must be Premium, and at most
+5 users. **Privacy:** Spotify searches and orders go to its servers. If the music doesn't
+play on this computer, open Spotify and say it again.
 
-### Google Calendar (opcional)
+### Google Calendar (optional)
 
-La agenda de Echo se puede sincronizar con tu Google Calendar **en los dos sentidos**:
-lo que apuntas o borras en Echo pasa a Google, y lo que añades desde el móvil o la web
-sale en Echo. Es gratis, sin tarjeta y sin Google Cloud: Echo habla con un pequeño
-programa de **Google Apps Script** que vive en tu cuenta. Se instala una vez (unos 5 minutos)
-y el permiso no caduca.
+Echo's calendar can be synced with your Google Calendar **both ways**: what you add or
+delete in Echo goes to Google, and what you add from your phone or the web shows up in Echo.
+It's free, without a card and without Google Cloud: Echo talks to a small **Google Apps
+Script** program that lives in your account. It's set up once (about 5 minutes) and the
+permission doesn't expire.
 
-1. Entra en <https://script.google.com> con tu cuenta de Google y pulsa **Nuevo proyecto**.
-   Llámalo "Echo".
-2. Borra lo que trae y pega el contenido de [`extras/google_calendar.gs`](extras/google_calendar.gs).
-   Guarda (💾).
-3. A la izquierda, en **Servicios → +**, añade **Google Calendar API**.
-4. En **Configuración del proyecto** (⚙) → **Propiedades del script → Añadir propiedad**:
-   nombre `CLAVE` y como valor una clave secreta larga (por ejemplo, la que generes con
+1. Go to <https://script.google.com> with your Google account and click **New project**.
+   Name it "Echo".
+2. Delete what's there and paste the contents of [`extras/google_calendar.gs`](extras/google_calendar.gs).
+   Save (💾).
+3. On the left, in **Services → +**, add the **Google Calendar API**.
+4. In **Project Settings** (⚙) → **Script Properties → Add script property**: name `CLAVE`
+   and as the value a long secret key (for example, one generated with
    `python -c "import secrets; print(secrets.token_urlsafe(32))"`).
-5. Arriba a la derecha, **Implementar → Nueva implementación**: tipo **Aplicación web**,
-   *Ejecutar como*: **Yo**; *Quién tiene acceso*: **Cualquier usuario**. Pulsa **Implementar**
-   y da el permiso a tu calendario (si Google avisa de que la app no está verificada:
-   **Configuración avanzada → Ir a Echo**). Copia la **URL de la aplicación web**.
-6. En tu `.env`:
+5. Top right, **Deploy → New deployment**: type **Web app**, *Execute as*: **Me**; *Who has
+   access*: **Anyone**. Click **Deploy** and allow access to your calendar (if Google warns
+   that the app isn't verified: **Advanced → Go to Echo**). Copy the **Web app URL**.
+6. In your `.env`:
    ```
    GOOGLE_SCRIPT_URL=https://script.google.com/macros/s/.../exec
-   GOOGLE_SCRIPT_CLAVE=la-misma-clave-del-paso-4
+   GOOGLE_SCRIPT_KEY=the-same-key-as-in-step-4
    ```
-7. Actívalo en `config.local.yaml` y prueba la conexión:
+   (Up to v0.6 it was called `GOOGLE_SCRIPT_CLAVE`: that name still works.)
+7. Enable it in `config.local.yaml` and test the connection:
    ```yaml
    google_calendar:
-     activado: true
+     enabled: true
    ```
    ```powershell
    .venv\Scripts\python.exe -m echo.google_calendar
    ```
 
-"Cualquier usuario" significa que la dirección se puede llamar sin iniciar sesión, pero el
-script no hace nada sin la clave: guarda la URL y la clave como una contraseña. Si cambias
-el script, vuelve a implementarlo (**Gestionar implementaciones → editar → Nueva versión**)
-para que la URL use la versión nueva.
+"Anyone" means the address can be called without signing in, but the script does nothing
+without the key: keep the URL and the key like a password. If you change the script, deploy
+it again (**Manage deployments → edit → New version**) so the URL uses the new version.
 
-Cómo funciona: `data/agenda.json` pasa a ser una copia local de tu calendario (de hace
-2 meses a dentro de un año), que Echo pone al día al abrirse, cada 5 minutos y antes de
-cada consulta. Sin internet sigue funcionando con la copia: lo que apuntes se sube en
-cuanto vuelva la conexión, y borrar no se hace hasta que pueda borrarlo también en Google
-(siempre con confirmación). Los eventos con hora se crean de 1 hora. La primera vez se
-suben los eventos que ya tuvieras en Echo y no hayan pasado. **Privacidad:** tus eventos
-se guardan en Google.
+How it works: `data/calendar.json` becomes a local copy of your calendar (from 2 months ago
+to a year from now), which Echo updates when it opens, every 5 minutes and before every
+check. Without internet it keeps working with the copy: what you add is uploaded as soon as
+the connection is back, and deleting isn't done until it can also be deleted in Google
+(always with confirmation). Events with a time are created 1 hour long. The first time,
+the events you already had in Echo that haven't passed are uploaded. **Privacy:** your
+events are stored in Google.
 
-### Programas y navegador
+### Programs and browser
 
-Echo solo abre programas de su lista blanca, que se forma con:
+Echo only opens programs on its allow list, made of:
 
-- Los **accesos directos del escritorio** (`.lnk` y `.url`, el tuyo y el público), con el
-  nombre del archivo: `Balatro.url` → "balatro". Se desactiva con `abrir_escritorio: false`.
-- La lista `aplicaciones` de la configuración. Si un nombre está en los dos sitios, gana esta.
+- The **desktop shortcuts** (`.lnk` and `.url`, yours and the public ones), with the file's
+  name: `Balatro.url` → "balatro". Turned off with `desktop_shortcuts: false`.
+- The `apps` list of the settings. If a name is in both places, this one wins.
 
-Para añadir los tuyos, ponlos en `config.local.yaml` (se suman a los de `config.yaml`).
-Los cambios se aplican al reiniciar Echo.
+To add yours, put them in `config.local.yaml` (they're added to those of `config.yaml`).
+Changes apply when Echo restarts.
 
 ```yaml
-aplicaciones:
-  chrome: chrome              # nombre con el que lo pides: programa a abrir
-  discord: "discord:"         # también vale un protocolo
-navegador: chrome             # navegador para las webs (vacío = el del sistema)
+apps:
+  chrome: chrome              # the name you ask for: the program to open
+  discord: "discord:"         # a protocol works too
+browser: chrome               # browser for websites (empty = the system's)
 ```
 
-## Requisitos
+## Requirements
 
-| | Mínimo | Recomendado |
+| | Minimum | Recommended |
 |---|---|---|
-| Sistema | Windows, macOS o Linux | — |
-| RAM | 8 GB (con `qwen3:4b`) | 16 GB o más (con `qwen3:8b`) |
-| Tarjeta gráfica | No obligatoria | NVIDIA con 8 GB de VRAM o más |
-| Python | 3.11 o 3.12 | 3.12 |
-| Otros | [Ollama](https://ollama.com/download), git | — |
+| System | Windows, macOS or Linux | — |
+| RAM | 8 GB (with `qwen3:4b`) | 16 GB or more (with `qwen3:8b`) |
+| Graphics card | Not required | NVIDIA with 8 GB of VRAM or more |
+| Python | 3.11 or 3.12 | 3.12 |
+| Others | [Ollama](https://ollama.com/download), git | — |
 
-## Instalación
+## Installation
 
-> **¿Es tu primera vez, o no tienes Python, Git ni Ollama?** Sigue la guía paso a paso
-> [INSTALACION.md](INSTALACION.md). Aquí va la versión corta.
+> **Is it your first time, or don't you have Python, Git or Ollama?** Follow the step by
+> step guide [INSTALL.md](INSTALL.md). Here's the short version.
 
-1. **Instala Ollama** desde <https://ollama.com/download>. No hace falta crear una cuenta:
-   basta con usarlo en local. Después descarga el modelo:
+1. **Install Ollama** from <https://ollama.com/download>. You don't need to create an
+   account: using it locally is enough. Then download the models:
    ```bash
-   ollama pull qwen3:8b      # o qwen3:4b si tu equipo va justo
-   ollama pull qwen3-embedding:0.6b   # para buscar en tus documentos (~640 MB)
-   ollama run qwen3:8b       # prueba rápida; sal con /bye
+   ollama pull qwen3:8b      # or qwen3:4b if your computer is tight
+   ollama pull qwen3-embedding:0.6b   # to search your documents (~640 MB)
+   ollama run qwen3:8b       # quick test; exit with /bye
    ```
-2. **Clona el repositorio** y entra en la carpeta.
-3. **Crea el entorno virtual e instala las dependencias:**
+2. **Clone the repository** and go into the folder.
+3. **Create the virtual environment and install the dependencies:**
    ```powershell
    # Windows (PowerShell)
    py -3.12 -m venv .venv
@@ -192,225 +196,245 @@ navegador: chrome             # navegador para las webs (vacío = el del sistema
    source .venv/bin/activate
    python -m pip install -r requirements.txt
    ```
-4. **Crea tu configuración personal** (no se sube a git):
-   - Crea `config.local.yaml` con los valores de `config.yaml` que quieras cambiar (tu nombre, tu ciudad...).
-   - Copia `.env.example` como `.env`. Solo hace falta rellenarlo si usas Spotify.
-5. **Activa las comprobaciones automáticas de git:**
+4. **Create your personal settings** (never committed):
+   - Create `config.local.yaml` with the values of `config.yaml` you want to change (your
+     name, your city...).
+   - Copy `.env.example` as `.env`. You only need to fill it in for Spotify or Google Calendar.
+5. **Turn on git's automatic checks:**
    ```bash
    pre-commit install --hook-type pre-commit --hook-type commit-msg
    ```
 
-## Uso
+## Usage
 
-No hace falta abrir Ollama antes: si está cerrado, Echo lo abre en segundo plano y lo
-cierra al salir (si ya estaba abierto, lo deja como estaba). La forma más cómoda en
-Windows es un **acceso directo en el
-escritorio** llamado **Echo** (clic derecho en el escritorio → *Nuevo* → *Acceso directo*) con:
+You don't need to open Ollama first: if it's closed, Echo opens it in the background and
+closes it on exit (if it was already open, it leaves it as it was). The handiest way on
+Windows is a **desktop shortcut** called **Echo** (right click on the desktop → *New* →
+*Shortcut*) with:
 
-- **Destino:** `<carpeta del proyecto>\.venv\Scripts\python.exe main.py`
-- **Iniciar en:** `<carpeta del proyecto>`
+- **Target:** `<project folder>\.venv\Scripts\python.exe main.py`
+- **Start in:** `<project folder>`
 
-**Abrir Echo con el teclado:** en las propiedades del acceso directo (clic derecho →
-*Propiedades*), pon en **Tecla de método abreviado** la combinación que quieras; por
-ejemplo `Ctrl + Alt + Shift + E` (pulsa las teclas dentro de esa casilla). Windows solo
-hace caso a estas teclas en accesos directos del escritorio o del menú Inicio. Evita
-`Ctrl + Alt + letra`: en teclado español es lo mismo que `AltGr`, que se usa para
-escribir símbolos (`AltGr + E` es el €).
+**Opening Echo with the keyboard:** in the shortcut's properties (right click →
+*Properties*), set the **Shortcut key** to the combination you want; for example
+`Ctrl + Alt + Shift + E` (press the keys inside that box). Windows only honours these keys
+on shortcuts on the desktop or in the Start menu. Avoid `Ctrl + Alt + letter`: on a Spanish
+keyboard it's the same as `AltGr`, used to type symbols (`AltGr + E` is €).
 
-Usa directamente el Python del entorno virtual (no hace falta activarlo) y se cierra
-con `/exit`, **Ctrl+C** con la línea vacía o diciéndole "apágate". Echo ignora el acceso directo llamado "Echo" en su lista de
-programas, para no abrirse a sí mismo.
+It uses the virtual environment's Python directly (no need to activate it) and closes with
+`/exit`, **Ctrl+C** on an empty line or by telling it "shut down". Echo ignores the shortcut
+called "Echo" in its list of programs, so as not to open itself.
 
-A mano, desde la carpeta del proyecto:
+By hand, from the project folder:
 
 ```bash
-.venv\Scripts\activate      # Windows cmd (en PowerShell: .venv\Scripts\Activate.ps1)
+.venv\Scripts\activate      # Windows cmd (in PowerShell: .venv\Scripts\Activate.ps1)
 python main.py
 ```
 
-**Idioma:** la primera vez que abres Echo te pregunta si lo quieres en español o en inglés
-(se guarda en `data/idioma.txt`). Se cambia cuando quieras con `/language` o diciéndoselo
-("cambia el idioma a inglés", "switch to Spanish"). *En desarrollo (Fase 7): por ahora
-responde en el idioma elegido, pero la interfaz y algunas cosas que entiende el código,
-como las fechas, siguen en español.*
+**Language:** the first time you open Echo it asks whether you want it in Spanish or in
+English (stored in `data/language.txt`). Change it whenever you want with `/language` (or
+`/idioma`) or by telling it ("switch to Spanish", "cambia el idioma a inglés"). Everything
+changes at once: the interface, the answers, what the tools tell the model and what Echo
+understands ("tomorrow at 10", "next Friday", `/calendar this week`). Dates with numbers are
+**day/month** in both languages (05/10 = 5 October).
 
-Escribe lo que necesites y pulsa Intro. Mientras piensa verás qué está haciendo
-("consultando la agenda…") y la respuesta aparece en un panel, con formato: negritas,
-listas, tablas o código cuando ayudan a leerla.
+Write what you need and press Enter. While it thinks you'll see what it's doing ("checking
+the calendar…") and the answer shows up in a panel, formatted: bold, lists, tables or code
+when they help to read it.
 
-**Adjuntar archivos:** escribe `@` y pulsa Tab para elegir un archivo de tus carpetas
-permitidas: `resume @Escritorio/apuntes.txt` o `¿cuándo vence @"Descargas/factura luz.pdf"?`
-(con espacios, entre comillas; Tab las pone solo). Vale también solo el nombre: `@factura`.
-Echo lee el archivo y se lo da al modelo junto a tu mensaje; verás `📎` con lo adjuntado.
-Como mucho entran unos 6000 caracteres: de un archivo largo va el principio y Echo puede
-leer el resto si se lo pides. Un `@` pegado a una palabra (`juan@gmail.com`) no es un adjunto.
+**Attaching files:** type `@` and press Tab to pick a file from your allowed folders:
+`summarise @Desktop/notes.txt` or `when is @"Downloads/electricity bill.pdf" due?` (with
+spaces, in quotes; Tab adds them). Just the name works too: `@bill`. Echo reads the file and
+gives it to the model with your message; you'll see `📎` with what was attached. At most
+about 6000 characters go in: of a long file, the beginning goes and Echo can read the rest
+if you ask. An `@` stuck to a word (`juan@gmail.com`) isn't an attachment. The folders are
+called as in your language (`Desktop` or `Escritorio`) and both are understood.
 
-Lo que empieza por `/` es un **comando**: no pasa por el modelo, así que es instantáneo.
-Los de tus datos (`/calendar`, `/notes`...) solo consultan: para apuntar o borrar, pídeselo a Echo.
+What starts with `/` is a **command**: it doesn't go through the model, so it's instant.
+The ones about your data (`/calendar`, `/notes`...) only show things: to add or delete,
+ask Echo.
 
-La memoria ("recuerda que...") se guarda con tus palabras en `data/memoria.sqlite` (no se
-sube a git). En cada mensaje, Echo le pasa al modelo lo que recuerda que viene al caso, y
-no se inventa nada más sobre ti. Si lo dices con fecha u hora ("recuerda que mañana..."),
-lo trata como un recordatorio.
+The memory ("remember that...") is stored with your words in `data/memory.sqlite` (never
+committed). In every message, Echo passes the model what it remembers that is relevant, and
+it doesn't make anything else up about you. If you say it with a date or time ("remember
+that tomorrow..."), it's treated as a reminder.
 
-Para buscar dentro de tus documentos, Echo indexa los PDF, Word (`.docx`), `.txt` y `.md` de
-las carpetas que puede leer (las de `archivos.carpetas`). El índice está en
-`data/documentos.sqlite` (no se sube a git; nada sale del ordenador) y se pone al día solo:
-al abrir Echo y antes de cada búsqueda indexa lo nuevo y lo cambiado y quita lo borrado.
-Los PDF escaneados (fotos de páginas) no tienen texto y no se pueden buscar. Si una carpeta
-trae datos de práctica con miles de archivos, exclúyela en `config.local.yaml`:
-`documentos: excluir: [datos]` (vale para cualquier carpeta con ese nombre; con `@` se sigue
-pudiendo leer).
+To search inside your documents, Echo indexes the PDF, Word (`.docx`), `.txt` and `.md`
+files of the folders it can read (those of `files.folders`). The index is in
+`data/documents.sqlite` (never committed; nothing leaves the computer) and keeps itself up
+to date: when Echo opens and before every search it indexes what's new or changed and drops
+what was deleted. Scanned PDFs (photos of pages) have no text and can't be searched. If a
+folder has practice data with thousands of files, exclude it in `config.local.yaml`:
+`documents: exclude: [data]` (it applies to any folder with that name; with `@` it can still
+be read).
 
-Las conversaciones guardadas viven en `data/conversaciones/` (no se suben a git) e incluyen
-todo, también lo que devolvieron las herramientas: al retomarlas, Echo sabe lo mismo que sabía.
-Si la conversación de ahora tiene algo sin guardar, `/load` te pregunta antes de cambiarla.
-El `.md` exportado solo lleva lo que os habéis escrito (los adjuntos salen como `📎 nombre`).
+Saved conversations live in `data/conversations/` (never committed) and include everything,
+also what the tools returned: when you continue one, Echo knows what it knew. If the current
+conversation has something unsaved, `/load` asks before switching. The exported `.md` only
+has what you wrote to each other (attachments show as `📎 name`).
 
-| Comando | Qué hace |
+| Command | What it does |
 |---|---|
-| `/help` | Muestra los comandos y los atajos |
-| `/forget` | Borra la conversación y empieza de cero |
-| `/save [nombre]` | Guarda la conversación para seguirla otro día (sin nombre, la titula con tu primer mensaje) |
-| `/load [nombre]` | Sin nombre, lista las guardadas; con nombre, la retoma donde la dejaste (Tab completa el nombre) |
-| `/export [nombre]` | Pasa la conversación de ahora, o una guardada, a un `.md` en `Documentos/Echo/` |
-| `/clear` | Limpia la pantalla (no borra la conversación) |
-| `/tools` | Lista lo que Echo sabe hacer |
-| `/model` | Modelo, memoria de la conversación y si está cargado en la gráfica |
-| `/theme [nombre]` | Cambia los colores: `violeta`, `cian`, `verde` o `sobrio` |
-| `/language [español\|english]` | Cambia el idioma de Echo (también `/idioma`, o diciéndoselo: "cambia el idioma a inglés") |
-| `/morning` | Tu día en un panel: el tiempo, la agenda y los recordatorios de hoy, y lo de mañana. Sale solo al abrir Echo por la mañana (una vez al día; se quita con `morning: al_abrir: false`) |
-| `/calendar [periodo]` | Tu agenda en una tabla: sin nada, los próximos 7 días; o `hoy`, `esta semana`, `este mes`, `lunes`… |
-| `/reminders` | Recordatorios y temporizadores pendientes, con cuánto falta |
-| `/notes [nombre]` | Todas tus notas, o una entera (Tab completa el nombre) |
-| `/weather [ciudad]` | El tiempo de ahora y de los próximos 3 días (sin ciudad, la tuya) |
-| `/calc <cuenta>` | Calcula al instante: `/calc (1200 - 350) * 1,21`, `/calc 80 + 21%`, `/calc raiz(2)` |
-| `/memory` | Lo que Echo recuerda de ti entre conversaciones |
-| `/docs [reindex]` | Los documentos en los que busca Echo; `reindex` los pone al día ya (normalmente lo hace solo) |
-| `/copy` | Copia la última respuesta de Echo al portapapeles, para pegarla donde quieras |
-| `/convert <cantidad> <de> a <a>` | Convierte al instante: `/convert 3 millas a km`, `/convert 50 dólares a euros` |
-| `/exit` | Cierra Echo |
+| `/help` | Shows the commands and the shortcuts |
+| `/forget` | Clears the conversation and starts again |
+| `/save [name]` | Saves the conversation to continue it another day (without a name, it titles it with your first message) |
+| `/load [name]` | Without a name, lists the saved ones; with a name, continues it where you left it (Tab completes the name) |
+| `/export [name]` | Turns the current conversation, or a saved one, into a `.md` in `Documents/Echo/` |
+| `/clear` | Clears the screen (doesn't delete the conversation) |
+| `/tools` | Lists what Echo can do |
+| `/model` | The model, the conversation's memory and whether it's loaded on the graphics card |
+| `/theme [name]` | Changes the colours: `violet`, `cyan`, `green` or `plain` |
+| `/language [english\|español]` | Changes Echo's language (also `/idioma`, or by telling it: "switch to Spanish") |
+| `/morning` | Your day in a panel: the weather, today's calendar and reminders, and tomorrow's. Shows up by itself when you open Echo in the morning (once a day; turned off with `morning: on_open: false`) |
+| `/calendar [period]` | Your calendar in a table: without anything, the next 7 days; or `today`, `this week`, `this month`, `monday`… |
+| `/reminders` | Pending reminders and timers, with how long is left |
+| `/notes [name]` | All your notes, or a whole one (Tab completes the name) |
+| `/weather [city]` | The weather now and for the next 3 days (without a city, yours) |
+| `/calc <calculation>` | Calculates at once: `/calc (1200 - 350) * 1.21`, `/calc 80 + 21%`, `/calc sqrt(2)` |
+| `/memory` | What Echo remembers about you between conversations |
+| `/docs [reindex]` | The documents Echo searches; `reindex` updates them now (it normally does it by itself) |
+| `/copy` | Copies Echo's last answer to the clipboard, to paste it wherever you want |
+| `/convert <amount> <from> to <to>` | Converts at once: `/convert 3 miles to km`, `/convert 50 dollars to euros` |
+| `/exit` | Closes Echo |
 
-| Atajo | Qué hace |
+| Shortcut | What it does |
 |---|---|
-| `Tab` | Autocompleta comandos y sus opciones (`/th` → `/theme`, `/theme v` → `violeta`). Con el menú abierto, **acepta** la opción marcada; si es una carpeta, entra y sigue |
-| `↑` / `↓` con el menú abierto | Se mueven por las opciones (luego Tab acepta) |
-| `@` + `Tab` | Adjunta un archivo: completa carpetas y nombres (`@Esc` → `@Escritorio/`) |
-| `↑` / `↓` | Recorre lo que has escrito antes, también en otras sesiones |
-| `→` / `Ctrl+→` | Acepta la sugerencia en gris (sale de lo que escribiste otras veces): palabra a palabra / entera |
-| `Ctrl+←` / `Ctrl+→` | Saltan de palabra en palabra |
-| `Ctrl+Retroceso` / `Ctrl+Supr` | Borran una palabra hacia atrás / hacia delante |
-| `Shift+flechas` · `Ctrl+A` | Seleccionan (con `Ctrl+Shift+flechas`, por palabras) · seleccionan todo; lo que escribas sustituye lo seleccionado |
-| `Ctrl+C` / `Ctrl+X` / `Ctrl+V` con selección | Copian, cortan y pegan con el portapapeles de Windows |
-| `Ctrl+Z` / `Ctrl+Y` | Deshacen / rehacen |
-| `Ctrl+C` (sin selección) | Corta una respuesta · borra la línea · con la línea vacía, cierra Echo |
+| `Tab` | Completes commands and their options (`/th` → `/theme`, `/theme v` → `violet`). With the menu open, it **accepts** the marked option; if it's a folder, it goes in and carries on |
+| `↑` / `↓` with the menu open | Move through the options (then Tab accepts) |
+| `@` + `Tab` | Attaches a file: completes folders and names (`@Desk` → `@Desktop/`) |
+| `↑` / `↓` | Go through what you wrote before, also in other sessions |
+| `→` / `Ctrl+→` | Accept the grey suggestion (from what you wrote other times): word by word / whole |
+| `Ctrl+←` / `Ctrl+→` | Jump from word to word |
+| `Ctrl+Backspace` / `Ctrl+Del` | Delete a word backwards / forwards |
+| `Shift+arrows` · `Ctrl+A` | Select (with `Ctrl+Shift+arrows`, by words) · select everything; what you type replaces the selection |
+| `Ctrl+C` / `Ctrl+X` / `Ctrl+V` with a selection | Copy, cut and paste with the Windows clipboard |
+| `Ctrl+Z` / `Ctrl+Y` | Undo / redo |
+| `Ctrl+C` (without a selection) | Stops an answer · clears the line · on an empty line, closes Echo |
 
-Abajo hay una barra con el modelo, tus recordatorios pendientes (⏰, los avisos que van a
-saltar) y el próximo evento de la agenda (📅). Si salta un aviso
-mientras escribes, aparece encima sin borrar lo que llevas escrito.
+At the bottom there's a bar with the model, your pending reminders (⏰, the alerts that will
+go off) and the next calendar event (📅). If an alert goes off while you're typing, it shows
+up above without deleting what you've typed.
 
-El tema de siempre se elige en `config.local.yaml` (`consola: tema: cian`). Al cerrar,
-Echo pide a Ollama que saque el modelo de la gráfica para liberarla al momento.
+Your usual theme is chosen in `config.local.yaml` (`console: theme: cyan`). On closing, Echo
+asks Ollama to take the model off the graphics card to free it at once.
 
-Al abrir Echo, el modelo se carga en la gráfica en segundo plano mientras escribes (la
-barra pone `cargando…`); si preguntas antes, la primera respuesta tarda un poco más.
-Para que los colores y los bordes se vean bien, usa **Windows Terminal** (el que viene
-con Windows 11) o la terminal de VS Code.
+When Echo opens, the model loads on the graphics card in the background while you type (the
+bar says `loading…`); if you ask before, the first answer takes a bit longer. For the
+colours and borders to look right, use **Windows Terminal** (it comes with Windows 11) or
+VS Code's terminal.
 
-## Estructura del proyecto
+## Project structure
 
 ```
-├── main.py                  punto de entrada (el bucle del chat)
+├── main.py                  entry point (the chat loop)
 ├── echo/
-│   ├── config.py            lee config.yaml + config.local.yaml
-│   ├── brain.py             conexión con Ollama, personalidad, historial y herramientas
-│   ├── servidor.py          abre Ollama si está cerrado y lo cierra al salir
-│   ├── consola.py           todo lo que se ve: temas, paneles, entrada con Tab e historial
-│   ├── teclas.py            atajos de edición como en Windows (Ctrl+flechas, Ctrl+Z...)
-│   ├── comandos.py          comandos con "/" (se añaden con @comando)
-│   ├── comandos_*.py        más comandos: /calendar, /save, /docs, /memory...
-│   ├── conversaciones.py    guardar, retomar y exportar conversaciones
-│   ├── documentos.py        RAG: indexar y buscar dentro de tus documentos
-│   ├── memory.py            memoria a largo plazo ("recuerda que...")
-│   ├── adjuntos.py          adjuntar archivos con @ (y su autocompletado)
-│   ├── notificar.py         sonido y notificación de Windows para los avisos
-│   ├── fechas.py            cálculo de fechas compartido ("el lunes", "mañana"...)
-│   └── tools/               herramientas (una por archivo, con @herramienta;
-│                            las peligrosas, además, con @requiere_confirmacion)
-├── config.yaml              ajustes por defecto (sin datos personales)
-├── config.local.yaml        tus ajustes personales (no se sube)
-├── requirements.txt         dependencias de Python
-├── .pre-commit-config.yaml  comprobaciones automáticas de cada commit
-├── .env.example             plantilla de secretos
-└── CHANGELOG.md             cambios por versión
+│   ├── config.py            reads config.yaml + config.local.yaml
+│   ├── language.py          the chosen language and t("key") for the texts
+│   ├── texts/               every text the user or the model reads, in es.py and en.py
+│   │                        (tools_es.py and tools_en.py for the tools)
+│   ├── brain.py             connection with Ollama, personality, history and tools
+│   ├── server.py            opens Ollama if it's closed and closes it on exit
+│   ├── console.py           everything you see: themes, panels, input with Tab and history
+│   ├── keys.py              Windows-like editing shortcuts (Ctrl+arrows, Ctrl+Z...)
+│   ├── commands.py          "/" commands (added with @command)
+│   ├── *_commands.py        more commands: /calendar, /save, /docs, /memory...
+│   ├── conversations.py     saving, continuing and exporting conversations
+│   ├── documents.py         RAG: indexing and searching inside your documents
+│   ├── memory.py            long-term memory ("remember that...")
+│   ├── attachments.py       attaching files with @ (and its completion)
+│   ├── notify.py            sound and Windows notification for alerts
+│   ├── dates.py             shared date handling ("next Friday", "mañana"...)
+│   ├── google_calendar.py   syncing the calendar with Google Calendar
+│   └── tools/               tools (one per file, with @tool; the dangerous ones,
+│                            also with @needs_confirmation)
+├── extras/google_calendar.gs  the Google Apps Script for Google Calendar
+├── config.yaml              default settings (no personal data)
+├── config.local.yaml        your personal settings (never committed)
+├── requirements.txt         Python dependencies
+├── .pre-commit-config.yaml  automatic checks of every commit
+├── .env.example             secrets template
+└── CHANGELOG.md             changes by version
 ```
 
-### Cómo añadir una herramienta nueva
+### How to add a new tool
 
-Una herramienta es una función de Python normal. El modelo no la ejecuta: lee su nombre,
-su docstring y sus parámetros, decide si la necesita y con qué valores, y Echo la ejecuta
-y le pasa el resultado.
+A tool is a normal Python function. The model doesn't run it: it reads its name, its
+description and its parameters, decides whether it needs it and with which values, and Echo
+runs it and gives it the result.
 
-1. Crea un archivo en `echo/tools/`, por ejemplo `echo/tools/dados.py`:
+1. Create a file in `echo/tools/`, for example `echo/tools/dice.py`:
    ```python
-   """Herramienta para tirar dados."""
+   """Tool to roll dice."""
 
    import random
 
-   from echo.tools import herramienta
+   from echo.language import t
+   from echo.tools import tool
 
 
-   @herramienta
-   def tirar_dado(caras: int = 6) -> str:
-       """Tira un dado y dice el resultado. Úsala cuando pidan tirar un dado.
+   @tool
+   def roll_dice(sides: int = 6) -> str:
+       """Rolls a die and says the result. Use it when asked to roll a die.
 
        Args:
-           caras: número de caras del dado (6 si no lo dicen).
+           sides: The die's number of sides (6 if they don't say).
        """
-       return f"Ha salido un {random.randint(1, caras)}."
+       return t("dice.result", number=random.randint(1, sides))
    ```
-2. Añádelo a la lista de imports del final de `echo/tools/__init__.py` (así se registra).
-3. Reglas:
-   - La primera línea del docstring dice **qué hace y cuándo usarla**: es lo que lee el modelo.
-   - Los parámetros opcionales, **siempre con valor por defecto** (el modelo a veces no los manda).
-   - Devuelve siempre un texto, que el modelo usará para redactar la respuesta.
-   - Si hace algo peligroso (borrar, enviar...), añade `@requiere_confirmacion(lambda ...: "¿Pregunta?")`
-     debajo de `@herramienta`: sin un "sí" tuyo, no se ejecuta.
-4. Pruébalo: abre Echo, mira que sale en `/tools` y pídeselo ("tira un dado de 20").
+2. Add it to the list of imports at the end of `echo/tools/__init__.py` (that registers it).
+3. Add its texts:
+   - In `echo/texts/tools_en.py` and `tools_es.py`, the same key in both:
+     `"dice.result": "It's a {number}."` / `"dice.result": "Ha salido un {number}."`.
+   - In `DESCRIPTIONS` of `echo/texts/tools_es.py`, the description in Spanish, with the same
+     `Args:` (the English one is the docstring). The model sees the one of the chosen language.
+4. Rules:
+   - The first line of the description says **what it does and when to use it**: it's what
+     the model reads.
+   - Optional parameters **always with a default value** (the model sometimes doesn't send them).
+   - It always returns a text, which the model will use to write the answer.
+   - If it does something dangerous (deleting, sending...), add
+     `@needs_confirmation(lambda ...: t("dice.question"))` below `@tool`: without a "yes"
+     from you, it doesn't run.
+5. Try it: open Echo, check that it shows up in `/tools` and ask for it ("roll a 20-sided die").
 
-Cada herramienta ocupa sitio en la memoria de trabajo del modelo (`cerebro.contexto`):
-con las que hay ya va justo, así que mejor descripciones cortas.
+Every tool takes room in the model's working memory (`brain.context`): with the ones there
+are it's already tight, so short descriptions are better.
 
-## Fases
+## Phases
 
-- [x] **Fase 0** – Preparar el entorno
-- [x] **Fase 1** – Cerebro por texto
-- [x] **Fase 2** – Herramientas
-- [x] **Fase 3** – Consola bonita: colores, markdown, comandos `/` con autocompletado
-- [x] **Fase 4** – Más herramientas: archivos, portapapeles, calculadora, conversaciones guardadas
-- [x] **Fase 5** – Documentos (RAG): que Echo consulte tus documentos y cite la fuente
-- [x] **Fase 6** – Memoria a largo plazo y resumen diario
+- [x] **Phase 0** – Setting up the environment
+- [x] **Phase 1** – A text brain
+- [x] **Phase 2** – Tools
+- [x] **Phase 3** – A nice console: colours, markdown, `/` commands with completion
+- [x] **Phase 4** – More tools: files, clipboard, calculator, saved conversations
+- [x] **Phase 5** – Documents (RAG): Echo checks your documents and cites the source
+- [x] **Phase 6** – Long-term memory and daily summary
+- [ ] **Phase 7** – Bilingual Echo (Spanish and English)
 
-Al principio Echo iba a ser por voz. Se descartó para centrarse en el texto, que es más
-rápido, más fiable y permite más cosas. Ese trabajo está guardado en la rama `archivo/voz`.
+At first Echo was going to work by voice. That was dropped to focus on text, which is
+faster, more reliable and allows more. That work is kept in the `archivo/voz` branch.
 
-## Contribuir
+## Contributing
 
-Los mensajes de commit siguen [Conventional Commits](https://www.conventionalcommits.org/es/v1.0.0/):
-`tipo(ámbito): descripción`, por ejemplo `feat(tools): añadir herramienta del tiempo`.
-El hook `commit-msg` rechaza los mensajes que no cumplen el formato.
+The code, the comments and the documentation are in English; what the user reads is in
+`echo/texts/`, in both languages. Commit messages follow
+[Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), in English:
+`type(scope): description`, for example `feat(tools): add a weather tool`. The `commit-msg`
+hook rejects messages that don't follow the format.
 
-## Problemas frecuentes
+## Troubleshooting
 
-- **`ollama` no se reconoce en la terminal tras instalarlo:** cierra y vuelve a abrir la terminal (o VS Code) para que se actualice el PATH.
-- **`py` usa una versión de Python demasiado nueva:** indica la versión al crear el entorno (`py -3.12 -m venv .venv`). Algunas librerías pueden no soportar aún la versión más reciente.
-- **PowerShell no deja activar el entorno:** ejecuta `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` una vez.
-- **`[No puedo hablar con Ollama]`:** Echo intenta abrirlo solo al arrancar; si no lo consigue (o lo has cerrado después), abre la aplicación Ollama (debe verse la llama junto al reloj). Lo que escribe Ollama cuando lo abre Echo está en `logs/ollama.log`.
-- **Echo responde con datos antiguos:** lo que el modelo sabe de memoria es de 2024. Echo tiene la orden de buscar en internet todo lo que haya podido cambiar, pero si alguna vez no lo hace, pídeselo: "búscalo".
-- **La primera respuesta del modelo tarda mucho:** es normal; la primera vez lo carga en memoria. Las siguientes son mucho más rápidas.
-- **Se ven símbolos raros o sin colores:** abre Echo en Windows Terminal o en la terminal de VS Code; la consola clásica (`conhost`) no muestra bien los bordes.
-- **Windows dice que la gráfica tiene 4 GB:** es una limitación de Windows al mostrarlo; usa `nvidia-smi` para ver la memoria real.
+- **`ollama` isn't recognised in the terminal after installing it:** close and reopen the terminal (or VS Code) so the PATH updates.
+- **`py` uses a too recent Python version:** say the version when creating the environment (`py -3.12 -m venv .venv`). Some libraries may not support the latest version yet.
+- **PowerShell won't let you activate the environment:** run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once.
+- **"I can't reach Ollama":** Echo tries to open it by itself on startup; if it can't (or you closed it afterwards), open the Ollama app (the llama must show up next to the clock). What Ollama writes when Echo opens it is in `logs/ollama.log`.
+- **Echo answers with old data:** what the model knows from memory is from 2024. Echo is told to search the internet for anything that may have changed, but if it ever doesn't, ask it: "search for it".
+- **The model's first answer takes a long time:** that's normal; the first time it loads it into memory. The next ones are much faster.
+- **Odd symbols or no colours:** open Echo in Windows Terminal or VS Code's terminal; the classic console (`conhost`) doesn't show the borders well.
+- **Windows says the graphics card has 4 GB:** it's a limitation of how Windows shows it; use `nvidia-smi` to see the real memory.
+- **Echo closes when opening it:** the error is in `logs/errors.log`, inside Echo's folder.
 
-## Licencia
+## License
 
-[MIT](LICENSE): puedes usar, cambiar y compartir Echo libremente, manteniendo el aviso de copyright.
+[MIT](LICENSE): you can use, change and share Echo freely, keeping the copyright notice.
