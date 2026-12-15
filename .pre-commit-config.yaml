@@ -1,25 +1,25 @@
-# Automatic checks run before every commit.
-# If a check fails, the commit stops and reports what needs to be fixed.
-# Periodically update hook versions with: pre-commit autoupdate
+# Revisiones automáticas que se ejecutan antes de cada commit.
+# Si alguna falla, el commit se para y te dice qué arreglar.
+# Actualizar versiones de vez en cuando con: pre-commit autoupdate
 repos:
-  # Basic file checks
+  # Comprobaciones básicas de archivos
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
-      - id: trailing-whitespace      # Remove trailing spaces
-      - id: end-of-file-fixer        # Ensure each file ends with a newline
-      - id: check-yaml               # Validate YAML files
-      - id: check-merge-conflict     # Detect leftover conflict markers
-      - id: check-added-large-files  # Prevent committing large files (e.g. models)
-      - id: detect-private-key       # Prevent committing private keys
+      - id: trailing-whitespace      # quita espacios al final de las líneas
+      - id: end-of-file-fixer        # cada archivo acaba con un salto de línea
+      - id: check-yaml               # los .yaml están bien escritos
+      - id: check-merge-conflict     # no quedan marcas de conflicto (<<<<<<<)
+      - id: check-added-large-files  # evita subir archivos enormes (p. ej. modelos)
+      - id: detect-private-key       # evita subir claves privadas
 
-  # Gitleaks: detect keys, tokens, and passwords
+  # Gitleaks: busca claves, tokens y contraseñas
   - repo: https://github.com/gitleaks/gitleaks
     rev: v8.30.0
     hooks:
       - id: gitleaks
 
-  # Ruff: check Python code and format it consistently
+  # Ruff: busca errores en el código Python y lo formatea con un estilo uniforme
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.16.10
     hooks:
@@ -27,18 +27,18 @@ repos:
         args: [--fix]
       - id: ruff-format
 
-  # Reject commit messages that do not follow Conventional Commits
+  # Rechaza mensajes de commit que no sigan Conventional Commits
   - repo: https://github.com/compilerla/conventional-pre-commit
     rev: v4.4.0
     hooks:
       - id: conventional-pre-commit
         stages: [commit-msg]
 
-  # Safety net: block personal data even if someone forces "git add"
+  # Red de seguridad: bloquea datos personales aunque se fuerce el "git add"
   - repo: local
     hooks:
       - id: bloquear-datos-personales
-        name: block personal data (data/, logs/, models/, .env, config.local.yaml, CLAUDE.local.md)
+        name: bloquear datos personales (data/, logs/, models/, .env, config.local.yaml, CLAUDE.local.md)
         language: fail
-        entry: "This file is personal and must not be committed:"
+        entry: "Este archivo es personal y no puede subirse a git:"
         files: ^(data|logs|models)/|(^|/)\.env$|(^|/)config\.local\.yaml$|(^|/)CLAUDE\.local\.md$

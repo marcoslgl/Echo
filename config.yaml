@@ -1,35 +1,36 @@
-# Echo's default configuration.
-# This file is tracked by git and must not contain personal data.
-# Put personal settings (name, city, etc.) in config.local.yaml, which is not
-# tracked; its values override the defaults in this file.
+# Configuración por defecto de Echo.
+# Este archivo SÍ se sube a git, así que NO lleva datos personales.
+# Tus datos (nombre, ciudad...) van en config.local.yaml, que no se sube
+# y cuyos valores sustituyen a los de aquí.
 
-# How Echo addresses the user
+# Cómo dirigirse al usuario
 usuario:
-  nombre: "" # Set this in config.local.yaml
+  nombre: "" # se rellena en config.local.yaml
   idioma: es
 
-# Model (Ollama)
+# Cerebro (Ollama)
 cerebro:
-  modelo: qwen3:8b # Lighter alternative: qwen3:4b
-  host: http://localhost:11434 # Ollama server address
-  historial_max: 20 # Conversation messages to retain (user + assistant)
-  # Maximum characters to retain (about 2,000 tokens). Reading files can make
-  # the history grow quickly; if needed, Ollama would truncate Echo's prompt.
+  modelo: qwen3:8b # alternativa más ligera: qwen3:4b
+  host: http://localhost:11434 # dirección del servidor de Ollama
+  historial_max: 20 # mensajes que recuerda de la conversación (tuyos + suyos)
+  # Y como mucho este texto (unos 2000 tokens): al leer archivos el historial
+  # crece rápido; si no cupiera, Ollama recortaría la personalidad de Echo.
   historial_caracteres: 7000
-  # Model context window, in tokens. The personality and tools use about 2,700;
-  # Ollama's default of 4,096 truncated the personality. 8,192 fits on an 8 GB GPU.
+  # Memoria de trabajo del modelo, en tokens. Solo la personalidad y las
+  # herramientas ya ocupan unos 2700: con los 4096 de Ollama por defecto se
+  # recortaba la personalidad. 8192 cabe entero en una gráfica de 8 GB.
   contexto: 8192
 
-# Console
+# Consola
 consola:
-  tema: violeta # violeta, cian, verde, or sobrio (try them with /theme)
+  tema: violeta # violeta, cian, verde o sobrio (pruébalos con /theme)
 
-# Show which tool Echo is using in chat (useful for debugging)
+# Mostrar en el chat qué herramienta usa Echo (útil para depurar)
 mostrar_herramientas: false
 
-# Applications Echo can open (allowlist: nothing outside this list).
-# Format -> name used in requests: application or protocol to open.
-# Add your own in config.local.yaml; they are added to this list.
+# Programas que Echo puede abrir (lista blanca: nada fuera de aquí).
+# Formato -> nombre con el que lo pides: lo que se abre (programa o protocolo).
+# Añade los tuyos en config.local.yaml; se suman a estos.
 aplicaciones:
   calculadora: calc
   bloc de notas: notepad
@@ -40,45 +41,44 @@ aplicaciones:
   administrador de tareas: taskmgr
   panel de control: control
 
-# Also add Desktop shortcuts (.lnk and .url) to the allowlist using their file
-# names (for example, "Discord.url" -> "discord").
+# Añadir también los accesos directos del escritorio (.lnk y .url) a la lista
+# blanca, con el nombre del archivo (p. ej. "Discord.url" -> "discord").
 abrir_escritorio: true
 
-# Browser for opening websites (name from the list above or an application,
-# e.g. chrome). Empty = the system default browser.
+# Navegador para abrir webs (nombre de la lista de arriba o del sistema, p. ej. chrome).
+# Vacío = el navegador predeterminado del sistema.
 navegador: ""
 
-# Folders Echo can read (read-only). Use "documentos", "escritorio", or
-# "descargas" (Echo resolves their actual location, including OneDrive), or
-# absolute paths, which are best kept in config.local.yaml. Echo never reads its
-# own folder.
+# Archivos que Echo puede leer (solo lectura). Valen "documentos", "escritorio" y
+# "descargas" (Echo busca dónde están de verdad, aunque estén en OneDrive) o rutas
+# completas, que mejor en config.local.yaml. Su propia carpeta nunca la lee.
 archivos:
   carpetas: [documentos, escritorio, descargas]
 
-# Search your documents (RAG) in the folders configured under "archivos".
-# excluir: folder names to exclude from indexing wherever they appear (e.g. a
-# practice-data folder with thousands of files). Echo can still read them using @.
+# Buscar dentro de tus documentos (RAG): usa las carpetas de "archivos".
+# excluir: nombres de carpetas que no se indexan, estén donde estén (p. ej.
+# datos de práctica con miles de archivos). Echo las sigue pudiendo leer con @.
 documentos:
   excluir: []
 
-# Daily summary (/morning): show it when Echo starts in the morning (before
-# "hasta"), at most once a day.
+# Resumen del día (/morning): enseñarlo solo al abrir Echo por la mañana
+# (antes de la hora "hasta"), una vez al día.
 morning:
   al_abrir: true
   hasta: 13
 
-# Calendar: how many minutes ahead to notify about a timed event (if confirmed)
+# Agenda: cuántos minutos antes avisar de un evento con hora (si dices que sí)
 agenda:
   aviso_minutos_antes: 60
 
-# Two-way Google Calendar sync (optional).
-# Requires a Google Apps Script in your account (free); see "Google Calendar"
-# in the README. Then set activado: true in config.local.yaml.
-# calendario: "primary" is your primary calendar.
+# Sincronizar la agenda con Google Calendar (opcional, en los dos sentidos).
+# Necesita un script de Google Apps Script en tu cuenta (gratis): mira
+# "Google Calendar" en el README. Luego, en config.local.yaml: activado: true.
+# calendario: "primary" es el principal.
 google_calendar:
   activado: false
   calendario: primary
 
-# Data for tools such as weather
+# Datos para herramientas como el tiempo
 ubicacion:
-  ciudad: "" # Set this in config.local.yaml
+  ciudad: "" # se rellena en config.local.yaml
