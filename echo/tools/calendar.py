@@ -20,16 +20,18 @@ from datetime import date, datetime, timedelta
 from echo import google_calendar as google
 from echo.config import DATA, load_config
 from echo.dates import (
-    ahora,
-    calcular_dia,
-    completar_dia,
-    describir_momento,
-    hoy,
-    leer_hora,
-    nombre_dia,
-    separar_fecha,
-    sin_tildes,
+    complete_day,
+    day_name,
+    describe_moment,
+    now,
+    parse_day,
+    parse_time,
+    split_date,
+    strip_accents,
+    today,
+    weekday_name,
 )
+from echo.language import t
 from echo.tools import (
     CANCELADA,
     coincide,
@@ -102,14 +104,14 @@ def sincronizar(si_hace_mas_de: float = 0) -> None:
     try:
         eventos = _cargar()
         for evento in eventos:
-            if not evento.get("google_id") and _fecha(evento) >= hoy():
+            if not evento.get("google_id") and _fecha(evento) >= today():
                 evento["google_id"] = google.crear(
                     evento["titulo"], evento["fecha"], evento["hora"]
                 )
                 _guardar(eventos)  # uno a uno: si se corta, no se sube dos veces
 
-        desde = hoy() - timedelta(days=DIAS_ATRAS)
-        hasta = hoy() + timedelta(days=DIAS_ADELANTE)
+        desde = today() - timedelta(days=DIAS_ATRAS)
+        hasta = today() + timedelta(days=DIAS_ADELANTE)
         de_google = google.descargar(desde, hasta)
         # Se quedan los de fuera de esas fechas y los antiguos que nunca se subieron.
         quedan = [
@@ -170,18 +172,15 @@ def _orden(evento: dict) -> tuple:
 
 def _describir(evento: dict) -> str:
     """'Examen de física, el jueves 15 de octubre a las 09:00'."""
-    cuando = nombre_dia(_fecha(evento))
+    cuando = day_name(_fecha(evento))
     if evento["hora"]:
-        cuando += f" a las {evento['hora']}"
+        cuando = t("date.at", day=cuando, time=evento["hora"])
     return f"{evento['titulo']}, {cuando}"
-
-
-DIAS_SEMANA = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
 
 
 def resumen_proximo_evento() -> str:
     """Resumen corto para la barra de la consola: 'Trabajo de IA, lunes 16:00'."""
-    momento = ahora()
+    momento = now()
     hora_actual = f"{momento:%H:%M}"
     # Los que aún no han pasado (los de hoy con hora, solo si esa hora no ha llegado).
     futuros = [
@@ -191,15 +190,15 @@ def resumen_proximo_evento() -> str:
         or (_fecha(e) == momento.date() and (not e["hora"] or e["hora"] >= hora_actual))
     ]
     if not futuros:
-        return "agenda libre"
+        return t("bar.calendar_free")
     evento = min(futuros, key=_orden)
     dias = (_fecha(evento) - momento.date()).days
     if dias == 0:
-        cuando = "hoy"
+        cuando = t("date.today")
     elif dias == 1:
-        cuando = "mañana"
+        cuando = t("date.tomorrow")
     elif dias < 7:
-        cuando = DIAS_SEMANA[_fecha(evento).weekday()]
+        cuando = weekday_name(_fecha(evento))
     else:
         cuando = f"{_fecha(evento):%d/%m}"
     if evento["hora"]:
@@ -235,8 +234,8 @@ SIN_PERIODO = ("", "proximos dias", "lo proximo", "proximamente", "en general")
 
 def _calcular_periodo(periodo: str) -> tuple[date, date] | None:
     """'esta semana' -> (hoy, domingo). Devuelve (desde, hasta), ambos incluidos."""
-    texto = sin_tildes((periodo or "").strip().lower()).replace("_", " ")
-    dia_de_hoy = hoy()
+    texto = strip_accents((periodo or "").strip().lower()).replace("_", " ")
+    dia_de_hoy = today()
     lunes = dia_de_hoy - timedelta(days=dia_de_hoy.weekday())
     primero_de_mes = dia_de_hoy.replace(day=1)
     primero_del_siguiente = (primero_de_mes + timedelta(days=32)).replace(day=1)
@@ -257,7 +256,7 @@ def _calcular_periodo(periodo: str) -> tuple[date, date] | None:
         despues = (primero_del_siguiente + timedelta(days=32)).replace(day=1)
         return primero_del_siguiente, despues - timedelta(days=1)
     # Un día suelto: "hoy", "mañana", "lunes", "15/10"...
-    dia = calcular_dia(periodo)
+    dia = parse_day(periodo)
     return (dia, dia) if dia else None
 
 
@@ -309,10 +308,10 @@ def anadir_evento(titulo: str, dia: str = "", hora: str = "") -> str:
         hora = ""
     hora_del_dia = None
     if (hora or "").strip():
-        hora_del_dia = leer_hora(hora)
+        hora_del_dia = parse_time(hora)
         if hora_del_dia is None:
             return "Hora no válida (formato HH:MM). Pregunta al usuario a qué hora es."
-    fecha = calcular_dia(completar_dia(dia, peticion_del_usuario()), hora_del_dia)
+    fecha = parse_day(complete_day(dia, peticion_del_usuario()), hora_del_dia)
     if fecha is None:
         return (
             f"No entiendo el día '{dia}'. Si el usuario ya ha dicho la fecha, vuelve a "
@@ -352,7 +351,7 @@ def anadir_evento(titulo: str, dia: str = "", hora: str = "") -> str:
             f"¿Quieres que te avise {MINUTOS_AVISO} minutos antes?"
         ):
             programar_aviso(f"{titulo} a las {hora_del_dia:%H:%M}", aviso)
-            resultado += f" También he puesto un aviso {describir_momento(aviso)}."
+            resultado += f" También he puesto un aviso {describe_moment(aviso)}."
     return resultado
 
 
@@ -363,7 +362,7 @@ def ver_agenda(periodo: str = "") -> str:
     Args:
         periodo: "próximos días" si el usuario no dice ningún periodo (p. ej. "¿qué tengo en la agenda?", "¿qué tengo pendiente?"): mira los próximos 7 días. Si lo dice: "hoy", "mañana", "esta semana", "próxima semana", "fin de semana", "este mes", "próximo mes" o un día ("lunes", "15/10"). Usa "hoy" solo si dice "hoy".
     """
-    rango = _calcular_periodo(completar_dia(periodo, peticion_del_usuario()))
+    rango = _calcular_periodo(complete_day(periodo, peticion_del_usuario()))
     if rango is None:
         return f"No entiendo el periodo '{periodo}'."
     desde, hasta = rango
@@ -374,7 +373,7 @@ def ver_agenda(periodo: str = "") -> str:
         return _listar(eventos, "")
     # Nada en ese periodo: decimos cuál es lo siguiente, para no dejarlo en "nada".
     despues = sorted((e for e in todos if _fecha(e) > hasta), key=_orden)
-    if sin_tildes((periodo or "").strip().lower()) in SIN_PERIODO:
+    if strip_accents((periodo or "").strip().lower()) in SIN_PERIODO:
         vacio = f"No hay nada en la agenda en los próximos {DIAS_POR_DEFECTO} días."
     else:
         vacio = "No hay nada en la agenda en ese periodo."
@@ -395,14 +394,14 @@ def buscar_en_agenda(texto: str) -> str:
     Args:
         texto: Palabra o palabras a buscar, por ejemplo "física" o "dentista".
     """
-    buscado = sin_tildes((texto or "").strip().lower())
+    buscado = strip_accents((texto or "").strip().lower())
     if not buscado:
         return "Falta qué buscar."
     sincronizar(si_hace_mas_de=60)
     eventos = [e for e in _cargar() if coincide(buscado, e["titulo"])]
     # Primero los que aún no han pasado.
-    futuros = [e for e in eventos if _fecha(e) >= hoy()]
-    pasados = [e for e in eventos if _fecha(e) < hoy()]
+    futuros = [e for e in eventos if _fecha(e) >= today()]
+    pasados = [e for e in eventos if _fecha(e) < today()]
     if not eventos:
         # Fechas de exámenes, entregas... a menudo están en un horario o una
         # guía de clase, no en la agenda.
@@ -433,7 +432,7 @@ def borrar_evento(texto: str, todos: bool = False) -> str:
 
 
 def _borrar_evento(texto: str, todos: bool) -> str:
-    buscado = sin_tildes((texto or "").strip().lower())
+    buscado = strip_accents((texto or "").strip().lower())
     if not buscado:
         return "Falta qué evento borrar."
     eventos = _cargar()
@@ -441,7 +440,7 @@ def _borrar_evento(texto: str, todos: bool) -> str:
     if not coincidencias:
         # ¿Lo busca por el día? ("citas del 16", "todo lo del 16 de octubre").
         # Solo si el nombre no encaja: así "Examen tema 3" no se lee como el día 3.
-        fecha, resto = separar_fecha(buscado)
+        fecha, resto = split_date(buscado)
         if fecha is not None:
             coincidencias = [
                 e

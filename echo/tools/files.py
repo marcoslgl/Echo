@@ -21,7 +21,7 @@ from datetime import datetime
 from pathlib import Path
 
 from echo.config import ROOT, load_config
-from echo.dates import sin_tildes
+from echo.dates import strip_accents
 from echo.tools import herramienta
 
 # pypdf escribe avisos ("EOF marker not found"...) que saldrían en medio de la
@@ -116,7 +116,7 @@ def _carpetas_permitidas() -> dict[str, Path]:
     nombres = load_config().get("files", {}).get("folders") or []
     carpetas = {}
     for nombre in nombres:
-        clave = sin_tildes(str(nombre).strip().lower())
+        clave = strip_accents(str(nombre).strip().lower())
         if clave in CARPETAS_DE_WINDOWS:
             etiqueta, guid, en_ingles = CARPETAS_DE_WINDOWS[clave]
             ruta = _carpeta_de_windows(guid) or Path.home() / en_ingles
@@ -227,7 +227,7 @@ def _coincide(ruta: Path, buscado: str) -> int:
 def _palabras(texto: str) -> str:
     """Para comparar nombres: sin tildes ni mayúsculas, y _ - . como espacios
     ("Ensayo_IA.txt" y "ensayo ia txt" quedan iguales)."""
-    return " ".join(re.split(r"[\s_\-.]+", sin_tildes(texto.lower()))).strip()
+    return " ".join(re.split(r"[\s_\-.]+", strip_accents(texto.lower()))).strip()
 
 
 def _buscar(buscado: str, carpetas: bool = False) -> list[Path]:
@@ -255,11 +255,11 @@ def resolver(texto: str, carpeta_valida: bool = False) -> Path | str:
     if not texto:
         return "Falta qué archivo."
     primera, _, resto = texto.partition("/")
-    etiquetas = {sin_tildes(e.lower()): c for e, c in PERMITIDAS.items()}
+    etiquetas = {strip_accents(e.lower()): c for e, c in PERMITIDAS.items()}
     que = "carpeta" if carpeta_valida else "archivo"
 
-    if sin_tildes(primera.lower()) in etiquetas:
-        ruta = etiquetas[sin_tildes(primera.lower())] / resto
+    if strip_accents(primera.lower()) in etiquetas:
+        ruta = etiquetas[strip_accents(primera.lower())] / resto
     elif Path(texto).is_absolute():
         ruta = Path(texto)
     else:

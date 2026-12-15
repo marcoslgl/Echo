@@ -9,7 +9,6 @@
 """
 
 from echo.config import DATA
-from echo.dates import sin_tildes
 from echo.texts import en, es
 
 FILE = DATA / "language.txt"
@@ -23,7 +22,7 @@ TEXTS = {"es": es.TEXTS, "en": en.TEXTS}
 # The codes ("es", "en") and the menu numbers only count when they are the whole
 # answer: "es" and "en" are also Spanish words ("habla en español").
 _NAMES = {
-    "es": ("español", "espanol", "castellano", "spanish"),  # sin_tildes keeps the ñ
+    "es": ("español", "espanol", "castellano", "spanish"),  # the ñ is kept
     "en": ("ingles", "english"),
 }
 _ALONE = {"es": "es", "1": "es", "en": "en", "2": "en"}
@@ -57,7 +56,9 @@ def change(code: str) -> None:
 
 def parse_language(text: str) -> str | None:
     """ "inglés", "English", "en", "2"... -> "en". None if not understood."""
-    clean = sin_tildes((text or "").strip().lower()).strip(" .")
+    # Without accents (not from echo.dates: it imports this module).
+    clean = (text or "").strip().lower().translate(str.maketrans("áéíóú", "aeiou"))
+    clean = clean.strip(" .")
     if clean in _ALONE:
         return _ALONE[clean]
     words = clean.replace(".", " ").replace(",", " ").split()

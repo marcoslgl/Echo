@@ -4,16 +4,9 @@ from datetime import datetime
 
 import psutil
 
-from echo import language
-from echo.dates import DIAS, MESES
+from echo.dates import month_name, weekday_name
+from echo.language import t
 from echo.tools import herramienta
-
-# Los mismos nombres en inglés (escritos a mano: no dependen del idioma de Windows).
-DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
-MONTHS = [
-    "January", "February", "March", "April", "May", "June",
-    "July", "August", "September", "October", "November", "December",
-]  # fmt: skip
 
 
 def fecha_de_hoy() -> str:
@@ -24,9 +17,13 @@ def fecha_de_hoy() -> str:
     No es una herramienta: la usan obtener_fecha_hora y el system prompt del cerebro.
     """
     hoy = datetime.now().astimezone()  # hora local, con zona horaria
-    if language.current() == "en":
-        return f"Today is {DAYS[hoy.weekday()]}, {hoy.day} {MONTHS[hoy.month - 1]} {hoy.year}"
-    return f"Hoy es {DIAS[hoy.weekday()]}, {hoy.day} de {MESES[hoy.month - 1]} de {hoy.year}"
+    return t(
+        "date.today_is",
+        weekday=weekday_name(hoy),
+        day=hoy.day,
+        month=month_name(hoy.month),
+        year=hoy.year,
+    )
 
 
 @herramienta

@@ -16,14 +16,15 @@ from datetime import datetime, timedelta
 
 from echo.config import DATA
 from echo.dates import (
-    ahora,
-    calcular_dia,
-    completar_dia,
-    describir_momento,
-    leer_hora,
-    numero,
-    sin_tildes,
+    complete_day,
+    describe_moment,
+    now,
+    parse_day,
+    parse_time,
+    strip_accents,
+    to_int,
 )
+from echo.language import t
 from echo.tools import (
     CANCELADA,
     coincide,
@@ -89,12 +90,15 @@ def resumen_pendientes() -> str:
     with _candado:
         pendientes = sorted(_recordatorios, key=_cuando)
     if not pendientes:
-        return "sin recordatorios"
+        return t("bar.no_reminders")
     proximo = pendientes[0]
     cuantos = (
-        "1 recordatorio" if len(pendientes) == 1 else f"{len(pendientes)} recordatorios"
+        t("bar.one_reminder")
+        if len(pendientes) == 1
+        else t("bar.reminders", count=len(pendientes))
     )
-    return f"{cuantos} · próximo: {proximo['texto']}, {describir_momento(_cuando(proximo))}"
+    cuando = describe_moment(_cuando(proximo))
+    return t("bar.next_reminder", count=cuantos, text=proximo["texto"], when=cuando)
 
 
 # ---------------------------------------------------------------- avisos en segundo plano
@@ -109,7 +113,7 @@ def iniciar_avisos(avisar: Callable[[str], None]) -> None:
 
     def vigilar() -> None:
         while True:
-            momento_actual = ahora()
+            momento_actual = now()
             with _candado:
                 pendientes = [r for r in _recordatorios if _cuando(r) <= momento_actual]
                 if pendientes:
@@ -122,7 +126,7 @@ def iniciar_avisos(avisar: Callable[[str], None]) -> None:
                 # Si se pasó con Echo cerrado, lo decimos.
                 aviso = r["texto"]
                 if retraso > timedelta(minutes=1):
-                    aviso += f" (era para {describir_momento(_cuando(r))})"
+                    aviso += f" (era para {describe_moment(_cuando(r))})"
                 avisar(aviso)
             threading.Event().wait(1)  # esperar 1 segundo
 
@@ -146,15 +150,15 @@ def poner_temporizador(
         nombre: Para qué es, por ejemplo "pasta". Vacío ("") si no lo dicen.
     """
     duracion = timedelta(
-        hours=numero(horas), minutes=numero(minutos), seconds=numero(segundos)
+        hours=to_int(horas), minutes=to_int(minutos), seconds=to_int(segundos)
     )
     if not timedelta(0) < duracion <= timedelta(hours=24):
         return "El temporizador tiene que durar entre 1 segundo y 24 horas."
-    momento = ahora() + duracion
+    momento = now() + duracion
     nombre = (nombre or "").strip()
     if not nombre:
         texto = "Temporizador"
-    elif sin_tildes(nombre.lower()).startswith("temporizador"):
+    elif strip_accents(nombre.lower()).startswith("temporizador"):
         # El modelo a veces ya pone "Temporizador de 10 minutos" como nombre:
         # sin esto quedaría "Temporizador de Temporizador de 10 minutos".
         texto = nombre[0].upper() + nombre[1:]
@@ -180,14 +184,14 @@ def crear_recordatorio(
     if not texto:
         return "Falta qué hay que recordar."
 
-    minutos = numero(en_minutos)
+    minutos = to_int(en_minutos)
     if minutos > 0:
-        momento = ahora() + timedelta(minutes=minutos)
+        momento = now() + timedelta(minutes=minutos)
     else:
-        hora_del_dia = leer_hora(hora)
+        hora_del_dia = parse_time(hora)
         if hora_del_dia is None:
             return "Falta la hora (formato HH:MM). Pregunta al usuario a qué hora."
-        fecha = calcular_dia(completar_dia(dia, peticion_del_usuario()), hora_del_dia)
+        fecha = parse_day(complete_day(dia, peticion_del_usuario()), hora_del_dia)
         if fecha is None:
             return (
                 f"No entiendo el día '{dia}'. Si el usuario ya ha dicho la fecha, vuelve a "
@@ -196,11 +200,11 @@ def crear_recordatorio(
             )
         # Hora local del ordenador, con su zona horaria.
         momento = datetime.combine(fecha, hora_del_dia).astimezone()
-        if momento <= ahora():
+        if momento <= now():
             return "Esa hora ya ha pasado. Pregunta al usuario para cuándo lo quiere."
 
     programar_aviso(texto, momento)
-    return f"Recordatorio guardado para {describir_momento(momento)}: {texto}."
+    return f"Recordatorio guardado para {describe_moment(momento)}: {texto}."
 
 
 @herramienta
@@ -211,7 +215,7 @@ def ver_recordatorios() -> str:
     if not pendientes:
         return "No hay recordatorios pendientes."
     return "\n".join(
-        f"{r['texto']}, {describir_momento(_cuando(r))}." for r in pendientes
+        f"{r['texto']}, {describe_moment(_cuando(r))}." for r in pendientes
     )
 
 
@@ -223,7 +227,7 @@ def borrar_recordatorio(texto: str, todos: bool = False) -> str:
         texto: Palabras del recordatorio, por ejemplo "médico" o "temporizador".
         todos: true si quiere borrar TODOS los que coinciden ("borra los dos", "quita todos los temporizadores"); si no, false.
     """
-    buscado = sin_tildes((texto or "").strip().lower())
+    buscado = strip_accents((texto or "").strip().lower())
     if not buscado:
         return "Falta qué recordatorio borrar."
     with _candado:
@@ -232,7 +236,7 @@ def borrar_recordatorio(texto: str, todos: bool = False) -> str:
         return f"No hay ningún recordatorio con '{texto}'."
 
     def describir(r) -> str:
-        return f"{r['texto']} ({describir_momento(_cuando(r))})"
+        return f"{r['texto']} ({describe_moment(_cuando(r))})"
 
     if len(coincidencias) > 1 and (es_si(todos) or pide_varios()):  # todos a la vez
         lista = "; ".join(describir(r) for r in coincidencias)
@@ -269,7 +273,7 @@ def borrar_recordatorio(texto: str, todos: bool = False) -> str:
 
     r = coincidencias[0]
     if not preguntar_al_usuario(
-        f"¿Borro el recordatorio '{r['texto']}' ({describir_momento(_cuando(r))})?"
+        f"¿Borro el recordatorio '{r['texto']}' ({describe_moment(_cuando(r))})?"
     ):
         return CANCELADA
     with _candado:

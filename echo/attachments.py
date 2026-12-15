@@ -12,7 +12,7 @@ import re
 
 from prompt_toolkit.completion import Completer, Completion
 
-from echo.dates import sin_tildes
+from echo.dates import strip_accents
 from echo.tools import files
 
 # Como mucho este texto de adjuntos por mensaje (unos 1700 tokens): más no
@@ -85,7 +85,7 @@ def expandir(texto: str) -> tuple[str, list[str]]:
 
 
 def _normalizar(texto: str) -> str:
-    return sin_tildes(texto.lower())
+    return strip_accents(texto.lower())
 
 
 class CompletadorArchivos(Completer):

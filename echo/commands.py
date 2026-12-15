@@ -21,7 +21,7 @@ from rich.table import Table
 
 from echo import language
 from echo.console import THEMES, shortcuts
-from echo.dates import sin_tildes
+from echo.dates import strip_accents
 from echo.language import language_name, t
 
 
@@ -140,10 +140,10 @@ class CommandCompleter(Completer):
         cmd = COMMANDS.get(name.lower())
         if cmd:
             options = cmd.options() if callable(cmd.options) else cmd.options
-            wanted = sin_tildes(argument.lower())
+            wanted = strip_accents(argument.lower())
             for option in options:
                 # Ignoring accents and case: "proxima" finds "próxima".
-                if sin_tildes(option.lower()).startswith(wanted):
+                if strip_accents(option.lower()).startswith(wanted):
                     yield Completion(option, start_position=-len(argument))
 
 

@@ -1,31 +1,27 @@
-"""Comando /memory: lo que Echo recuerda de mí (de echo/memory.py).
+"""The /memory command: what Echo remembers about the user (from echo/memory.py).
 
-Para añadir o quitar recuerdos se le pide a Echo: "recuerda que...",
-"olvida lo de..." (olvidar pide confirmación).
+To add or remove memories, the user asks Echo: "recuerda que...", "olvida lo
+de..." (forgetting asks for confirmation).
 """
 
-from rich.box import ROUNDED
-from rich.table import Table
-
 from echo import memory
-from echo.commands import Context, command
+from echo.commands import Context, command, table
+from echo.language import t
 
 
 @command("/memory")
-def _memory(ctx: Context, _argumento: str) -> None:
-    recuerdos = memory.todos()
-    if not recuerdos:
-        ctx.console.info(
-            "Todavía no recuerdo nada de ti. Dime «recuerda que...» y lo guardo."
-        )
+def _memory(ctx: Context, _argument: str) -> None:
+    memories = memory.todos()
+    if not memories:
+        ctx.console.info(t("memory.none"))
         return
-    tabla = Table(box=ROUNDED, border_style="muted", header_style="title")
-    tabla.add_column("Recuerdo", style="text")
-    tabla.add_column("Desde", style="muted", no_wrap=True)
-    for r in recuerdos:
-        tabla.add_row(r.texto, f"{r.fecha:%d/%m/%Y}")
-    ctx.console.show(tabla)
-    ctx.console.info(
-        f"{len(recuerdos)} {'recuerdo' if len(recuerdos) == 1 else 'recuerdos'}. "
-        "Para quitar uno: «olvida lo de...» (te pregunto antes)."
+    tbl = table()
+    tbl.add_column(t("memory.memory"), style="text")
+    tbl.add_column(t("memory.since"), style="muted", no_wrap=True)
+    for m in memories:
+        tbl.add_row(m.texto, f"{m.fecha:%d/%m/%Y}")
+    ctx.console.show(tbl)
+    count = (
+        t("memory.one") if len(memories) == 1 else t("memory.many", count=len(memories))
     )
+    ctx.console.info(t("memory.how_to_forget", count=count))

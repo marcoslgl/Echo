@@ -18,8 +18,8 @@ from echo.brain import Cerebro
 from echo.commands import CommandCompleter, Context, run_command
 from echo.config import LOGS, load_config
 from echo.console import Console
-from echo.dates import ahora
-from echo.direct_commands import toca_resumen
+from echo.dates import now
+from echo.direct_commands import summary_due
 from echo.language import t
 from echo.notify import notificar
 from echo.tools.calendar import iniciar_sincronizacion, resumen_proximo_evento
@@ -34,13 +34,13 @@ def log_error(text: str) -> None:
     file = LOGS / "errors.log"
     file.parent.mkdir(exist_ok=True)
     with file.open("a", encoding="utf-8") as f:
-        f.write(f"\n=== {ahora():%Y-%m-%d %H:%M:%S} · while typing: {text}\n")
+        f.write(f"\n=== {now():%Y-%m-%d %H:%M:%S} · while typing: {text}\n")
         f.write(traceback.format_exc())
 
 
 def greeting(name: str) -> str:
     """'Good afternoon, Ana.' depending on the time of day."""
-    hour = ahora().hour
+    hour = now().hour
     if 6 <= hour < 14:
         moment = t("main.good_morning")
     elif 14 <= hour < 21:
@@ -133,7 +133,7 @@ def main() -> None:
     threading.Thread(target=prepare, daemon=True).start()
 
     # In the morning, the first time of the day: the daily summary (/morning).
-    if toca_resumen(config):
+    if summary_due(config):
         run_command("/morning", context)
 
     try:

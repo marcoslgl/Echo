@@ -1,165 +1,157 @@
-"""Comandos para guardar, retomar y exportar conversaciones.
+"""Commands to save, continue and export conversations.
 
-/save    guarda la conversación de ahora en data/conversaciones/.
-/load    sin nombre, lista las guardadas; con nombre, la retoma.
-/export  la pasa a un .md en Documentos/Echo/ para leerla o compartirla.
+/save    saves the current conversation in data/conversations/.
+/load    without a name, lists the saved ones; with a name, continues it.
+/export  turns it into a .md in Documents/Echo/ to read or share it.
 
-El trabajo de verdad (archivos, formato) está en echo/conversations.py.
+The real work (files, format) is in echo/conversations.py.
 """
 
-from rich.box import ROUNDED
-from rich.table import Table
-
 from echo import conversations
-from echo.commands import Context, command
-from echo.dates import ahora
+from echo.commands import Context, command, table
+from echo.dates import now
+from echo.language import t
 
 
-def _sin_guardar(ctx: Context) -> bool:
-    """¿Hay mensajes en la conversación de ahora que no están guardados?"""
+def _unsaved(ctx: Context) -> bool:
+    """Does the current conversation have messages that aren't saved?"""
     return len(ctx.brain.historial) > ctx.saved
 
 
-def _cuando(momento) -> str:
-    """'hoy 18:20', 'ayer 09:15' o '03/10 18:20'."""
-    dias = (ahora().date() - momento.date()).days
-    dia = {0: "hoy", 1: "ayer"}.get(dias, f"{momento:%d/%m}")
-    return f"{dia} {momento:%H:%M}"
+def _when(moment) -> str:
+    """'hoy 18:20', 'ayer 09:15' or '03/10 18:20'."""
+    days = (now().date() - moment.date()).days
+    day = {0: t("date.today"), 1: t("date.yesterday")}.get(days, f"{moment:%d/%m}")
+    return f"{day} {moment:%H:%M}"
 
 
 # ---------------------------------------------------------------- /save
 
 
 @command("/save")
-def _save(ctx: Context, argumento: str) -> None:
-    historial = ctx.brain.historial
-    if not historial:
-        ctx.console.info("Todavía no hay nada que guardar.")
+def _save(ctx: Context, argument: str) -> None:
+    history = ctx.brain.historial
+    if not history:
+        ctx.console.info(t("save.nothing"))
         return
 
-    if argumento:  # con nombre
-        titulo = argumento
-        nombre = conversations.nombre_de_archivo(argumento)
+    if argument:  # with a name
+        title = argument
+        name = conversations.nombre_de_archivo(argument)
         if (
-            nombre != ctx.conversation
-            and conversations.existe(nombre)
-            and not ctx.console.confirm(
-                f"Ya hay una conversación guardada como «{nombre}». ¿La sustituyo?"
-            )
+            name != ctx.conversation
+            and conversations.existe(name)
+            and not ctx.console.confirm(t("save.replace", name=name))
         ):
-            ctx.console.info("No he guardado nada. Prueba con otro nombre.")
+            ctx.console.info(t("save.not_saved"))
             return
-    elif ctx.conversation:  # ya estaba guardada: se actualiza
-        nombre, titulo = ctx.conversation, ctx.title
-    else:  # sin nombre: el principio de mi primer mensaje, sin pisar otra
-        titulo = conversations.titulo_automatico(historial)
-        base = nombre = conversations.nombre_de_archivo(titulo)
-        numero = 2
-        while conversations.existe(nombre):
-            nombre = f"{base}-{numero}"
-            numero += 1
+    elif ctx.conversation:  # it was already saved: update it
+        name, title = ctx.conversation, ctx.title
+    else:  # no name: the start of the first message, without overwriting another
+        title = conversations.titulo_automatico(history)
+        base = name = conversations.nombre_de_archivo(title)
+        number = 2
+        while conversations.existe(name):
+            name = f"{base}-{number}"
+            number += 1
 
     try:
-        conversations.guardar(nombre, titulo, historial)
+        conversations.guardar(name, title, history)
     except OSError as error:
-        ctx.console.error(f"No he podido guardarla: {error}")
+        ctx.console.error(t("save.failed", error=error))
         return
-    ctx.conversation, ctx.title, ctx.saved = nombre, titulo, len(historial)
-    ctx.console.success(f"Conversación guardada como [accent]{nombre}[/].")
-    ctx.console.info(f"Retómala cuando quieras con /load {nombre}")
+    ctx.conversation, ctx.title, ctx.saved = name, title, len(history)
+    ctx.console.success(t("save.done", name=name))
+    ctx.console.info(t("save.continue", name=name))
 
 
 # ---------------------------------------------------------------- /load
 
 
-def _listar(ctx: Context) -> None:
-    guardadas = conversations.listar()
-    if not guardadas:
-        ctx.console.info(
-            "No hay conversaciones guardadas. Guarda la de ahora con /save."
-        )
+def _list(ctx: Context) -> None:
+    saved = conversations.listar()
+    if not saved:
+        ctx.console.info(t("load.none"))
         return
-    tabla = Table(box=ROUNDED, border_style="muted", header_style="title")
-    tabla.add_column("Nombre", style="accent", no_wrap=True)
-    tabla.add_column("Título", style="text")
-    tabla.add_column("Guardada", style="muted", no_wrap=True)
-    tabla.add_column("Mensajes", justify="right", style="muted")
-    for g in guardadas:
-        actual = " [muted](abierta)[/]" if g.nombre == ctx.conversation else ""
-        tabla.add_row(g.nombre + actual, g.titulo, _cuando(g.guardada), str(g.mensajes))
-    ctx.console.show(tabla)
-    ctx.console.info("Retoma una con /load <nombre> (Tab completa el nombre).")
+    tbl = table()
+    tbl.add_column(t("load.name"), style="accent", no_wrap=True)
+    tbl.add_column(t("load.title"), style="text")
+    tbl.add_column(t("load.saved"), style="muted", no_wrap=True)
+    tbl.add_column(t("load.messages"), justify="right", style="muted")
+    for s in saved:
+        is_open = f" [muted]{t('load.open')}[/]" if s.nombre == ctx.conversation else ""
+        tbl.add_row(s.nombre + is_open, s.titulo, _when(s.guardada), str(s.mensajes))
+    ctx.console.show(tbl)
+    ctx.console.info(t("load.how"))
 
 
 @command("/load", options=conversations.nombres)
-def _load(ctx: Context, argumento: str) -> None:
-    if not argumento:
-        _listar(ctx)
+def _load(ctx: Context, argument: str) -> None:
+    if not argument:
+        _list(ctx)
         return
-    nombre = conversations.buscar(argumento)
-    if nombre is None:
-        ctx.console.error(f"No encuentro ninguna conversación «{argumento}».")
-        ctx.console.info("Escribe /load para ver las que hay.")
+    name = conversations.buscar(argument)
+    if name is None:
+        ctx.console.error(t("load.not_found", name=argument))
+        ctx.console.info(t("load.see_list"))
         return
-    # Nunca se pierde una conversación sin querer.
+    # A conversation is never lost by accident.
     if (
-        nombre != ctx.conversation
-        and _sin_guardar(ctx)
-        and not ctx.console.confirm(
-            "La conversación de ahora tiene mensajes sin guardar. ¿La cambio igualmente?"
-        )
+        name != ctx.conversation
+        and _unsaved(ctx)
+        and not ctx.console.confirm(t("load.unsaved"))
     ):
-        ctx.console.info("Me quedo con la de ahora. Puedes guardarla con /save.")
+        ctx.console.info(t("load.kept"))
         return
 
     try:
-        titulo, mensajes = conversations.cargar(nombre)
+        title, messages = conversations.cargar(name)
     except (OSError, ValueError) as error:
-        ctx.console.error(f"No he podido abrirla: {error}")
+        ctx.console.error(t("load.failed", error=error))
         return
-    ctx.brain.historial = mensajes
-    ctx.conversation, ctx.title, ctx.saved = nombre, titulo, len(mensajes)
+    ctx.brain.historial = messages
+    ctx.conversation, ctx.title, ctx.saved = name, title, len(messages)
 
-    ctx.console.success(f"Retomada «{titulo}».")
-    # Lo último que hablamos, para saber por dónde íbamos.
-    turnos = conversations.turnos(mensajes)
-    mio = next((t for r, t in reversed(turnos) if r == "user"), "")
-    suyo = next((t for r, t in reversed(turnos) if r == "assistant"), "")
-    if mio:
-        corto = mio if len(mio) <= 200 else mio[:200] + "…"
-        ctx.console.show(f"[accent]❯[/] [muted]{corto}[/]")
-    if suyo:
-        ctx.console.answer(suyo)
+    ctx.console.success(t("load.done", title=title))
+    # The last thing said, to know where things were.
+    turns = conversations.turnos(messages)
+    mine = next((text for r, text in reversed(turns) if r == "user"), "")
+    theirs = next((text for r, text in reversed(turns) if r == "assistant"), "")
+    if mine:
+        short = mine if len(mine) <= 200 else mine[:200] + "…"
+        ctx.console.show(f"[accent]❯[/] [muted]{short}[/]")
+    if theirs:
+        ctx.console.answer(theirs)
 
 
 # ---------------------------------------------------------------- /export
 
 
 @command("/export", options=conversations.nombres)
-def _export(ctx: Context, argumento: str) -> None:
-    if argumento:  # una guardada
-        nombre = conversations.buscar(argumento)
-        if nombre is None:
-            ctx.console.error(f"No encuentro ninguna conversación «{argumento}».")
-            ctx.console.info("Escribe /load para ver las que hay.")
+def _export(ctx: Context, argument: str) -> None:
+    if argument:  # a saved one
+        name = conversations.buscar(argument)
+        if name is None:
+            ctx.console.error(t("load.not_found", name=argument))
+            ctx.console.info(t("load.see_list"))
             return
         try:
-            titulo, mensajes = conversations.cargar(nombre)
+            title, messages = conversations.cargar(name)
         except (OSError, ValueError) as error:
-            ctx.console.error(f"No he podido abrirla: {error}")
+            ctx.console.error(t("load.failed", error=error))
             return
-    else:  # la de ahora
-        mensajes = ctx.brain.historial
-        titulo = ctx.title or conversations.titulo_automatico(mensajes)
+    else:  # the current one
+        messages = ctx.brain.historial
+        title = ctx.title or conversations.titulo_automatico(messages)
 
-    if not conversations.turnos(mensajes):
-        ctx.console.info("Todavía no hay nada que exportar.")
+    if not conversations.turnos(messages):
+        ctx.console.info(t("export.nothing"))
         return
-    usuario = ctx.config.get("user", {}).get("name", "")
+    user = ctx.config.get("user", {}).get("name", "")
     try:
-        archivo = conversations.exportar(titulo, mensajes, usuario)
+        file = conversations.exportar(title, messages, user)
     except OSError as error:
-        ctx.console.error(f"No he podido exportarla: {error}")
+        ctx.console.error(t("export.failed", error=error))
         return
-    # Sin la ruta completa (C:/Users/...): basta con saber dónde buscarla.
-    ctx.console.success(f"Exportada a [accent]Documentos/Echo/{archivo.name}[/]")
+    # Without the full path (C:/Users/...): knowing where to look is enough.
+    ctx.console.success(t("export.done", file=file.name))

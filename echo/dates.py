@@ -1,188 +1,281 @@
-"""Utilidades de fechas que comparten varias herramientas (recordatorios, agenda...).
+"""Date helpers shared by several tools (reminders, calendar...).
 
-Regla de oro: las fechas las calcula el código, no el modelo. Los modelos
-pequeños se equivocan a menudo contando días ("el lunes" -> sábado 10).
+Golden rule: dates are worked out by the code, not by the model. Small models
+often miscount days ("el lunes" -> Saturday the 10th).
+
+Two halves:
+- Reading what the user wrote ("viernes 16", "16 de octubre", "15/10").
+- Writing dates for the user and the model ("el viernes 16 de octubre",
+  "on Friday 16 October"), in the current language. Numeric dates are always
+  day/month, in English too.
 """
 
 import re
 from datetime import date, datetime, time, timedelta
 
-# Nombres en español escritos a mano, para no depender del idioma de Windows.
-DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
-MESES = [
-    "enero",
-    "febrero",
-    "marzo",
-    "abril",
-    "mayo",
-    "junio",
-    "julio",
-    "agosto",
-    "septiembre",
-    "octubre",
-    "noviembre",
-    "diciembre",
-]
+from echo import language
+from echo.language import t
+
+# Names written by hand, so they don't depend on the Windows language.
+WEEKDAYS = {
+    "es": ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"],
+    "en": [
+        "Monday",
+        "Tuesday",
+        "Wednesday",
+        "Thursday",
+        "Friday",
+        "Saturday",
+        "Sunday",
+    ],
+}
+MONTHS = {
+    "es": [
+        "enero",
+        "febrero",
+        "marzo",
+        "abril",
+        "mayo",
+        "junio",
+        "julio",
+        "agosto",
+        "septiembre",
+        "octubre",
+        "noviembre",
+        "diciembre",
+    ],
+    "en": [
+        "January",
+        "February",
+        "March",
+        "April",
+        "May",
+        "June",
+        "July",
+        "August",
+        "September",
+        "October",
+        "November",
+        "December",
+    ],
+}
+# What the user writes is read in Spanish (English: phase 7, step 3).
+_WEEKDAYS_ES = [w.translate(str.maketrans("áéíóú", "aeiou")) for w in WEEKDAYS["es"]]
+_MONTHS_ES = MONTHS["es"]
 
 
-def ahora() -> datetime:
-    """La hora actual, con la zona horaria del ordenador (tiene en cuenta el
-    cambio de hora de verano)."""
+def now() -> datetime:
+    """The current time, with the computer's time zone (it knows about
+    daylight saving time)."""
     return datetime.now().astimezone()
 
 
-def hoy() -> date:
-    return ahora().date()
+def today() -> date:
+    return now().date()
 
 
-def numero(valor) -> int:
-    """El modelo a veces manda los números como texto ("15"): los convertimos."""
+def to_int(value) -> int:
+    """The model sometimes sends numbers as text ("15"): convert them."""
     try:
-        return max(0, int(float(valor or 0)))
+        return max(0, int(float(value or 0)))
     except (TypeError, ValueError):
         return 0
 
 
-def sin_tildes(texto: str) -> str:
-    """Quita las tildes (la ñ se queda: "mañana" sigue siendo "mañana")."""
-    return texto.translate(str.maketrans("áéíóú", "aeiou"))
+def strip_accents(text: str) -> str:
+    """Removes accents (the ñ stays: "mañana" is still "mañana")."""
+    return text.translate(str.maketrans("áéíóú", "aeiou"))
 
 
-def leer_hora(texto: str) -> time | None:
-    """'09:30' o '9:30' -> time(9, 30). None si no es una hora válida."""
+# ---------------------------------------------------------------- reading
+
+
+def parse_time(text: str) -> time | None:
+    """'09:30' or '9:30' -> time(9, 30). None if it isn't a valid time."""
     try:
-        horas, minutos = (texto or "").strip().split(":")
-        return time(int(horas), int(minutos))
+        hours, minutes = (text or "").strip().split(":")
+        return time(int(hours), int(minutes))
     except ValueError:
         return None
 
 
-def calcular_dia(dia: str, hora_del_dia: time | None = None) -> date | None:
-    """Convierte 'hoy', 'mañana', 'pasado mañana', 'lunes'... o una fecha
+def parse_day(day: str, time_of_day: time | None = None) -> date | None:
+    """Turns 'hoy', 'mañana', 'pasado mañana', 'lunes'... or a date
     ('2026-10-15', '15/10', '15/10/2026', 'viernes 16', '16 de octubre',
-    'el 16') en un día concreto. None si no se entiende.
+    'el 16') into an actual day. None if it isn't understood.
 
-    Con un día de la semana se elige el próximo con ese nombre. Si es hoy y
-    la hora ya ha pasado, el de la semana que viene.
+    With a weekday, the next one with that name. If it's today and the time
+    has already passed, the one next week.
     """
-    dia = sin_tildes((dia or "hoy").strip().lower()).removeprefix("el ")
-    # "próximo martes" y "martes que viene" = el próximo martes
-    dia = dia.removeprefix("proximo ").removesuffix(" que viene")
-    dia_de_hoy = hoy()
-    if dia in ("", "hoy"):
-        return dia_de_hoy
-    if dia == "mañana":
-        return dia_de_hoy + timedelta(days=1)
-    if dia == "pasado mañana":
-        return dia_de_hoy + timedelta(days=2)
-    dias_semana = [sin_tildes(d) for d in DIAS]
-    if dia in dias_semana:
-        faltan = (dias_semana.index(dia) - dia_de_hoy.weekday()) % 7
-        if faltan == 0 and hora_del_dia is not None and hora_del_dia <= ahora().time():
-            faltan = 7
-        return dia_de_hoy + timedelta(days=faltan)
-    hablada = _fecha_hablada(dia, dias_semana, dia_de_hoy)
-    if hablada is not None:
-        return hablada
+    day = strip_accents((day or "hoy").strip().lower()).removeprefix("el ")
+    # "próximo martes" and "martes que viene" = next Tuesday
+    day = day.removeprefix("proximo ").removesuffix(" que viene")
+    this_day = today()
+    if day in ("", "hoy"):
+        return this_day
+    if day == "mañana":
+        return this_day + timedelta(days=1)
+    if day == "pasado mañana":
+        return this_day + timedelta(days=2)
+    if day in _WEEKDAYS_ES:
+        ahead = (_WEEKDAYS_ES.index(day) - this_day.weekday()) % 7
+        if ahead == 0 and time_of_day is not None and time_of_day <= now().time():
+            ahead = 7
+        return this_day + timedelta(days=ahead)
+    spoken = _spoken_date(day, this_day)
+    if spoken is not None:
+        return spoken
     try:
-        if "-" in dia:  # 2026-10-15
-            return date.fromisoformat(dia)
-        partes = [int(p) for p in dia.split("/")]  # 15/10 o 15/10/2026
-        if len(partes) == 3:
-            return date(partes[2], partes[1], partes[0])
-        if len(partes) == 2:  # sin año: este año, o el que viene si ya pasó
-            fecha = date(dia_de_hoy.year, partes[1], partes[0])
+        if "-" in day:  # 2026-10-15
+            return date.fromisoformat(day)
+        parts = [int(p) for p in day.split("/")]  # 15/10 or 15/10/2026
+        if len(parts) == 3:
+            return date(parts[2], parts[1], parts[0])
+        if len(parts) == 2:  # no year: this year, or next if it has passed
+            result = date(this_day.year, parts[1], parts[0])
             return (
-                fecha
-                if fecha >= dia_de_hoy
-                else fecha.replace(year=dia_de_hoy.year + 1)
+                result if result >= this_day else result.replace(year=this_day.year + 1)
             )
     except ValueError:
         pass
     return None
 
 
-def _fecha_hablada(dia: str, dias_semana: list[str], dia_de_hoy: date) -> date | None:
-    """Fechas como las decimos: 'viernes 16', 'el 16', 'día 16', '16 de octubre',
-    'viernes 16 de octubre de 2026'. El nombre del día se ignora: manda el número.
-    Sin mes, el próximo día 16 (este mes, o el que viene si ya pasó); sin año,
-    este año (o el que viene si ya pasó)."""
-    patron = (
-        rf"(?:(?:{'|'.join(dias_semana)}),? )?(?:dia )?(\d{{1,2}})"
-        rf"(?: de ({'|'.join(MESES)}))?(?:,? de (\d{{4}}))?"
+def _spoken_date(day: str, this_day: date) -> date | None:
+    """Dates as people say them: 'viernes 16', 'el 16', 'día 16', '16 de
+    octubre', 'viernes 16 de octubre de 2026'. The weekday is ignored: the
+    number wins. Without a month, the next 16th (this month, or next if it has
+    passed); without a year, this year (or next if it has passed)."""
+    pattern = (
+        rf"(?:(?:{'|'.join(_WEEKDAYS_ES)}),? )?(?:dia )?(\d{{1,2}})"
+        rf"(?: de ({'|'.join(_MONTHS_ES)}))?(?:,? de (\d{{4}}))?"
     )
-    encontrado = re.fullmatch(patron, dia)
-    if not encontrado:
+    found = re.fullmatch(pattern, day)
+    if not found:
         return None
-    numero_dia, mes, anio = encontrado.groups()
+    day_number, month, year = found.groups()
     try:
-        if mes is None:  # "el 16": este mes o el siguiente
-            fecha = dia_de_hoy.replace(day=int(numero_dia))
-            if fecha < dia_de_hoy:
-                siguiente = dia_de_hoy.replace(day=1) + timedelta(days=32)
-                fecha = siguiente.replace(day=int(numero_dia))
-            return fecha
-        fecha = date(
-            int(anio or dia_de_hoy.year), MESES.index(mes) + 1, int(numero_dia)
+        if month is None:  # "el 16": this month or the next
+            result = this_day.replace(day=int(day_number))
+            if result < this_day:
+                next_month = this_day.replace(day=1) + timedelta(days=32)
+                result = next_month.replace(day=int(day_number))
+            return result
+        result = date(
+            int(year or this_day.year), _MONTHS_ES.index(month) + 1, int(day_number)
         )
-        if anio is None and fecha < dia_de_hoy:
-            fecha = fecha.replace(year=dia_de_hoy.year + 1)
-        return fecha
-    except ValueError:  # 31 de febrero...
+        if year is None and result < this_day:
+            result = result.replace(year=this_day.year + 1)
+        return result
+    except ValueError:  # 31 February...
         return None
 
 
-def completar_dia(dia: str, mensaje: str) -> str:
-    """Si el modelo manda solo 'viernes' pero yo escribí 'el viernes 16',
-    devuelve 'viernes 16'.
+def complete_day(day: str, message: str) -> str:
+    """If the model sends just 'viernes' but the user wrote 'el viernes 16',
+    returns 'viernes 16'.
 
-    El modelo a veces se come el número al pasar el día a la herramienta, y
-    "viernes" a secas es el próximo viernes (el 9 en vez del 16). Mi mensaje
-    es la fuente fiable: si en él va ese día de la semana con un número
-    detrás, se usa eso.
+    The model sometimes drops the number when passing the day to the tool, and
+    a bare "viernes" is next Friday (the 9th instead of the 16th). The user's
+    message is the reliable source: if it has that weekday followed by a
+    number, that's used.
     """
-    limpio = sin_tildes((dia or "").strip().lower()).removeprefix("el ")
-    if limpio not in [sin_tildes(d) for d in DIAS]:
-        return dia  # ya trae número, o es "mañana", "15/10"...
-    meses = "|".join(MESES)
-    encontrado = re.search(
-        rf"\b{limpio},? (\d{{1,2}}(?: de (?:{meses}))?(?:,? de \d{{4}})?)\b",
-        sin_tildes((mensaje or "").lower()),
+    clean = strip_accents((day or "").strip().lower()).removeprefix("el ")
+    if clean not in _WEEKDAYS_ES:
+        return day  # it already has a number, or it's "mañana", "15/10"...
+    months = "|".join(_MONTHS_ES)
+    found = re.search(
+        rf"\b{clean},? (\d{{1,2}}(?: de (?:{months}))?(?:,? de \d{{4}})?)\b",
+        strip_accents((message or "").lower()),
     )
-    return f"{limpio} {encontrado.group(1)}" if encontrado else dia
+    return f"{clean} {found.group(1)}" if found else day
 
 
-def separar_fecha(texto: str) -> tuple[date | None, str]:
-    """Busca una fecha dentro de un texto: 'citas del 16 de octubre' ->
-    (16 de octubre, 'citas del'). Si no hay ninguna, (None, texto)."""
-    limpio = sin_tildes((texto or "").lower())
-    dias = "|".join(sin_tildes(d) for d in DIAS)
-    patron = (  # las formas con "/" y "-" primero: si no, en "16/10" cogería solo "16"
+def split_date(text: str) -> tuple[date | None, str]:
+    """Looks for a date inside a text: 'citas del 16 de octubre' ->
+    (16 October, 'citas del'). Without one, (None, text)."""
+    clean = strip_accents((text or "").lower())
+    weekdays = "|".join(_WEEKDAYS_ES)
+    pattern = (  # the forms with "/" and "-" first: otherwise "16/10" would give "16"
         r"\b\d{1,2}/\d{1,2}(?:/\d{4})?\b|\b\d{4}-\d{2}-\d{2}\b"
-        rf"|\b(?:(?:{dias}),? )?(?:dia )?\d{{1,2}}(?: de (?:{'|'.join(MESES)}))?(?:,? de \d{{4}})?\b"
-        rf"|\bpasado mañana\b|\bmañana\b|\bhoy\b|\b(?:{dias})\b"
+        rf"|\b(?:(?:{weekdays}),? )?(?:dia )?\d{{1,2}}(?: de (?:{'|'.join(_MONTHS_ES)}))?(?:,? de \d{{4}})?\b"
+        rf"|\bpasado mañana\b|\bmañana\b|\bhoy\b|\b(?:{weekdays})\b"
     )
-    for encontrado in re.finditer(patron, limpio):
-        fecha = calcular_dia(encontrado.group())
-        if fecha is not None:
-            resto = (limpio[: encontrado.start()] + limpio[encontrado.end() :]).strip()
-            return fecha, resto
-    return None, texto
+    for found in re.finditer(pattern, clean):
+        result = parse_day(found.group())
+        if result is not None:
+            rest = (clean[: found.start()] + clean[found.end() :]).strip()
+            return result, rest
+    return None, text
 
 
-def nombre_dia(fecha: date) -> str:
-    """'hoy' / 'mañana' / 'el jueves 15 de octubre' (con el año si no es este)."""
-    dia_de_hoy = hoy()
-    if fecha == dia_de_hoy:
-        return "hoy"
-    if fecha == dia_de_hoy + timedelta(days=1):
-        return "mañana"
-    texto = f"el {DIAS[fecha.weekday()]} {fecha.day} de {MESES[fecha.month - 1]}"
-    if fecha.year != dia_de_hoy.year:
-        texto += f" de {fecha.year}"
-    return texto
+# ---------------------------------------------------------------- writing
 
 
-def describir_momento(momento: datetime) -> str:
-    """'hoy a las 18:30' / 'mañana a las 10:00' / 'el lunes 5 de octubre a las 09:00'."""
-    return f"{nombre_dia(momento.date())} a las {momento:%H:%M}"
+def weekday_name(day: date) -> str:
+    """'viernes' / 'Friday'."""
+    return WEEKDAYS[language.current()][day.weekday()]
+
+
+def month_name(month: int) -> str:
+    """'octubre' / 'October'."""
+    return MONTHS[language.current()][month - 1]
+
+
+def long_date(day: date) -> str:
+    """'viernes 16 de octubre' / 'Friday 16 October'."""
+    return t(
+        "date.long",
+        weekday=weekday_name(day),
+        day=day.day,
+        month=month_name(day.month),
+    )
+
+
+def short_date(day: date) -> str:
+    """'hoy', 'mañana' or 'jueves 15 oct' (for tables)."""
+    difference = (day - today()).days
+    if difference == 0:
+        return f"[bold accent2]{t('date.today')}[/]"
+    if difference == 1:
+        return f"[accent2]{t('date.tomorrow')}[/]"
+    return f"{weekday_name(day)} {day.day} {month_name(day.month)[:3]}"
+
+
+def day_name(day: date) -> str:
+    """'hoy' / 'mañana' / 'el jueves 15 de octubre' (with the year if it isn't
+    this one). In English: 'today' / 'tomorrow' / 'on Thursday 15 October'."""
+    this_day = today()
+    if day == this_day:
+        return t("date.today")
+    if day == this_day + timedelta(days=1):
+        return t("date.tomorrow")
+    text = t(
+        "date.on_day",
+        weekday=weekday_name(day),
+        day=day.day,
+        month=month_name(day.month),
+    )
+    if day.year != this_day.year:
+        text += t("date.year", year=day.year)
+    return text
+
+
+def describe_moment(moment: datetime) -> str:
+    """'hoy a las 18:30' / 'el lunes 5 de octubre a las 09:00' (English:
+    'today at 18:30')."""
+    return t("date.at", day=day_name(moment.date()), time=f"{moment:%H:%M}")
+
+
+def time_until(moment: datetime) -> str:
+    """'en 5 min', 'en 2 h 10 min', 'en 3 días' (English: 'in 5 min'...)."""
+    minutes = max(0, round((moment - now()).total_seconds() / 60))
+    if minutes < 60:
+        return t("date.in_minutes", minutes=minutes)
+    if minutes < 24 * 60:
+        hours, rest = divmod(minutes, 60)
+        if rest:
+            return t("date.in_hours_minutes", hours=hours, minutes=rest)
+        return t("date.in_hours", hours=hours)
+    days = round(minutes / (24 * 60))
+    return t("date.in_one_day") if days == 1 else t("date.in_days", days=days)

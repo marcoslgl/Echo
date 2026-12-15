@@ -13,7 +13,8 @@ from datetime import date
 from functools import cache
 
 from echo.config import load_config
-from echo.dates import DIAS, MESES
+from echo.dates import long_date
+from echo.language import has, t
 from echo.tools import herramienta
 
 URL_GEOCODIFICAR = "https://geocoding-api.open-meteo.com/v1/search"
@@ -22,38 +23,8 @@ URL_PRONOSTICO = "https://api.open-meteo.com/v1/forecast"
 # Ciudad por defecto: la de config.local.yaml.
 CIUDAD_POR_DEFECTO = (load_config().get("location", {}).get("city") or "").strip()
 
-# Códigos del tiempo de la OMM que usa Open-Meteo, traducidos a texto.
-# https://open-meteo.com/en/docs (sección "WMO Weather interpretation codes")
-DESCRIPCIONES = {
-    0: "despejado",
-    1: "casi despejado",
-    2: "parcialmente nublado",
-    3: "nublado",
-    45: "niebla",
-    48: "niebla con escarcha",
-    51: "llovizna débil",
-    53: "llovizna",
-    55: "llovizna intensa",
-    56: "llovizna helada",
-    57: "llovizna helada intensa",
-    61: "lluvia débil",
-    63: "lluvia",
-    65: "lluvia fuerte",
-    66: "lluvia helada",
-    67: "lluvia helada fuerte",
-    71: "nevada débil",
-    73: "nieve",
-    75: "nevada fuerte",
-    77: "granizo fino",
-    80: "chubascos débiles",
-    81: "chubascos",
-    82: "chubascos fuertes",
-    85: "chubascos de nieve",
-    86: "chubascos de nieve fuertes",
-    95: "tormenta",
-    96: "tormenta con granizo",
-    99: "tormenta fuerte con granizo",
-}
+# The texts of the WMO weather codes used by Open-Meteo are in echo/texts
+# ("weather.code_N"): https://open-meteo.com/en/docs ("WMO Weather interpretation codes").
 
 
 def _pedir_json(url: str, **parametros) -> dict:
@@ -75,18 +46,20 @@ def _coordenadas(ciudad: str) -> tuple[str, float, float] | None:
 
 
 def describir(codigo: int) -> str:
-    return DESCRIPCIONES.get(codigo, "tiempo variable")
+    """The sky for a weather code, in the current language ("despejado"/"clear")."""
+    clave = f"weather.code_{codigo}"
+    return t(clave) if has(clave) else t("weather.variable")
 
 
 def nombre_del_dia(fecha_iso: str, hoy: date) -> str:
     """'2026-10-03' -> 'mañana, sábado 3 de octubre'."""
     fecha = date.fromisoformat(fecha_iso)
-    texto = f"{DIAS[fecha.weekday()]} {fecha.day} de {MESES[fecha.month - 1]}"
+    texto = long_date(fecha)
     diferencia = (fecha - hoy).days
     if diferencia == 0:
-        return f"hoy, {texto}"
+        return f"{t('date.today')}, {texto}"
     if diferencia == 1:
-        return f"mañana, {texto}"
+        return f"{t('date.tomorrow')}, {texto}"
     return texto
 
 

@@ -21,7 +21,7 @@ from datetime import datetime
 
 from echo import documents
 from echo.config import DATA
-from echo.dates import ahora, sin_tildes
+from echo.dates import now, strip_accents
 
 BASE = DATA / "memory.sqlite"
 # Hasta este número de recuerdos, se le pasan todos al modelo (unos 400 tokens).
@@ -108,7 +108,7 @@ def guardar(texto: str, confirmar: Callable[[str], bool] | None = None) -> str:
     vector = documents.vectores([texto])[0]
     parecidos = _comparar(vector)
     nota, anterior = parecidos[0] if parecidos else (0.0, None)
-    fecha = ahora().isoformat(timespec="seconds")
+    fecha = now().isoformat(timespec="seconds")
     with _conectar() as conexion:
         if anterior and nota >= IGUAL:
             return f"Ya lo recordaba: «{anterior.texto}»."
@@ -153,12 +153,12 @@ def relevantes(mensaje: str) -> list[str]:
 def pide_recordar(mensaje: str) -> str | None:
     """'Recuerda que X' -> 'X'. None si no lo pide, o si lleva fecha u hora
     ("recuerda que mañana a las 10...": eso es un recordatorio)."""
-    encontrado = PIDE_RECORDAR.match(sin_tildes(mensaje.lower()))
+    encontrado = PIDE_RECORDAR.match(strip_accents(mensaje.lower()))
     if not encontrado:
         return None
     # El dato con mis mayúsculas y tildes: el mismo trozo del mensaje original.
     dato = mensaje[encontrado.start(1) :].strip()
-    if CUANDO.search(sin_tildes(dato.lower())):
+    if CUANDO.search(strip_accents(dato.lower())):
         return None
     return dato
 

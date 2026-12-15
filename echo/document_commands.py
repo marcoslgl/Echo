@@ -1,81 +1,77 @@
-"""Comandos de mis documentos (RAG).
+"""Commands for the user's documents (RAG).
 
-/docs          qué documentos tiene indexados Echo
-/docs reindex  ponerlo al día ahora (solo lo nuevo, lo cambiado y lo borrado)
+/docs          which documents Echo has indexed
+/docs reindex  update the index now (only what's new, changed or deleted)
 
-Normalmente no hace falta /docs reindex: Echo se pone al día solo al abrirse
-y antes de cada búsqueda.
+/docs reindex is rarely needed: Echo updates itself when it opens and before
+every search.
 """
 
 from collections import Counter
 from pathlib import PurePosixPath
 
-from rich.box import ROUNDED
-from rich.table import Table
-
 from echo import documents
-from echo.commands import Context, command
+from echo.commands import Context, command, table
+from echo.language import t
 
-# Hasta cuántos documentos sin texto se listan uno a uno en /docs.
-MAX_LISTADOS = 5
+# Up to how many documents without text are listed one by one in /docs.
+MAX_LISTED = 5
+
+# Why a document has no fragments, as stored in the index -> its text key.
+_ERRORS = {documents.SIN_TEXTO: "docs.no_text", documents.MUY_CORTO: "docs.too_short"}
 
 
-def _reindexar(ctx: Context) -> None:
-    with ctx.console.thinking("revisando tus documentos…"):
+def _reindex(ctx: Context) -> None:
+    with ctx.console.thinking(t("docs.checking")):
         try:
-            resumen = documents.sincronizar(avisar=ctx.console.progress)
-        except Exception as error:  # noqa: BLE001 (Ollama cerrado...: se cuenta y se sigue)
-            ctx.console.error(f"No he podido indexar: {error}")
+            summary = documents.sincronizar(avisar=ctx.console.progress)
+        except Exception as error:  # noqa: BLE001 (Ollama closed...: say so and carry on)
+            ctx.console.error(t("docs.failed", error=error))
             return
-    cambios = [f"{n} {que}" for que, n in resumen.items() if n and que != "errores"]
-    if cambios:
-        ctx.console.success("Índice al día: " + ", ".join(cambios) + ".")
+    changes = [
+        t(f"docs.{what}", count=n)
+        for what, n in summary.items()
+        if n and what != "errores"
+    ]
+    if changes:
+        ctx.console.success(t("docs.updated", changes=", ".join(changes)))
     else:
-        ctx.console.success("Índice al día: no había nada nuevo.")
-    if resumen["errores"]:
-        ctx.console.info(f"{resumen['errores']} no se han podido leer (mira /docs).")
+        ctx.console.success(t("docs.up_to_date"))
+    if summary["errores"]:
+        ctx.console.info(t("docs.unreadable", count=summary["errores"]))
 
 
 @command("/docs", options=["reindex"])
-def _docs(ctx: Context, argumento: str) -> None:
-    if argumento.lower() == "reindex":
-        _reindexar(ctx)
+def _docs(ctx: Context, argument: str) -> None:
+    if argument.lower() == "reindex":
+        _reindex(ctx)
         return
-    if argumento:
-        ctx.console.error(f"No conozco «{argumento}». Usa /docs o /docs reindex.")
+    if argument:
+        ctx.console.error(t("docs.unknown", argument=argument))
         return
 
-    filas = documents.indexados()
-    if not filas:
-        ctx.console.info(
-            "Todavía no hay nada indexado. Se hace solo al abrir Echo; "
-            "o ahora con /docs reindex."
-        )
+    rows = documents.indexados()
+    if not rows:
+        ctx.console.info(t("docs.empty"))
         return
-    buenos = [f for f in filas if not f[2]]
-    sin_nada = [f for f in filas if f[2]]
-    # Pocos sin texto: se listan. Muchos (datos de práctica...): una línea
-    # de resumen, para que no entierren los apuntes de verdad.
-    listar = buenos + (sin_nada if len(sin_nada) <= MAX_LISTADOS else [])
+    good = [r for r in rows if not r[2]]
+    empty = [r for r in rows if r[2]]
+    # A few without text: listed. Many (practice data...): one summary line, so
+    # they don't bury the real notes.
+    listed = good + (empty if len(empty) <= MAX_LISTED else [])
 
-    tabla = Table(box=ROUNDED, border_style="muted", header_style="title")
-    tabla.add_column("Documento", style="text")
-    tabla.add_column("Fragmentos", justify="right", style="muted")
-    for ruta, trozos, error in listar:
-        tabla.add_row(ruta, f"[error]{error}[/]" if error else str(trozos))
-    ctx.console.show(tabla)
+    tbl = table()
+    tbl.add_column(t("docs.document"), style="text")
+    tbl.add_column(t("docs.fragments"), justify="right", style="muted")
+    for path, chunks, error in listed:
+        reason = t(_ERRORS[error]) if error in _ERRORS else error
+        tbl.add_row(path, f"[error]{reason}[/]" if error else str(chunks))
+    ctx.console.show(tbl)
 
-    if len(sin_nada) > MAX_LISTADOS:
-        # La carpeta donde hay más, para saber qué excluir.
-        carpetas = Counter(str(PurePosixPath(ruta).parent) for ruta, _, _ in sin_nada)
-        carpeta, cuantos = carpetas.most_common(1)[0]
-        ctx.console.info(
-            f"Y {len(sin_nada)} sin texto útil (no se listan; {cuantos} en {carpeta}). "
-            "Si son datos de práctica, puedes excluir su carpeta en "
-            "config.local.yaml (documentos: excluir)."
-        )
-    total = sum(t for _, t, _ in buenos)
-    ctx.console.info(
-        f"{len(buenos)} documentos, {total} fragmentos. Pregúntame por ellos: "
-        "«¿qué decía la guía de MongoDB sobre conectarse?»"
-    )
+    if len(empty) > MAX_LISTED:
+        # The folder with the most, to know what to exclude.
+        folders = Counter(str(PurePosixPath(path).parent) for path, _, _ in empty)
+        folder, count = folders.most_common(1)[0]
+        ctx.console.info(t("docs.hidden", total=len(empty), count=count, folder=folder))
+    total = sum(chunks for _, chunks, _ in good)
+    ctx.console.info(t("docs.total", documents=len(good), fragments=total))

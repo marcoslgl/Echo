@@ -13,7 +13,7 @@ import json
 import urllib.error
 import urllib.request
 
-from echo.dates import MESES, sin_tildes
+from echo.dates import MONTHS, strip_accents
 from echo.tools import herramienta
 from echo.tools.calculator import formatear
 
@@ -231,7 +231,7 @@ URL_CAMBIO = "https://api.frankfurter.dev/v1/latest"
 
 
 def _normalizar(texto: str) -> str:
-    return " ".join(sin_tildes((texto or "").strip().lower()).rstrip(".").split())
+    return " ".join(strip_accents((texto or "").strip().lower()).rstrip(".").split())
 
 
 def _singular(texto: str) -> str:
@@ -322,7 +322,7 @@ def _convertir_moneda(cantidad: float, de: str, a: str) -> str:
     resultado = f"{cantidad * tipo:.2f}".replace(".", ",")
     return (
         f"{formatear(cantidad)} {de} = {resultado} {a} "
-        f"(cambio del Banco Central Europeo del {dia} de {MESES[mes - 1]} de {anio}: "
+        f"(cambio del Banco Central Europeo del {dia} de {MONTHS['es'][mes - 1]} de {anio}: "
         f"1 {de} = {formatear(round(tipo, 6))} {a})."
     )
 

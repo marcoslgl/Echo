@@ -11,7 +11,7 @@ import json
 from datetime import date
 
 from echo.config import DATA
-from echo.dates import hoy, nombre_dia, sin_tildes
+from echo.dates import day_name, strip_accents, today
 from echo.tools import herramienta, requiere_confirmacion
 
 ARCHIVO = DATA / "notes.json"
@@ -38,7 +38,7 @@ def _guardar(notas: list[dict]) -> None:
 
 def _normalizar(texto: str) -> str:
     """Para comparar sin importar mayúsculas ni tildes."""
-    return sin_tildes((texto or "").strip().lower())
+    return strip_accents((texto or "").strip().lower())
 
 
 def _buscar_por_titulo(notas: list[dict], titulo: str) -> list[dict]:
@@ -100,8 +100,8 @@ def crear_nota(titulo: str, contenido: str = "") -> str:
         "id": max((n["id"] for n in notas), default=0) + 1,
         "titulo": titulo,
         "lineas": lineas,
-        "creada": hoy().isoformat(),
-        "modificada": hoy().isoformat(),
+        "creada": today().isoformat(),
+        "modificada": today().isoformat(),
     }
     notas.append(nota)
     _guardar(notas)
@@ -127,7 +127,7 @@ def anadir_a_nota(titulo: str, texto: str) -> str:
     if isinstance(nota, str):
         return nota
     nota["lineas"].extend(nuevas)
-    nota["modificada"] = hoy().isoformat()
+    nota["modificada"] = today().isoformat()
     _guardar(notas)
     return f"Añadido. {_describir(nota)}"
 
@@ -160,7 +160,7 @@ def leer_notas(texto: str) -> str:
     if not encontradas:
         return f"No hay ninguna nota con '{texto}'."
     return "\n".join(
-        f"{_describir(n)} (apuntada {nombre_dia(date.fromisoformat(n['creada']))})"
+        f"{_describir(n)} (apuntada {day_name(date.fromisoformat(n['creada']))})"
         for n in encontradas
     )
 
@@ -187,7 +187,7 @@ def quitar_de_nota(titulo: str, texto: str) -> str:
     if len(quedan) == len(nota["lineas"]):
         return f"No hay nada con '{texto}' en la nota '{nota['titulo']}'."
     nota["lineas"] = quedan
-    nota["modificada"] = hoy().isoformat()
+    nota["modificada"] = today().isoformat()
     _guardar(notas)
     return f"Quitado. {_describir(nota)}"
 

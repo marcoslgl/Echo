@@ -19,7 +19,7 @@ Cómo escribir una herramienta (en su propio archivo dentro de echo/tools/):
 import re
 from collections.abc import Callable
 
-from echo.dates import sin_tildes
+from echo.dates import strip_accents
 
 # Lo que recibe el modelo cuando digo que no a una confirmación.
 CANCELADA = (
@@ -132,9 +132,9 @@ def coincide(buscado: str, texto: str, si_no_hay_palabras: bool = False) -> bool
     Por palabras, sin tildes ni mayúsculas y aceptando plurales: "los exámenes"
     encaja con "Examen de física", y "cita alergología" con "Cita de alergología".
     """
-    texto = sin_tildes(texto.lower())
+    texto = strip_accents(texto.lower())
     palabras = [
-        p for p in sin_tildes(buscado.lower()).split() if p not in PALABRAS_VACIAS
+        p for p in strip_accents(buscado.lower()).split() if p not in PALABRAS_VACIAS
     ]
     if not palabras:  # solo palabras vacías ("todo lo que haya")
         return si_no_hay_palabras
@@ -159,7 +159,7 @@ def pide_varios() -> bool:
     return bool(
         re.search(
             r"\b(todas|todos|ambas|ambos|las|los)\b",
-            sin_tildes(_peticion_actual.lower()),
+            strip_accents(_peticion_actual.lower()),
         )
     )
 

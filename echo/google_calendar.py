@@ -21,7 +21,7 @@ from datetime import date, datetime, time, timedelta
 from dotenv import load_dotenv
 
 from echo.config import ROOT, load_config
-from echo.dates import hoy as dia_de_hoy
+from echo.dates import today as dia_de_hoy
 
 load_dotenv(ROOT / ".env")  # mete las variables de .env en os.environ
 

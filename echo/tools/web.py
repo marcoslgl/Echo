@@ -7,7 +7,7 @@ from datetime import datetime
 from ddgs import DDGS
 from ddgs.exceptions import DDGSException
 
-from echo.dates import ahora
+from echo.dates import now
 from echo.tools import herramienta
 
 # Cuántos resultados le pasamos al modelo. Más resultados = más contexto
@@ -40,7 +40,7 @@ def _buscar(tipo: str, consulta: str) -> list[dict] | None:
 def _con_anio(consulta: str) -> str:
     """'ganador último mundial' -> 'ganador último mundial 2026'."""
     if RECIENTE.search(consulta) and not re.search(r"\b20\d\d\b", consulta):
-        return f"{consulta} {ahora().year}"
+        return f"{consulta} {now().year}"
     return consulta
 
 

@@ -14,7 +14,7 @@ from datetime import datetime
 from pathlib import Path
 
 from echo.config import DATA
-from echo.dates import ahora, sin_tildes
+from echo.dates import now, strip_accents
 from echo.tools.files import CARPETAS_DE_WINDOWS, _carpeta_de_windows
 
 CARPETA = DATA / "conversations"
@@ -37,7 +37,7 @@ class Guardada:
 
 def nombre_de_archivo(titulo: str) -> str:
     """'¿Qué es la fotosíntesis?' -> 'que-es-la-fotosintesis'."""
-    limpio = sin_tildes(titulo.lower()).replace("ñ", "n")
+    limpio = strip_accents(titulo.lower()).replace("ñ", "n")
     return re.sub(r"[^a-z0-9]+", "-", limpio).strip("-")[:60] or "conversacion"
 
 
@@ -73,7 +73,7 @@ def guardar(nombre: str, titulo: str, historial: list) -> None:
     CARPETA.mkdir(parents=True, exist_ok=True)
     datos = {
         "titulo": titulo,
-        "guardada": ahora().isoformat(timespec="seconds"),
+        "guardada": now().isoformat(timespec="seconds"),
         "mensajes": [_a_dict(m) for m in historial],
     }
     # Primero a un archivo temporal y luego se cambia el nombre: si algo falla
@@ -154,7 +154,7 @@ def carpeta_exportar() -> Path:
 def exportar(titulo: str, historial: list, usuario: str = "") -> Path:
     """Escribe la conversación en Markdown y devuelve dónde la ha dejado."""
     yo = usuario or "Tú"
-    cabecera = f"# {titulo}\n\n_Exportada de Echo el {ahora():%d/%m/%Y a las %H:%M}._"
+    cabecera = f"# {titulo}\n\n_Exportada de Echo el {now():%d/%m/%Y a las %H:%M}._"
     bloques = [
         f"**{yo if rol == 'user' else 'Echo'}:**\n\n{texto}"
         for rol, texto in turnos(historial)
@@ -163,6 +163,6 @@ def exportar(titulo: str, historial: list, usuario: str = "") -> Path:
 
     carpeta = carpeta_exportar()
     carpeta.mkdir(parents=True, exist_ok=True)
-    archivo = carpeta / f"{ahora():%Y-%m-%d} {nombre_de_archivo(titulo)}.md"
+    archivo = carpeta / f"{now():%Y-%m-%d} {nombre_de_archivo(titulo)}.md"
     archivo.write_text(contenido, "utf-8")
     return archivo
