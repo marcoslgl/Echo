@@ -6,11 +6,18 @@ la agenda GUARDA eventos para preguntar por ellos ("¿qué tengo esta semana?").
 - Se guarda en data/agenda.json (no se sube a git).
 - El modelo nunca ve la agenda entera: solo lo que consulta con las herramientas.
 - Al añadir un evento con hora, Echo pregunta si quiero un aviso antes.
+- Si está conectada con Google Calendar (echo/google_calendar.py), agenda.json
+  es una copia local: lo que apunto o borro va también a Google, y lo de Google
+  se descarga al abrir Echo, cada 5 minutos y antes de cada consulta.
 """
 
 import json
+import threading
+import time
+from contextlib import suppress
 from datetime import date, datetime, timedelta
 
+from echo import google_calendar as google
 from echo.config import RAIZ, cargar_config
 from echo.fechas import (
     ahora,
@@ -42,7 +49,12 @@ MINUTOS_AVISO = cargar_config().get("agenda", {}).get("aviso_minutos_antes", 60)
 
 # ---------------------------------------------------------------- guardar y cargar
 # Cada evento: {"id": 1, "titulo": "Examen de física", "fecha": "2026-10-15", "hora": "09:00"}
-# "hora" es "" si es de día completo.
+# "hora" es "" si es de día completo. Con Google Calendar, además "google_id":
+# el identificador del evento en Google (sin él, aún no se ha subido).
+
+# Solo uno a la vez cambia la agenda: la sincronización va en otro hilo, y sin
+# esto podría pisar un evento recién apuntado.
+_candado = threading.RLock()
 
 
 def _cargar() -> list[dict]:
@@ -52,10 +64,99 @@ def _cargar() -> list[dict]:
 
 
 def _guardar(eventos: list[dict]) -> None:
+    # Primero a un archivo temporal y luego se cambia por el bueno: quien lea
+    # a la vez (la barra de la consola) nunca ve el archivo a medio escribir.
     ARCHIVO.parent.mkdir(exist_ok=True)
-    ARCHIVO.write_text(
+    temporal = ARCHIVO.with_suffix(".tmp")
+    temporal.write_text(
         json.dumps(eventos, ensure_ascii=False, indent=2), encoding="utf-8"
     )
+    temporal.replace(ARCHIVO)
+
+
+# ---------------------------------------------------------------- Google Calendar
+
+DIAS_ATRAS = 60  # lo que se sincroniza: de hace 2 meses...
+DIAS_ADELANTE = 365  # ...a dentro de un año
+CADA_MINUTOS = 5  # cada cuánto se pone al día en segundo plano
+_ultima_sincronizacion = 0.0  # time.monotonic() de la última que salió bien
+
+
+def sincronizar(si_hace_mas_de: float = 0) -> None:
+    """Pone la copia local al día con Google Calendar, en los dos sentidos.
+
+    1. Sube lo apuntado sin conexión (eventos sin google_id que no han pasado).
+    2. Descarga lo de Google y sustituye lo que había en esas fechas: así entra
+       lo añadido desde el móvil y sale lo borrado allí.
+    Sin conexión no hace nada: la agenda sigue con la última copia.
+    'si_hace_mas_de': segundos; si la última fue más reciente, no repite.
+    """
+    global _ultima_sincronizacion
+    if not google.activo():
+        return
+    if time.monotonic() - _ultima_sincronizacion < si_hace_mas_de:
+        return
+    # Si otro está cambiando la agenda (o esperando un "sí"), ya se hará luego.
+    if not _candado.acquire(blocking=False):
+        return
+    try:
+        eventos = _cargar()
+        for evento in eventos:
+            if not evento.get("google_id") and _fecha(evento) >= hoy():
+                evento["google_id"] = google.crear(
+                    evento["titulo"], evento["fecha"], evento["hora"]
+                )
+                _guardar(eventos)  # uno a uno: si se corta, no se sube dos veces
+
+        desde = hoy() - timedelta(days=DIAS_ATRAS)
+        hasta = hoy() + timedelta(days=DIAS_ADELANTE)
+        de_google = google.descargar(desde, hasta)
+        # Se quedan los de fuera de esas fechas y los antiguos que nunca se subieron.
+        quedan = [
+            e
+            for e in eventos
+            if not desde <= _fecha(e) <= hasta or not e.get("google_id")
+        ]
+        siguiente = max((e["id"] for e in quedan), default=0)
+        for numero, evento in enumerate(de_google, siguiente + 1):
+            evento["id"] = numero
+        _guardar(quedan + de_google)
+        _ultima_sincronizacion = time.monotonic()
+    except google.SinConexion:
+        pass  # sin internet: se reintenta más tarde
+    finally:
+        _candado.release()
+
+
+def iniciar_sincronizacion() -> None:
+    """Hilo en segundo plano: sincroniza al abrir Echo y cada CADA_MINUTOS."""
+    if not google.activo():
+        return
+
+    def bucle() -> None:
+        while True:
+            # Un fallo raro no debe parar el hilo: se reintenta en la siguiente vuelta.
+            with suppress(Exception):
+                sincronizar()
+            time.sleep(CADA_MINUTOS * 60)
+
+    # daemon: al cerrar Echo, el hilo se cierra con él.
+    threading.Thread(target=bucle, daemon=True).start()
+
+
+def _borrar_de_google(eventos: list[dict]) -> str | None:
+    """Borra de Google los que estén allí. Devuelve el problema, o None si va bien."""
+    for evento in eventos:
+        if evento.get("google_id") and google.activo():
+            try:
+                google.borrar(evento["google_id"])
+            except google.SinConexion as error:
+                # Lo que sí se haya borrado allí desaparece en la próxima sincronización.
+                return (
+                    f"No he podido borrarlo de Google Calendar ({error}). Sigue en la "
+                    "agenda: díselo al usuario para que lo intente cuando haya conexión."
+                )
+    return None
 
 
 def _fecha(evento: dict) -> date:
@@ -219,16 +320,29 @@ def anadir_evento(titulo: str, dia: str = "", hora: str = "") -> str:
             "Pregúntale solo si de verdad no ha dicho qué día."
         )
 
-    eventos = _cargar()
-    evento = {
-        "id": max((e["id"] for e in eventos), default=0) + 1,
-        "titulo": titulo,
-        "fecha": fecha.isoformat(),
-        "hora": f"{hora_del_dia:%H:%M}" if hora_del_dia else "",
-    }
-    eventos.append(evento)
-    _guardar(eventos)
-    resultado = f"Apuntado en la agenda: {_describir(evento)}."
+    with _candado:
+        eventos = _cargar()
+        evento = {
+            "id": max((e["id"] for e in eventos), default=0) + 1,
+            "titulo": titulo,
+            "fecha": fecha.isoformat(),
+            "hora": f"{hora_del_dia:%H:%M}" if hora_del_dia else "",
+        }
+        en_google = ""
+        if google.activo():
+            try:
+                evento["google_id"] = google.crear(
+                    titulo, evento["fecha"], evento["hora"]
+                )
+                en_google = " y en Google Calendar"
+            except google.SinConexion:
+                # Se queda sin google_id: la sincronización lo subirá luego.
+                en_google = (
+                    " (sin conexión con Google Calendar: lo subiré en cuanto pueda)"
+                )
+        eventos.append(evento)
+        _guardar(eventos)
+    resultado = f"Apuntado en la agenda{en_google}: {_describir(evento)}."
 
     # Si tiene hora y aún da tiempo, ofrecer un aviso antes (lo pregunta el código).
     if hora_del_dia:
@@ -253,6 +367,7 @@ def ver_agenda(periodo: str = "") -> str:
     if rango is None:
         return f"No entiendo el periodo '{periodo}'."
     desde, hasta = rango
+    sincronizar(si_hace_mas_de=60)  # por si he añadido algo desde el móvil
     todos = _cargar()
     eventos = [e for e in todos if desde <= _fecha(e) <= hasta]
     if eventos:
@@ -283,6 +398,7 @@ def buscar_en_agenda(texto: str) -> str:
     buscado = sin_tildes((texto or "").strip().lower())
     if not buscado:
         return "Falta qué buscar."
+    sincronizar(si_hace_mas_de=60)
     eventos = [e for e in _cargar() if coincide(buscado, e["titulo"])]
     # Primero los que aún no han pasado.
     futuros = [e for e in eventos if _fecha(e) >= hoy()]
@@ -309,6 +425,14 @@ def borrar_evento(texto: str, todos: bool = False) -> str:
         texto: Palabras del evento tal y como las dice el usuario, por ejemplo "dentista", "examen de física" o "citas del 16".
         todos: true si quiere borrar TODOS los que coinciden ("borra las dos", "borra todos los exámenes"); si no, false.
     """
+    # Con el candado de principio a fin: mientras espero el "sí" del usuario,
+    # la sincronización no puede cambiar la lista que le he enseñado.
+    with _candado:
+        sincronizar(si_hace_mas_de=60)
+        return _borrar_evento(texto, todos)
+
+
+def _borrar_evento(texto: str, todos: bool) -> str:
     buscado = sin_tildes((texto or "").strip().lower())
     if not buscado:
         return "Falta qué evento borrar."
@@ -335,6 +459,8 @@ def borrar_evento(texto: str, todos: bool = False) -> str:
             f"¿Borro estos {len(coincidencias)} eventos de la agenda: {lista}?"
         ):
             return CANCELADA
+        if problema := _borrar_de_google(coincidencias):
+            return problema
         _guardar([e for e in eventos if e not in coincidencias])
         return f"Borrados {len(coincidencias)} eventos de la agenda: {lista}."
 
@@ -348,6 +474,8 @@ def borrar_evento(texto: str, todos: bool = False) -> str:
                 "¿Borro una y dejo las demás?"
             ):
                 return CANCELADA
+            if problema := _borrar_de_google([evento]):
+                return problema
             eventos.remove(evento)
             _guardar(eventos)
             return f"Borrada una copia repetida de: {_describir(evento)}."
@@ -360,6 +488,8 @@ def borrar_evento(texto: str, todos: bool = False) -> str:
     evento = coincidencias[0]
     if not preguntar_al_usuario(f"¿Borro de la agenda '{_describir(evento)}'?"):
         return CANCELADA
+    if problema := _borrar_de_google([evento]):
+        return problema
     eventos.remove(evento)
     _guardar(eventos)
     return f"Borrado de la agenda: {evento['titulo']}."

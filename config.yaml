@@ -71,6 +71,14 @@ morning:
 agenda:
   aviso_minutos_antes: 60
 
+# Sincronizar la agenda con Google Calendar (opcional, en los dos sentidos).
+# Necesita un script de Google Apps Script en tu cuenta (gratis): mira
+# "Google Calendar" en el README. Luego, en config.local.yaml: activado: true.
+# calendario: "primary" es el principal.
+google_calendar:
+  activado: false
+  calendario: primary
+
 # Datos para herramientas como el tiempo
 ubicacion:
   ciudad: "" # se rellena en config.local.yaml

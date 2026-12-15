@@ -21,7 +21,7 @@ from echo.config import RAIZ, cargar_config
 from echo.consola import Consola
 from echo.fechas import ahora
 from echo.notificar import notificar
-from echo.tools.agenda import resumen_proximo_evento
+from echo.tools.agenda import iniciar_sincronizacion, resumen_proximo_evento
 from echo.tools.control import apagar
 from echo.tools.reminders import iniciar_avisos, resumen_pendientes
 from echo.tools.system import fecha_de_hoy
@@ -87,6 +87,9 @@ def main() -> None:
     # Hilo en segundo plano que avisa de recordatorios y temporizadores.
     # Va antes de la bienvenida para que la barra ya sepa cuántos hay.
     iniciar_avisos(avisar)
+    # Si la agenda está conectada con Google Calendar: ponerla al día ahora y
+    # cada pocos minutos, en segundo plano (sin internet, sigue con la copia local).
+    iniciar_sincronizacion()
 
     nombre = config.get("usuario", {}).get("nombre", "")
     consola.bienvenida(
