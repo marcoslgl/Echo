@@ -94,7 +94,7 @@ def main() -> None:
     # cada pocos minutos, en segundo plano (sin internet, sigue con la copia local).
     iniciar_sincronizacion()
 
-    nombre = config.get("user", {}).get("nombre", "")
+    nombre = config.get("user", {}).get("name", "")
     consola.bienvenida(
         modelo, saludo(nombre), f"{fecha_de_hoy()} · {resumen_pendientes()}"
     )
