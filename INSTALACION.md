@@ -69,11 +69,11 @@ Ollama es el programa que hace funcionar la inteligencia artificial en tu ordena
 ## 4. Descargar Echo
 
 En PowerShell, ve a la carpeta donde quieras guardarlo (por ejemplo, el
-Escritorio) y descárgalo. Sustituye la dirección por la que te hayan pasado:
+Escritorio) y descárgalo:
 
 ```powershell
 cd $HOME\Desktop
-git clone https://github.com/USUARIO/echo.git Echo
+git clone https://github.com/marcoslgl/Echo.git Echo
 cd Echo
 ```
 
