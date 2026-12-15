@@ -118,6 +118,9 @@ navegador: chrome             # navegador para las webs (vacío = el del sistema
 
 ## Instalación
 
+> **¿Es tu primera vez, o no tienes Python, Git ni Ollama?** Sigue la guía paso a paso
+> [INSTALACION.md](INSTALACION.md). Aquí va la versión corta.
+
 1. **Instala Ollama** desde <https://ollama.com/download>. No hace falta crear una cuenta:
    basta con usarlo en local. Después descarga el modelo:
    ```bash
