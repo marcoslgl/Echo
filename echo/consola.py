@@ -29,8 +29,14 @@ from rich.table import Table
 from rich.text import Text
 from rich.theme import Theme
 
+from echo import idioma
 from echo.config import RAIZ
+from echo.idioma import t
 from echo.teclas import teclas_de_edicion
+
+# Respuestas que cuentan como "sí" en una confirmación, en los dos idiomas
+# (en inglés también vale "sí": así nadie dice que no sin querer).
+RESPUESTAS_SI = ("s", "si", "sí", "vale", "ok", "claro", "y", "yes", "yeah", "sure")
 
 ARCHIVO_HISTORIAL = RAIZ / "data" / "historial_consola.txt"
 
@@ -295,7 +301,9 @@ class Consola:
         if self._estado:
             self._estado.stop()
         try:
-            self.consola.print(f"[aviso]?[/] [bold texto]{pregunta}[/] [tenue](s/n)[/]")
+            self.consola.print(
+                f"[aviso]?[/] [bold texto]{pregunta}[/] [tenue]{t('si_no')}[/]"
+            )
             # Un Intro sin nada (por ejemplo, uno pulsado de más) no cuenta como
             # respuesta: se vuelve a preguntar. Hasta que diga "sí", no se hace.
             respuesta = ""
@@ -308,9 +316,33 @@ class Consola:
         finally:
             if self._estado:
                 self._estado.start()
-        si = respuesta.strip().lower() in ("s", "si", "sí", "vale", "ok", "claro")
-        self.consola.print("  [exito]✓ sí[/]" if si else "  [error]✗ no[/]")
+        si = respuesta.strip().lower() in RESPUESTAS_SI
+        self.consola.print(
+            f"  [exito]✓ {t('si')}[/]" if si else f"  [error]✗ {t('no')}[/]"
+        )
         return si
+
+    def elegir_idioma(self) -> None:
+        """La primera vez que se abre Echo: elegir español o inglés.
+
+        Se pregunta hasta que la respuesta se entienda (1, 2, "español",
+        "english"...). Con Ctrl+C se queda el español, sin guardarlo: se
+        volverá a preguntar la próxima vez.
+        """
+        self.consola.print()
+        self.consola.print(f"[titulo]{t('elegir_idioma')}[/]")
+        for numero, (codigo, nombre) in enumerate(idioma.IDIOMAS.items(), 1):
+            self.consola.print(f"  [tecla]{numero}[/] {nombre}")
+        codigo = None
+        try:
+            while codigo is None:
+                codigo = idioma.leer_idioma(
+                    preguntar([("class:simbolo", "  ❯ ")], style=self.sesion.style)
+                )
+        except (KeyboardInterrupt, EOFError):
+            return
+        idioma.cambiar(codigo)
+        self.consola.print(f"  [exito]✓ {idioma.IDIOMAS[codigo]}[/]")
 
     # ------------------------------------------------------------ salida
 

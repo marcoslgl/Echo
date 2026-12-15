@@ -228,6 +228,12 @@ A mano, desde la carpeta del proyecto:
 python main.py
 ```
 
+**Idioma:** la primera vez que abres Echo te pregunta si lo quieres en español o en inglés
+(se guarda en `data/idioma.txt`). Se cambia cuando quieras con `/language` o diciéndoselo
+("cambia el idioma a inglés", "switch to Spanish"). *En desarrollo (Fase 7): por ahora
+responde en el idioma elegido, pero la interfaz y algunas cosas que entiende el código,
+como las fechas, siguen en español.*
+
 Escribe lo que necesites y pulsa Intro. Mientras piensa verás qué está haciendo
 ("consultando la agenda…") y la respuesta aparece en un panel, con formato: negritas,
 listas, tablas o código cuando ayudan a leerla.
@@ -272,6 +278,7 @@ El `.md` exportado solo lleva lo que os habéis escrito (los adjuntos salen como
 | `/tools` | Lista lo que Echo sabe hacer |
 | `/model` | Modelo, memoria de la conversación y si está cargado en la gráfica |
 | `/theme [nombre]` | Cambia los colores: `violeta`, `cian`, `verde` o `sobrio` |
+| `/language [español\|english]` | Cambia el idioma de Echo (también `/idioma`, o diciéndoselo: "cambia el idioma a inglés") |
 | `/morning` | Tu día en un panel: el tiempo, la agenda y los recordatorios de hoy, y lo de mañana. Sale solo al abrir Echo por la mañana (una vez al día; se quita con `morning: al_abrir: false`) |
 | `/calendar [periodo]` | Tu agenda en una tabla: sin nada, los próximos 7 días; o `hoy`, `esta semana`, `este mes`, `lunes`… |
 | `/reminders` | Recordatorios y temporizadores pendientes, con cuánto falta |

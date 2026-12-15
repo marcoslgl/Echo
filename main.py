@@ -12,7 +12,7 @@ from contextlib import suppress
 from ollama import ResponseError
 from prompt_toolkit.completion import merge_completers
 
-from echo import documentos, memory, servidor
+from echo import documentos, idioma, memory, servidor
 from echo.adjuntos import CompletadorArchivos, ErrorAdjunto, expandir
 from echo.brain import Cerebro
 from echo.comandos import CompletadorComandos, Contexto, ejecutar_comando
@@ -68,6 +68,9 @@ def main() -> None:
     # Tab completa comandos (/...) y rutas de archivos (@...).
     completador = merge_completers([CompletadorComandos(), CompletadorArchivos()])
     consola = Consola(config, completador=completador, barra=barra)
+    # La primera vez: elegir español o inglés (se guarda en data/idioma.txt).
+    if not idioma.elegido():
+        consola.elegir_idioma()
     cerebro = Cerebro(
         config,
         al_usar_herramienta=consola.usando_herramienta,

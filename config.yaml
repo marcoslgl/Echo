@@ -6,7 +6,8 @@
 # Cómo dirigirse al usuario
 usuario:
   nombre: "" # se rellena en config.local.yaml
-  idioma: es
+  # El idioma (español o inglés) se elige al abrir Echo la primera vez y se
+  # cambia con /language o diciéndoselo. Se guarda en data/idioma.txt.
 
 # Cerebro (Ollama)
 cerebro:

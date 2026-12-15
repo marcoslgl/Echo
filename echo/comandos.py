@@ -16,8 +16,10 @@ from prompt_toolkit.completion import Completer, Completion
 from rich.box import ROUNDED
 from rich.table import Table
 
+from echo import idioma
 from echo.consola import ATAJOS, TEMAS
 from echo.fechas import sin_tildes
+from echo.idioma import t
 
 
 @dataclass
@@ -76,10 +78,14 @@ NOMBRES_ANTIGUOS = {
 }
 
 
+# Otros nombres que valen igual, sin aviso (para quien lo busque en español).
+ALIAS = {"/idioma": "/language"}
+
+
 def ejecutar_comando(texto: str, contexto: Contexto) -> bool:
     """Ejecuta "/comando argumentos". Devuelve True si hay que cerrar Echo."""
     nombre, _, argumento = texto.strip().partition(" ")
-    nombre = nombre.lower()
+    nombre = ALIAS.get(nombre.lower(), nombre.lower())
     if nombre in NOMBRES_ANTIGUOS:
         # Un comando de cuando estaban en español: avisamos y lo ejecutamos igual.
         nuevo = NOMBRES_ANTIGUOS[nombre]
@@ -235,6 +241,26 @@ def _tema(ctx: Contexto, argumento: str) -> None:
         ctx.consola.error(
             f"No hay ningún tema «{argumento}». Opciones: {', '.join(TEMAS)}."
         )
+
+
+@comando(
+    "/language",
+    "Cambia el idioma de Echo (español o inglés)",
+    uso="[español|english]",
+    opciones=["español", "english"],
+)
+def _idioma(ctx: Contexto, argumento: str) -> None:
+    if not argumento:
+        ctx.consola.info(t("idioma_uso", idioma=t(f"nombre_{idioma.actual()}")))
+        return
+    codigo = idioma.leer_idioma(argumento)
+    if codigo is None:
+        ctx.consola.error(t("idioma_no_entiendo"))
+    elif codigo == idioma.actual():
+        ctx.consola.info(t("idioma_ya", idioma=t(f"nombre_{codigo}")))
+    else:
+        idioma.cambiar(codigo)
+        ctx.consola.exito(t("idioma_cambiado", idioma=t(f"nombre_{codigo}")))
 
 
 # Más comandos en otros archivos: al importarlos se registran con @comando.

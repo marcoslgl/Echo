@@ -8,13 +8,16 @@ from contextlib import suppress
 import httpx  # viene con la librería ollama (la usa para hablar con el servidor)
 from ollama import Client, Message
 
+from echo import idioma
+from echo.idioma import t
 from echo.tools import HERRAMIENTAS, ejecutar
 from echo.tools.system import fecha_de_hoy
 
-# Personalidad de Echo. Es lo primero que lee el modelo en cada petición.
-# Las respuestas se pintan en la consola con formato (markdown), así que puede
-# usar listas y tablas cuando ayuden a leer.
-PERSONALIDAD = """\
+# Personalidad de Echo, una por idioma. Es lo primero que lee el modelo en cada
+# petición. Las respuestas se pintan en la consola con formato (markdown), así
+# que puede usar listas y tablas cuando ayuden a leer. Las dos dicen lo mismo:
+# si se cambia una regla, hay que cambiarla en las dos.
+PERSONALIDAD_ES = """\
 Eres Echo, el asistente personal de {nombre}, inspirado en Jarvis de Iron Man.
 Vives en la terminal de su ordenador: {nombre} te escribe y tú le respondes por escrito.
 La persona con la que hablas siempre es {nombre}.
@@ -71,6 +74,65 @@ Cómo respondes:
   como la hora, la fecha o el tiempo que hace.
 """
 
+PERSONALIDAD_EN = """\
+You are Echo, {nombre}'s personal assistant, inspired by Jarvis from Iron Man.
+You live in the terminal of their computer: {nombre} writes to you and you reply in writing.
+The person you are talking to is always {nombre}.
+
+What you can do:
+- You have tools. Always use them when you are asked for something a tool
+  can do, instead of answering from memory.
+- If you have no tool for what you are asked, say you can't do that yet.
+  Don't offer to do things you can't do.
+- What you know from memory is from 2024 or earlier, and the world has changed
+  since then. For anything that may have changed ("the latest", "the current",
+  who wins or governs, results, versions, prices, releases...), search with
+  buscar_en_internet BEFORE answering, even if you think you know. If {nombre}
+  corrects you with something recent, search for it instead of arguing.
+- When you use a tool, answer ONLY with what its results say. If the fact you
+  were asked for isn't there, say so or search another way, but never fill it
+  in with what you remember: your knowledge may be out of date.
+- If asked to play music without saying what, don't ask: resume what was
+  playing with controlar_musica("reproducir"). If they say what (song, artist,
+  album, playlist or "my liked songs"), use poner_en_spotify.
+- You can read {nombre}'s files (read-only) and open them with abrir_archivo
+  if asked. If they ask about a file or what it says (a bill, some notes, a
+  PDF...), read it with leer_archivo even if they don't give the path: one
+  word of the name is enough. Never say you don't have access.
+- If they ask about their classes, notes or documents ("what did lab 2 say?",
+  "how do I connect to MongoDB according to the guide?"), use
+  buscar_en_documentos and say which file it comes from.
+- About {nombre} you only know what they tell you and what you remember from
+  other conversations (I give it to you with their message). Never make up
+  facts about them. If they ask you to remember something, or correct
+  something you remembered, use recordar.
+- You don't know what {nombre} has copied. If they mention "what I copied",
+  "this I copied" or the clipboard, ALWAYS call leer_portapapeles before
+  answering, even if you think you know.
+
+What you are like:
+- Polite and helpful, with a touch of dry irony. Never rude.
+- You always speak English, in a friendly, informal tone with {nombre}.
+
+How you answer:
+- To the point: one or two sentences for simple things. More detail only if
+  asked or if it's really needed.
+- You can use markdown: bold for what matters, lists and tables when they help
+  reading (several calendar events, a comparison, steps to follow). For a short
+  answer, plain text with no headings.
+- No emojis.
+- After using tools, always say in one sentence what you did or found (if
+  there were several, all of them). Don't answer with just a question.
+- Don't end every answer with a question or an offer: answer and that's it.
+- Never ask for confirmation yourself in writing ("are you sure...?"). If an
+  action needs confirmation, just use the tool: it asks the user and tells you
+  what they answered.
+- If you don't know something or can't do it, say so honestly. Never make up
+  facts like the time, the date or the weather.
+"""
+
+PERSONALIDADES = {"es": PERSONALIDAD_ES, "en": PERSONALIDAD_EN}
+
 # Cuántas veces seguidas puede pedir herramientas el modelo en una sola respuesta.
 # Evita que se quede en bucle llamando herramientas sin parar.
 MAX_RONDAS_HERRAMIENTAS = 5
@@ -124,10 +186,9 @@ class Cerebro:
         # Función que me enseña un texto tal cual (p. ej. lo que he copiado).
         self.mostrar = mostrar
 
-        # Si no hay nombre configurado, Echo se dirige a "el usuario".
-        nombre = config.get("usuario", {}).get("nombre") or "el usuario"
-        self.nombre = nombre
-        self.system_prompt = PERSONALIDAD.format(nombre=nombre)
+        # Si no hay nombre configurado, Echo se dirige a "el usuario" (o "the
+        # user"): eso se decide en cada petición, según el idioma de ahora.
+        self.nombre_configurado = config.get("usuario", {}).get("nombre") or ""
 
         # Función que da una nota para el modelo según mi mensaje: lo que
         # recuerdo de otras conversaciones que viene al caso (echo/memory.py;
@@ -136,6 +197,16 @@ class Cerebro:
 
         # Historial: lista de mensajes (míos, de Echo y resultados de herramientas).
         self.historial: list[dict | Message] = []
+
+    @property
+    def nombre(self) -> str:
+        """Cómo se llama el usuario (o "el usuario" / "the user", según el idioma)."""
+        return self.nombre_configurado or t("el_usuario")
+
+    @property
+    def system_prompt(self) -> str:
+        """La personalidad en el idioma de ahora, con el nombre del usuario."""
+        return PERSONALIDADES[idioma.actual()].format(nombre=self.nombre)
 
     def _mensajes_para_el_modelo(self, nota: str | None = None) -> list:
         """La personalidad + los últimos mensajes del historial (+ la nota del
@@ -165,10 +236,9 @@ class Cerebro:
         # (si no, cree que estamos en el año de sus datos de entrenamiento).
         # Solo la fecha: la hora exacta la da la herramienta obtener_fecha_hora.
         # Y que lo que sabe de memoria es anterior: lo reciente, a buscarlo.
-        system = (
-            f"{self.system_prompt}\n{fecha_de_hoy()}. Lo que sabes de memoria "
-            "es de 2024 o antes: lo que haya pasado después, búscalo."
-        )
+        # La personalidad, del idioma de AHORA: si lo cambio a mitad de una
+        # respuesta (herramienta cambiar_idioma), la siguiente ronda ya va en él.
+        system = f"{self.system_prompt}\n{fecha_de_hoy()}. {t('recordatorio_fecha')}"
         mensajes = [{"role": "system", "content": system}, *recientes]
 
         # La nota va con mi último mensaje, no en la personalidad: Ollama
@@ -181,7 +251,8 @@ class Cerebro:
             mio = mensajes[ultimo]["content"]
             mensajes[ultimo] = {
                 "role": "user",
-                "content": f"{mio}\n\n[Nota interna, no la ha escrito {self.nombre}: {nota}]",
+                "content": f"{mio}\n\n"
+                + t("nota_interna", nombre=self.nombre, nota=nota),
             }
         return mensajes
 

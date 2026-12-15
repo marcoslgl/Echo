@@ -209,6 +209,7 @@ from echo.tools import (  # noqa: F401
     apps,
     archivos,
     calculadora,
+    cambiar_idioma,
     cerrar,
     control,
     conversiones,
