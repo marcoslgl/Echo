@@ -1,216 +1,231 @@
-"""Notas rápidas: apuntar cosas, listas (como la de la compra) y consultarlas.
+"""Quick notes: writing things down, lists (like the shopping list) and checking them.
 
-- Cada nota tiene un título y unas líneas: así "añade queso a la lista de la
-  compra" solo añade una línea a la nota "Lista de la compra".
-- Se guardan en data/notas.json (no se sube a git). Ojo: en texto normal, sin
-  cifrar; mejor no apuntar contraseñas importantes.
-- Borrar una nota o quitar algo de una lista pide confirmación.
+- Each note has a title and some lines: so "add cheese to the shopping list"
+  only adds a line to the note "Shopping list".
+- Stored in data/notes.json (never committed). Careful: in plain text, not
+  encrypted; better not to write down important passwords.
+- Deleting a note or removing something from a list asks for confirmation.
 """
 
 import json
 from datetime import date
 
-from echo.config import RAIZ
-from echo.fechas import hoy, nombre_dia, sin_tildes
-from echo.tools import herramienta, requiere_confirmacion
+from echo.config import DATA
+from echo.dates import day_name, strip_accents, today
+from echo.language import t
+from echo.tools import needs_confirmation, tool
 
-ARCHIVO = RAIZ / "data" / "notas.json"
+FILE = DATA / "notes.json"
 
-# Cada nota: {"id": 1, "titulo": "Lista de la compra", "lineas": ["leche", "pan"],
-#             "creada": "2026-10-02", "modificada": "2026-10-02"}
+# Each note: {"id": 1, "title": "Shopping list", "lines": ["milk", "bread"],
+#             "created": "2026-10-02", "modified": "2026-10-02"}
 
-
-# ---------------------------------------------------------------- guardar y cargar
-
-
-def _cargar() -> list[dict]:
-    if ARCHIVO.exists():
-        return json.loads(ARCHIVO.read_text(encoding="utf-8"))
-    return []
-
-
-def _guardar(notas: list[dict]) -> None:
-    ARCHIVO.parent.mkdir(exist_ok=True)
-    ARCHIVO.write_text(
-        json.dumps(notas, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
+# The Spanish keys used up to v0.6: they're renamed when the file is read.
+_OLD_KEYS = {
+    "titulo": "title",
+    "lineas": "lines",
+    "creada": "created",
+    "modificada": "modified",
+}
 
 
-def _normalizar(texto: str) -> str:
-    """Para comparar sin importar mayúsculas ni tildes."""
-    return sin_tildes((texto or "").strip().lower())
+# ---------------------------------------------------------------- saving and loading
 
 
-def _buscar_por_titulo(notas: list[dict], titulo: str) -> list[dict]:
-    """Notas cuyo título coincide. Si hay una exacta, solo esa; si no, las que
-    contengan lo buscado ("compra" encuentra "Lista de la compra")."""
-    buscado = _normalizar(titulo)
-    if not buscado:
+def _load() -> list[dict]:
+    if not FILE.exists():
         return []
-    exactas = [n for n in notas if _normalizar(n["titulo"]) == buscado]
-    return exactas or [n for n in notas if buscado in _normalizar(n["titulo"])]
+    notes = json.loads(FILE.read_text(encoding="utf-8"))
+    return [{_OLD_KEYS.get(k, k): v for k, v in note.items()} for note in notes]
 
 
-def _describir(nota: dict) -> str:
-    """Una nota con su contenido, como texto."""
-    contenido = "; ".join(nota["lineas"]) or "vacía"
-    return f"Nota '{nota['titulo']}'. Contenido: {contenido}."
+def _save(notes: list[dict]) -> None:
+    FILE.parent.mkdir(exist_ok=True)
+    FILE.write_text(json.dumps(notes, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
-def todas_las_notas() -> list[dict]:
-    """Todas las notas, la última modificada primero. La usa el comando /notes."""
-    return sorted(_cargar(), key=lambda n: n["modificada"], reverse=True)
+def _normalize(text: str) -> str:
+    """To compare regardless of case and accents."""
+    return strip_accents((text or "").strip().lower())
 
 
-def notas_con_titulo(titulo: str) -> list[dict]:
-    """Notas cuyo título coincide (vale una parte). La usa el comando /notes."""
-    return _buscar_por_titulo(_cargar(), titulo)
+def _find_by_title(notes: list[dict], title: str) -> list[dict]:
+    """Notes whose title matches. If there's an exact one, only that one; if
+    not, those that contain what's wanted ("compra" finds "Lista de la compra")."""
+    wanted = _normalize(title)
+    if not wanted:
+        return []
+    exact = [n for n in notes if _normalize(n["title"]) == wanted]
+    return exact or [n for n in notes if wanted in _normalize(n["title"])]
 
 
-def _elegir_una(coincidencias: list[dict], titulo: str) -> dict | str:
-    """La nota si hay exactamente una; si no, un texto explicando el problema."""
-    if not coincidencias:
-        return f"No hay ninguna nota llamada '{titulo}'."
-    if len(coincidencias) > 1:
-        opciones = ", ".join(f"'{n['titulo']}'" for n in coincidencias)
-        return f"Hay varias notas parecidas a '{titulo}': {opciones}. Pregunta al usuario cuál."
-    return coincidencias[0]
+def _describe(note: dict) -> str:
+    """A note with its content, as text."""
+    content = "; ".join(note["lines"]) or t("notes_tool.empty_note")
+    return t("notes_tool.description", title=note["title"], content=content)
 
 
-# ---------------------------------------------------------------- herramientas
+def all_notes() -> list[dict]:
+    """Every note, the last modified first. The /notes command uses it."""
+    return sorted(_load(), key=lambda n: n["modified"], reverse=True)
 
 
-@herramienta
-def crear_nota(titulo: str, contenido: str = "") -> str:
-    """Apunta una nota nueva. Úsala para "apunta que...", "anota...", "haz una lista de...". Para añadir a una nota que ya existe usa anadir_a_nota.
+def notes_titled(title: str) -> list[dict]:
+    """Notes whose title matches (a part is enough). The /notes command uses it."""
+    return _find_by_title(_load(), title)
+
+
+def _pick_one(found: list[dict], title: str) -> dict | str:
+    """The note if there's exactly one; if not, a text explaining the problem."""
+    if not found:
+        return t("notes_tool.not_found", title=title)
+    if len(found) > 1:
+        options = ", ".join(f"'{n['title']}'" for n in found)
+        return t("notes_tool.several", title=title, options=options)
+    return found[0]
+
+
+# ---------------------------------------------------------------- tools
+
+
+@tool
+def create_note(title: str, content: str = "") -> str:
+    """Writes down a new note. Use it for "write down that...", "note...", "make a list of...". To add to a note that already exists use add_to_note.
 
     Args:
-        titulo: Título corto, por ejemplo "Wifi de los abuelos" o "Lista de la compra".
-        contenido: Lo que hay que apuntar. Si es una lista, separa los elementos con comas: "leche, pan, huevos".
+        title: A short title, for example "Grandparents' wifi" or "Shopping list".
+        content: What to write down. If it's a list, separate the items with commas: "milk, bread, eggs".
     """
-    titulo = (titulo or "").strip()
-    if not titulo:
-        return "Falta el título de la nota."
-    notas = _cargar()
-    if any(_normalizar(n["titulo"]) == _normalizar(titulo) for n in notas):
-        return f"Ya existe una nota llamada '{titulo}'. Usa anadir_a_nota para añadirle cosas."
+    title = (title or "").strip()
+    if not title:
+        return t("notes_tool.missing_title")
+    notes = _load()
+    if any(_normalize(n["title"]) == _normalize(title) for n in notes):
+        return t("notes_tool.exists", title=title)
 
-    lineas = [parte.strip() for parte in (contenido or "").split(",") if parte.strip()]
-    nota = {
-        "id": max((n["id"] for n in notas), default=0) + 1,
-        "titulo": titulo,
-        "lineas": lineas,
-        "creada": hoy().isoformat(),
-        "modificada": hoy().isoformat(),
+    lines = [part.strip() for part in (content or "").split(",") if part.strip()]
+    note = {
+        "id": max((n["id"] for n in notes), default=0) + 1,
+        "title": title,
+        "lines": lines,
+        "created": today().isoformat(),
+        "modified": today().isoformat(),
     }
-    notas.append(nota)
-    _guardar(notas)
-    return f"Nota guardada. {_describir(nota)}"
+    notes.append(note)
+    _save(notes)
+    return t("notes_tool.saved", note=_describe(note))
 
 
-@herramienta
-def anadir_a_nota(titulo: str, texto: str) -> str:
-    """Añade una o varias cosas a una nota que ya existe, por ejemplo "añade queso a la lista de la compra". Si la nota no existe, la crea.
-
-    Args:
-        titulo: Título de la nota (vale una parte: "compra" para "Lista de la compra").
-        texto: Lo que hay que añadir. Varias cosas separadas por comas: "queso, tomates".
-    """
-    nuevas = [parte.strip() for parte in (texto or "").split(",") if parte.strip()]
-    if not nuevas:
-        return "Falta qué añadir."
-    notas = _cargar()
-    coincidencias = _buscar_por_titulo(notas, titulo)
-    if not coincidencias:
-        return crear_nota(titulo, texto) + " (no existía, así que la he creado)"
-    nota = _elegir_una(coincidencias, titulo)
-    if isinstance(nota, str):
-        return nota
-    nota["lineas"].extend(nuevas)
-    nota["modificada"] = hoy().isoformat()
-    _guardar(notas)
-    return f"Añadido. {_describir(nota)}"
-
-
-@herramienta
-def ver_notas() -> str:
-    """Lista todas las notas guardadas con su contenido. Úsala para "¿qué notas tengo?"."""
-    notas = _cargar()
-    if not notas:
-        return "No hay ninguna nota guardada."
-    return "\n".join(_describir(n) for n in notas)
-
-
-@herramienta
-def leer_notas(texto: str) -> str:
-    """Busca notas por palabras (en el título o en el contenido) y dice lo que pone. Úsala para "¿qué hay en la lista de la compra?", "¿qué apunté del wifi?"...
+@tool
+def add_to_note(title: str, text: str) -> str:
+    """Adds one or several things to a note that already exists, for example "add cheese to the shopping list". If the note doesn't exist, it creates it.
 
     Args:
-        texto: Palabra o palabras a buscar, por ejemplo "compra" o "wifi".
+        title: The note's title (a part is enough: "shopping" for "Shopping list").
+        text: What to add. Several things separated by commas: "cheese, tomatoes".
     """
-    buscado = _normalizar(texto)
-    if not buscado:
-        return "Falta qué buscar."
-    encontradas = [
+    new = [part.strip() for part in (text or "").split(",") if part.strip()]
+    if not new:
+        return t("notes_tool.missing_text")
+
+    notes = _load()
+    found = _find_by_title(notes, title)
+    if not found:
+        return f"{create_note(title, text)} {t('notes_tool.created_instead')}"
+    note = _pick_one(found, title)
+    if isinstance(note, str):
+        return note
+
+    note["lines"].extend(new)
+    note["modified"] = today().isoformat()
+    _save(notes)
+    return t("notes_tool.added", note=_describe(note))
+
+
+@tool
+def list_notes() -> str:
+    """Lists every saved note with its content. Use it for "what notes do I have?"."""
+    notes = _load()
+    if not notes:
+        return t("notes_tool.none")
+    return "\n".join(_describe(n) for n in notes)
+
+
+@tool
+def search_notes(text: str) -> str:
+    """Searches notes by words (in the title or the content) and says what they say. Use it for "what's on the shopping list?", "what did I write about the wifi?"...
+
+    Args:
+        text: The word or words to search for, for example "shopping" or "wifi".
+    """
+    wanted = _normalize(text)
+    if not wanted:
+        return t("notes_tool.missing_search")
+    found = [
         n
-        for n in _cargar()
-        if buscado in _normalizar(n["titulo"])
-        or any(buscado in _normalizar(linea) for linea in n["lineas"])
+        for n in _load()
+        if wanted in _normalize(n["title"])
+        or any(wanted in _normalize(line) for line in n["lines"])
     ]
-    if not encontradas:
-        return f"No hay ninguna nota con '{texto}'."
+    if not found:
+        return t("notes_tool.nothing", text=text)
     return "\n".join(
-        f"{_describir(n)} (apuntada {nombre_dia(date.fromisoformat(n['creada']))})"
-        for n in encontradas
+        t(
+            "notes_tool.written",
+            note=_describe(n),
+            day=day_name(date.fromisoformat(n["created"])),
+        )
+        for n in found
     )
 
 
-def _pregunta_quitar(titulo: str, texto: str) -> str:
-    return f"¿Quito '{texto}' de la nota '{titulo}'?"
+def _remove_question(title: str, text: str) -> str:
+    return t("notes_tool.remove_question", text=text, title=title)
 
 
-@herramienta
-@requiere_confirmacion(_pregunta_quitar)
-def quitar_de_nota(titulo: str, texto: str) -> str:
-    """Quita una cosa de una nota, por ejemplo "quita la leche de la lista de la compra". Llámala directamente, sin preguntar tú antes: la propia herramienta pide confirmación al usuario.
-
-    Args:
-        titulo: Título de la nota (vale una parte: "compra").
-        texto: Lo que hay que quitar, por ejemplo "leche".
-    """
-    notas = _cargar()
-    nota = _elegir_una(_buscar_por_titulo(notas, titulo), titulo)
-    if isinstance(nota, str):
-        return nota
-    buscado = _normalizar(texto)
-    quedan = [linea for linea in nota["lineas"] if buscado not in _normalizar(linea)]
-    if len(quedan) == len(nota["lineas"]):
-        return f"No hay nada con '{texto}' en la nota '{nota['titulo']}'."
-    nota["lineas"] = quedan
-    nota["modificada"] = hoy().isoformat()
-    _guardar(notas)
-    return f"Quitado. {_describir(nota)}"
-
-
-def _pregunta_borrar(titulo: str) -> str:
-    nota = _elegir_una(_buscar_por_titulo(_cargar(), titulo), titulo)
-    if isinstance(nota, str):
-        return f"¿Borro la nota '{titulo}'?"
-    return f"¿Borro la nota '{nota['titulo']}' entera?"
-
-
-@herramienta
-@requiere_confirmacion(_pregunta_borrar)
-def borrar_nota(titulo: str) -> str:
-    """Borra una nota entera. Llámala directamente, sin preguntar tú antes: la propia herramienta pide confirmación al usuario.
+@tool
+@needs_confirmation(_remove_question)
+def remove_from_note(title: str, text: str) -> str:
+    """Removes something from a note, for example "take the milk off the shopping list". Call it directly, without asking first: the tool itself asks the user for confirmation.
 
     Args:
-        titulo: Título de la nota (vale una parte: "wifi" para "Wifi de los abuelos").
+        title: The note's title (a part is enough: "shopping").
+        text: What to remove, for example "milk".
     """
-    notas = _cargar()
-    nota = _elegir_una(_buscar_por_titulo(notas, titulo), titulo)
-    if isinstance(nota, str):
-        return nota
-    notas.remove(nota)
-    _guardar(notas)
-    return f"Nota borrada: {nota['titulo']}."
+    notes = _load()
+    note = _pick_one(_find_by_title(notes, title), title)
+    if isinstance(note, str):
+        return note
+
+    wanted = _normalize(text)
+    remaining = [line for line in note["lines"] if wanted not in _normalize(line)]
+    if len(remaining) == len(note["lines"]):
+        return t("notes_tool.not_in_note", text=text, title=note["title"])
+    note["lines"] = remaining
+    note["modified"] = today().isoformat()
+    _save(notes)
+    return t("notes_tool.removed", note=_describe(note))
+
+
+def _delete_question(title: str) -> str:
+    note = _pick_one(_find_by_title(_load(), title), title)
+    if isinstance(note, str):
+        return t("notes_tool.delete_question", title=title)
+    return t("notes_tool.delete_whole_question", title=note["title"])
+
+
+@tool
+@needs_confirmation(_delete_question)
+def delete_note(title: str) -> str:
+    """Deletes a whole note. Call it directly, without asking first: the tool itself asks the user for confirmation.
+
+    Args:
+        title: The note's title (a part is enough: "wifi" for "Grandparents' wifi").
+    """
+    notes = _load()
+    note = _pick_one(_find_by_title(notes, title), title)
+    if isinstance(note, str):
+        return note
+    notes.remove(note)
+    _save(notes)
+    return t("notes_tool.deleted", title=note["title"])

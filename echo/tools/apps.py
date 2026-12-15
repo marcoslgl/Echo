@@ -1,9 +1,8 @@
-"""Herramientas para abrir programas y páginas web.
+"""Tools to open programs and web pages.
 
-Por seguridad, solo se abren programas de la lista blanca: la lista
-"aplicaciones" de la configuración y los accesos directos del escritorio.
-Las webs solo si empiezan por http:// o https://. Así el modelo nunca puede
-ejecutar algo que se haya inventado.
+For safety, only programs on the allow list are opened: the "apps" list of the
+settings and the desktop shortcuts. Web pages only if they start with http://
+or https://. That way the model can never run something it made up.
 """
 
 import os
@@ -13,128 +12,113 @@ import webbrowser
 from pathlib import Path
 from urllib.parse import urlparse
 
-from echo.config import cargar_config
-from echo.tools import herramienta
+from echo.config import load_config
+from echo.language import t
+from echo.tools import DESCRIPTION_VALUES, tool
 
-_CONFIG = cargar_config()
+_CONFIG = load_config()
 
 
-def _accesos_del_escritorio() -> dict[str, str]:
-    """Busca los accesos directos (.lnk y .url) de mi escritorio y del público.
+def _desktop_shortcuts() -> dict[str, str]:
+    """Finds the shortcuts (.lnk and .url) on the user's desktop and the public one.
 
-    Devuelve nombre en minúsculas -> ruta del acceso directo.
-    Abrir un acceso directo es lo mismo que hacerle doble clic.
+    Returns lowercase name -> path of the shortcut.
+    Opening a shortcut is the same as double-clicking it.
     """
-    escritorios = [
+    desktops = [
         Path.home() / "Desktop",
-        Path.home() / "OneDrive" / "Desktop",  # si OneDrive sincroniza el escritorio
+        Path.home() / "OneDrive" / "Desktop",  # if OneDrive syncs the desktop
         Path(os.environ.get("PUBLIC", r"C:\Users\Public")) / "Desktop",
     ]
-    accesos = {}
-    for carpeta in escritorios:
-        if not carpeta.is_dir():
+    shortcuts = {}
+    for folder in desktops:
+        if not folder.is_dir():
             continue
-        for archivo in carpeta.iterdir():
-            # Se salta el acceso directo del propio Echo, para que no se abra a sí mismo.
-            if (
-                archivo.suffix.lower() in (".lnk", ".url")
-                and archivo.stem.lower() != "echo"
-            ):
-                accesos[archivo.stem.lower()] = str(archivo)
-    return accesos
+        for file in folder.iterdir():
+            # Echo's own shortcut is skipped, so that it doesn't open itself.
+            if file.suffix.lower() in (".lnk", ".url") and file.stem.lower() != "echo":
+                shortcuts[file.stem.lower()] = str(file)
+    return shortcuts
 
 
-# Lista blanca: nombre en minúsculas -> lo que se abre.
-# Primero el escritorio y después la configuración, para que si un nombre
-# está en los dos sitios gane lo que yo he puesto en la configuración.
-APLICACIONES = {}
-if _CONFIG.get("abrir_escritorio") and sys.platform == "win32":
-    APLICACIONES.update(_accesos_del_escritorio())
-APLICACIONES.update(
-    {
-        nombre.lower(): destino
-        for nombre, destino in _CONFIG.get("aplicaciones", {}).items()
-    }
-)
+# Allow list: lowercase name -> what is opened.
+# First the desktop and then the settings, so that if a name is in both places
+# what the user wrote in the settings wins.
+APPS = {}
+if _CONFIG.get("desktop_shortcuts") and sys.platform == "win32":
+    APPS.update(_desktop_shortcuts())
+APPS.update({name.lower(): target for name, target in _CONFIG.get("apps", {}).items()})
 
-# Navegador elegido para las webs. Si está en la lista blanca usamos su destino
-# ("chrome" -> chrome); si no, el nombre tal cual. Vacío = predeterminado del sistema.
-_navegador = (_CONFIG.get("navegador") or "").strip()
-NAVEGADOR = APLICACIONES.get(_navegador.lower(), _navegador)
+# The browser chosen for web pages. If it's on the allow list its target is used
+# ("chrome" -> chrome); if not, the name as it is. Empty = the system's default.
+_browser = (_CONFIG.get("browser") or "").strip()
+BROWSER = APPS.get(_browser.lower(), _browser)
 
 
-def _abrir(destino: str) -> None:
-    """Abre un programa o protocolo con el sistema operativo.
+def _open(target: str) -> None:
+    """Opens a program or protocol with the operating system.
 
-    Seguro porque 'destino' siempre sale de la lista blanca, nunca del modelo.
+    Safe because 'target' always comes from the allow list, never from the model.
     """
     if sys.platform == "win32":
-        os.startfile(destino)
+        os.startfile(target)
     elif sys.platform == "darwin":
-        subprocess.Popen(["open", "-a", destino])
+        subprocess.Popen(["open", "-a", target])
     else:
-        subprocess.Popen([destino])
+        subprocess.Popen([target])
 
 
-@herramienta
-def abrir_programa(nombre: str) -> str:
-    """Abre un programa del ordenador. Solo puede abrir los de la lista de programas disponibles.
+@tool
+def open_app(name: str) -> str:
+    """Opens a program on the computer. Available programs: {apps}.
 
     Args:
-        nombre: Nombre del programa tal y como aparece en la lista de disponibles.
+        name: The program's name as it appears in the list of available ones.
     """
-    destino = APLICACIONES.get(nombre.strip().lower())
-    if destino is None:
-        disponibles = ", ".join(APLICACIONES)
-        return (
-            f"No tengo '{nombre}' en la lista de programas. Puedo abrir: {disponibles}."
-        )
-    _abrir(destino)
-    return f"He abierto {nombre}."
+    target = APPS.get(name.strip().lower())
+    if target is None:
+        return t("apps.unknown", name=name, available=", ".join(APPS))
+    _open(target)
+    return t("apps.opened", name=name)
 
 
-# El modelo solo ve el docstring, así que le añadimos la lista de programas
-# disponibles para que sepa qué nombres puede usar.
-abrir_programa.__doc__ = abrir_programa.__doc__.replace(
-    "Solo puede abrir los de la lista de programas disponibles.",
-    f"Programas disponibles: {', '.join(APLICACIONES)}.",
-)
+# The model only sees the description, so it's given the list of available
+# programs to know which names it can use.
+DESCRIPTION_VALUES["apps"] = ", ".join(APPS)
 
 
-@herramienta
-def abrir_web(direccion: str) -> str:
-    """Abre una página web en el navegador.
+@tool
+def open_website(address: str) -> str:
+    """Opens a web page in the browser.
 
     Args:
-        direccion: Dirección de la web, por ejemplo youtube.com o https://www.wikipedia.org
+        address: The web's address, for example youtube.com or https://www.wikipedia.org
     """
-    direccion = direccion.strip()
-    rechazo = (
-        f"No puedo abrir '{direccion}': solo abro páginas web normales (http o https)."
-    )
+    address = address.strip()
+    refusal = t("apps.bad_address", address=address)
 
-    # Una URL válida no lleva espacios ni comillas. Si las lleva, podría colar
-    # opciones extra al navegador, así que la rechazamos.
-    if any(c.isspace() or c in "\"'<>" for c in direccion):
-        return rechazo
+    # A valid URL has no spaces or quotes. If it has them, it could sneak extra
+    # options into the browser, so it's refused.
+    if any(c.isspace() or c in "\"'<>" for c in address):
+        return refusal
 
-    # Si ya trae un esquema ("algo:"), tiene que ser http o https.
-    # Así se rechazan cosas como file:, javascript: o ms-settings:.
-    esquema = urlparse(direccion).scheme.lower()
-    if esquema and esquema not in ("http", "https") and "." not in esquema:
-        return rechazo
-    if not esquema or "." in esquema:
-        # "youtube.com" no trae esquema: le ponemos https://
-        direccion = "https://" + direccion
+    # If it already has a scheme ("something:"), it must be http or https.
+    # That rejects things like file:, javascript: or ms-settings:.
+    scheme = urlparse(address).scheme.lower()
+    if scheme and scheme not in ("http", "https") and "." not in scheme:
+        return refusal
+    if not scheme or "." in scheme:
+        # "youtube.com" has no scheme: https:// is added
+        address = "https://" + address
 
-    # Comprobación final: esquema web y un dominio con punto (youtube.com).
-    partes = urlparse(direccion)
-    if partes.scheme not in ("http", "https") or "." not in (partes.hostname or ""):
-        return rechazo
+    # Final check: a web scheme and a domain with a dot (youtube.com).
+    parts = urlparse(address)
+    if parts.scheme not in ("http", "https") or "." not in (parts.hostname or ""):
+        return refusal
 
-    if NAVEGADOR and sys.platform == "win32":
-        # Abrimos el navegador elegido pasándole la dirección entre comillas.
-        os.startfile(NAVEGADOR, arguments=f'"{direccion}"')
+    if BROWSER and sys.platform == "win32":
+        # The chosen browser is opened with the address in quotes.
+        os.startfile(BROWSER, arguments=f'"{address}"')
     else:
-        webbrowser.open(direccion)
-    return f"He abierto {direccion} en el navegador."
+        webbrowser.open(address)
+    return t("apps.opened_website", address=address)

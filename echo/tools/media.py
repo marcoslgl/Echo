@@ -1,11 +1,11 @@
-"""Herramientas de música y volumen.
+"""Music and volume tools.
 
-Música: Echo habla con el panel multimedia de Windows (el que sale al subir el
-volumen, en inglés "SMTC") mediante la librería winrt. Funciona con cualquier
-reproductor que aparezca ahí: Spotify, YouTube en el navegador, etc. Así sabe
-qué suena, si está en pausa y por qué segundo va.
+Music: Echo talks to Windows' media panel (the one that shows up when changing
+the volume, "SMTC") through the winrt library. It works with any player that
+shows up there: Spotify, YouTube in the browser, etc. That way it knows what's
+playing, whether it's paused and which second it's at.
 
-Volumen: Echo pulsa las teclas de volumen de Windows, como si las tocara yo.
+Volume: Echo presses Windows' volume keys, as if the user pressed them.
 """
 
 import asyncio
@@ -14,228 +14,249 @@ import sys
 import time
 from datetime import datetime, timezone
 
-from echo.tools import herramienta
+from echo.language import t
+from echo.tools import tool
 
 if sys.platform == "win32":
     from winrt.windows.media.control import (
-        GlobalSystemMediaTransportControlsSessionManager as GestorMultimedia,
+        GlobalSystemMediaTransportControlsSessionManager as MediaManager,
     )
     from winrt.windows.media.control import (
-        GlobalSystemMediaTransportControlsSessionPlaybackStatus as EstadoReproduccion,
+        GlobalSystemMediaTransportControlsSessionPlaybackStatus as PlaybackStatus,
     )
 
-# Códigos de tecla virtual de Windows.
-# https://learn.microsoft.com/es-es/windows/win32/inputdev/virtual-key-codes
-TECLA_PLAY_PAUSA = 0xB3
-TECLA_SILENCIO = 0xAD
-TECLA_BAJAR_VOLUMEN = 0xAE
-TECLA_SUBIR_VOLUMEN = 0xAF
+# Windows virtual key codes.
+# https://learn.microsoft.com/windows/win32/inputdev/virtual-key-codes
+KEY_PLAY_PAUSE = 0xB3
+KEY_MUTE = 0xAD
+KEY_VOLUME_DOWN = 0xAE
+KEY_VOLUME_UP = 0xAF
 
-# Cada pulsación de las teclas de volumen lo cambia un 2 %.
-PASO_VOLUMEN = 2
+# Each press of the volume keys changes it by 2 %.
+VOLUME_STEP = 2
 
-# Si la canción lleva más de estos segundos, "anterior" solo la reinicia
-# (así funcionan Spotify y casi todos los reproductores).
-SEGUNDOS_REINICIO = 3
+# If the song has been playing for more than these seconds, "previous" only
+# restarts it (that's how Spotify and almost every player work).
+RESTART_SECONDS = 3
 
-# Modos de repetición (enum MediaPlaybackAutoRepeatMode de Windows).
-NO_REPETIR, REPETIR_CANCION, REPETIR_LISTA = 0, 1, 2
+# Repeat modes (Windows' MediaPlaybackAutoRepeatMode enum).
+NO_REPEAT, REPEAT_SONG, REPEAT_LIST = 0, 1, 2
 
-# Palabras que el modelo a veces usa en vez de la acción exacta.
-SINONIMOS = {
-    "reanudar": "reproducir",
-    "continuar": "reproducir",
-    "play": "reproducir",
-    "parar": "pausar",
-    "detener": "pausar",
-    "pausa": "pausar",
-    "pause": "pausar",
-    "siguiente_cancion": "siguiente",
-    "saltar": "siguiente",
-    "next": "siguiente",
-    "anterior_cancion": "anterior",
-    "previous": "anterior",
-    "reiniciar": "desde_el_principio",
+# Words the model sometimes uses instead of the exact action (also the Spanish
+# actions used up to v0.6).
+SYNONYMS = {
+    "resume": "play",
+    "continue": "play",
+    "reproducir": "play",
+    "reanudar": "play",
+    "continuar": "play",
+    "stop": "pause",
+    "pausar": "pause",
+    "parar": "pause",
+    "detener": "pause",
+    "pausa": "pause",
+    "skip": "next",
+    "next_song": "next",
+    "siguiente": "next",
+    "saltar": "next",
+    "previous_song": "previous",
+    "back": "previous",
+    "anterior": "previous",
+    "from_the_start": "restart",
+    "desde_el_principio": "restart",
+    "reiniciar": "restart",
+    "aleatorio_si": "shuffle_on",
+    "aleatorio_no": "shuffle_off",
+    "repetir_cancion": "repeat_song",
+    "repetir_lista": "repeat_list",
+    "no_repetir": "repeat_off",
+    # volume
+    "subir": "up",
+    "bajar": "down",
+    "fijar": "set",
+    "silenciar": "mute",
+    "activar_sonido": "unmute",
 }
 
-# Pausa entre teclas que deben ir en orden (si van muy seguidas, Windows
-# se salta alguna).
-PAUSA_ENTRE_TECLAS = 0.15
+# Pause between keys that must go in order (if they're too close together,
+# Windows skips some).
+PAUSE_BETWEEN_KEYS = 0.15
 
 
-# ---------------------------------------------------------------- teclas
+def _action(text: str) -> str:
+    """What the model sends -> the exact action ("Next song" -> "next")."""
+    action = (text or "").strip().lower().replace(" ", "_")
+    return SYNONYMS.get(action, action)
 
 
-def _pulsar_tecla(codigo: int, veces: int = 1) -> None:
-    """Pulsa y suelta una tecla, como si la tocara yo en el teclado."""
-    extendida, soltar = 0x1, 0x2  # las teclas multimedia son "extendidas"
-    for _ in range(veces):
-        ctypes.windll.user32.keybd_event(codigo, 0, extendida, 0)
-        ctypes.windll.user32.keybd_event(codigo, 0, extendida | soltar, 0)
+# ---------------------------------------------------------------- keys
+
+
+def _press_key(code: int, times: int = 1) -> None:
+    """Presses and releases a key, as if the user pressed it on the keyboard."""
+    extended, release = 0x1, 0x2  # media keys are "extended"
+    for _ in range(times):
+        ctypes.windll.user32.keybd_event(code, 0, extended, 0)
+        ctypes.windll.user32.keybd_event(code, 0, extended | release, 0)
         time.sleep(0.01)
 
 
-# ---------------------------------------------------------------- música
+# ---------------------------------------------------------------- music
 
 
-async def _sesion_actual():
-    """La sesión multimedia activa (lo que sale en el panel), o None."""
-    gestor = await GestorMultimedia.request_async()
-    return gestor.get_current_session()
+async def _current_session():
+    """The active media session (what shows up in the panel), or None."""
+    manager = await MediaManager.request_async()
+    return manager.get_current_session()
 
 
-def _nombre_app(sesion) -> str:
+def _app_name(session) -> str:
     """'SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify' -> 'Spotify'."""
-    return sesion.source_app_user_model_id.split("!")[-1].removesuffix(".exe")
+    return session.source_app_user_model_id.split("!")[-1].removesuffix(".exe")
 
 
-def _esta_sonando(sesion) -> bool:
-    return sesion.get_playback_info().playback_status == EstadoReproduccion.PLAYING
+def _is_playing(session) -> bool:
+    return session.get_playback_info().playback_status == PlaybackStatus.PLAYING
 
 
-def _segundo_actual(sesion) -> float:
-    """Por qué segundo va la canción.
+def _current_second(session) -> float:
+    """Which second the song is at.
 
-    Windows guarda la posición de la última vez que el reproductor la avisó;
-    si está sonando, le sumamos el tiempo que ha pasado desde entonces.
+    Windows keeps the position from the last time the player reported it; if
+    it's playing, the time since then is added.
     """
-    linea = sesion.get_timeline_properties()
-    segundos = linea.position.total_seconds()
-    if _esta_sonando(sesion):
-        segundos += (
-            datetime.now(timezone.utc) - linea.last_updated_time
+    timeline = session.get_timeline_properties()
+    seconds = timeline.position.total_seconds()
+    if _is_playing(session):
+        seconds += (
+            datetime.now(timezone.utc) - timeline.last_updated_time
         ).total_seconds()
-    return segundos
+    return seconds
 
 
-async def _controlar(accion: str) -> str:
-    sesion = await _sesion_actual()
-    if sesion is None:
-        if accion == "reproducir":
-            # Sin reproductor activo: la tecla ▶ suele reanudar el último usado.
-            _pulsar_tecla(TECLA_PLAY_PAUSA)
-            return "No había nada en pausa; he pulsado reproducir."
-        return "No hay ningún reproductor de música abierto."
+async def _control(action: str) -> str:
+    session = await _current_session()
+    if session is None:
+        if action == "play":
+            # Without an active player: the ▶ key usually resumes the last one used.
+            _press_key(KEY_PLAY_PAUSE)
+            return t("media.pressed_play")
+        return t("media.no_player")
 
-    app = _nombre_app(sesion)
-    if accion == "reproducir":
-        await sesion.try_play_async()
-        return f"Reproduciendo en {app}."
-    if accion == "pausar":
-        await sesion.try_pause_async()
-        return f"Pausado en {app}."
-    if accion == "siguiente":
-        await sesion.try_skip_next_async()
-        return "Siguiente canción."
-    if accion == "anterior":
-        # Si ya lleva un rato, el primer "anterior" solo reinicia la canción:
-        # hay que pedirlo dos veces para volver de verdad a la anterior.
-        if _segundo_actual(sesion) > SEGUNDOS_REINICIO:
-            await sesion.try_skip_previous_async()
+    app = _app_name(session)
+    if action == "play":
+        await session.try_play_async()
+        return t("media.playing", app=app)
+    if action == "pause":
+        await session.try_pause_async()
+        return t("media.paused", app=app)
+    if action == "next":
+        await session.try_skip_next_async()
+        return t("media.next")
+    if action == "previous":
+        # If it's been playing a while, the first "previous" only restarts the
+        # song: it must be asked twice to really go back to the previous one.
+        if _current_second(session) > RESTART_SECONDS:
+            await session.try_skip_previous_async()
             await asyncio.sleep(0.6)
-        await sesion.try_skip_previous_async()
-        return "Canción anterior."
-    if accion == "desde_el_principio":
-        await sesion.try_change_playback_position_async(0)
-        return "Canción desde el principio."
-    if accion in ("aleatorio_si", "aleatorio_no"):
-        activar = accion == "aleatorio_si"
-        await sesion.try_change_shuffle_active_async(activar)
-        return "Modo aleatorio activado." if activar else "Modo aleatorio desactivado."
-    if accion == "repetir_cancion":
-        await sesion.try_change_auto_repeat_mode_async(REPETIR_CANCION)
-        return "Repitiendo esta canción."
-    if accion == "repetir_lista":
-        await sesion.try_change_auto_repeat_mode_async(REPETIR_LISTA)
-        return "Repitiendo la lista."
-    if accion == "no_repetir":
-        await sesion.try_change_auto_repeat_mode_async(NO_REPETIR)
-        return "Sin repetir."
-    return (
-        f"Acción '{accion}' no válida. Usa: reproducir, pausar, siguiente, anterior, "
-        "desde_el_principio, aleatorio_si, aleatorio_no, repetir_cancion, "
-        "repetir_lista o no_repetir."
-    )
+        await session.try_skip_previous_async()
+        return t("media.previous")
+    if action == "restart":
+        await session.try_change_playback_position_async(0)
+        return t("media.restart")
+    if action in ("shuffle_on", "shuffle_off"):
+        on = action == "shuffle_on"
+        await session.try_change_shuffle_active_async(on)
+        return t("media.shuffle_on" if on else "media.shuffle_off")
+    if action == "repeat_song":
+        await session.try_change_auto_repeat_mode_async(REPEAT_SONG)
+        return t("media.repeat_song")
+    if action == "repeat_list":
+        await session.try_change_auto_repeat_mode_async(REPEAT_LIST)
+        return t("media.repeat_list")
+    if action == "repeat_off":
+        await session.try_change_auto_repeat_mode_async(NO_REPEAT)
+        return t("media.repeat_off")
+    return t("media.bad_action", action=action)
 
 
-@herramienta
-def controlar_musica(accion: str) -> str:
-    """Controla la música o el vídeo que suena en el ordenador (Spotify, YouTube...). Úsala para pausar, reanudar, quitar la pausa, poner o seguir con la música, pasar de canción, volver a la anterior, empezar la canción de nuevo, el modo aleatorio y repetir.
+@tool
+def control_music(action: str) -> str:
+    """Controls the music or video playing on the computer (Spotify, YouTube...). Use it to pause, resume, unpause, put on or continue the music, skip a song, go back to the previous one, start the song again, shuffle and repeat.
 
     Args:
-        accion: Una de: "reproducir" (también para reanudar, quitar la pausa o poner música sin decir cuál), "pausar", "siguiente", "anterior", "desde_el_principio", "aleatorio_si", "aleatorio_no", "repetir_cancion", "repetir_lista", "no_repetir".
+        action: One of: "play" (also to resume, unpause or put on music without saying which), "pause", "next", "previous", "restart", "shuffle_on", "shuffle_off", "repeat_song", "repeat_list", "repeat_off".
     """
     if sys.platform != "win32":
-        return "De momento solo sé controlar la música en Windows."
-    accion = (accion or "").strip().lower().replace(" ", "_")
-    return asyncio.run(_controlar(SINONIMOS.get(accion, accion)))
+        return t("media.only_windows")
+    return asyncio.run(_control(_action(action)))
 
 
-async def _que_suena() -> str:
-    sesion = await _sesion_actual()
-    if sesion is None:
-        return "No hay ningún reproductor de música abierto."
-    datos = await sesion.try_get_media_properties_async()
-    cancion = datos.title or "algo sin título"
-    if datos.artist:
-        cancion += f", de {datos.artist}"
-    estado = "Está sonando" if _esta_sonando(sesion) else "Está en pausa"
-    return f"{estado} {cancion}, en {_nombre_app(sesion)}."
+async def _now_playing() -> str:
+    session = await _current_session()
+    if session is None:
+        return t("media.no_player")
+    data = await session.try_get_media_properties_async()
+    song = data.title or t("media.untitled")
+    if data.artist:
+        song = t("media.by", song=song, artist=data.artist)
+    state = "media.is_playing" if _is_playing(session) else "media.is_paused"
+    return t(state, song=song, app=_app_name(session))
 
 
-@herramienta
-def que_suena() -> str:
-    """Dice qué canción o vídeo está sonando (título y artista) y si está en pausa. Úsala cuando pregunten qué canción es, quién la canta o qué está sonando."""
+@tool
+def now_playing() -> str:
+    """Says which song or video is playing (title and artist) and whether it's paused. Use it when asked which song it is, who sings it or what's playing."""
     if sys.platform != "win32":
-        return "De momento solo sé ver qué suena en Windows."
-    return asyncio.run(_que_suena())
+        return t("media.only_windows")
+    return asyncio.run(_now_playing())
 
 
-# ---------------------------------------------------------------- volumen
+# ---------------------------------------------------------------- volume
 
 
-def _quitar_silencio() -> None:
-    """En Windows, subir el volumen siempre quita el silencio. Subimos un paso
-    y lo bajamos: queda con sonido y al mismo volumen que estaba."""
-    _pulsar_tecla(TECLA_SUBIR_VOLUMEN)
-    time.sleep(PAUSA_ENTRE_TECLAS)
-    _pulsar_tecla(TECLA_BAJAR_VOLUMEN)
-    time.sleep(PAUSA_ENTRE_TECLAS)
+def _unmute() -> None:
+    """On Windows, turning the volume up always unmutes. It's turned up a step
+    and down again: it ends up with sound and at the same volume as before."""
+    _press_key(KEY_VOLUME_UP)
+    time.sleep(PAUSE_BETWEEN_KEYS)
+    _press_key(KEY_VOLUME_DOWN)
+    time.sleep(PAUSE_BETWEEN_KEYS)
 
 
-@herramienta
-def ajustar_volumen(accion: str, porcentaje: int = 0) -> str:
-    """Cambia el volumen general del ordenador: subir, bajar, ponerlo a un porcentaje, silenciarlo o quitar el silencio.
+@tool
+def set_volume(action: str, percent: int = 0) -> str:
+    """Changes the computer's general volume: up, down, to a percentage, mute or unmute.
 
     Args:
-        accion: Una de: "subir", "bajar", "fijar" (ponerlo a un porcentaje exacto), "silenciar", "activar_sonido".
-        porcentaje: Para "fijar", el volumen final (0 a 100). Para "subir" o "bajar", cuánto (10 si no lo dicen). Para el resto, 0.
+        action: One of: "up", "down", "set" (to an exact percentage), "mute", "unmute".
+        percent: For "set", the final volume (0 to 100). For "up" or "down", how much (10 if they don't say). For the rest, 0.
     """
     if sys.platform != "win32":
-        return "De momento solo sé cambiar el volumen en Windows."
-    accion = (accion or "").strip().lower()
+        return t("media.only_windows")
+    action = _action(action)
     try:
-        porcentaje = max(0, min(int(porcentaje), 100))
+        percent = max(0, min(int(percent), 100))
     except (TypeError, ValueError):
-        porcentaje = 0
-    pasos = round(porcentaje / PASO_VOLUMEN)
+        percent = 0
+    steps = round(percent / VOLUME_STEP)
 
-    if accion == "subir":
-        _pulsar_tecla(TECLA_SUBIR_VOLUMEN, pasos or 5)
-        return f"He subido el volumen un {(pasos or 5) * PASO_VOLUMEN} %."
-    if accion == "bajar":
-        _pulsar_tecla(TECLA_BAJAR_VOLUMEN, pasos or 5)
-        return f"He bajado el volumen un {(pasos or 5) * PASO_VOLUMEN} %."
-    if accion == "fijar":
-        # Sin saber el volumen actual: lo bajamos del todo y subimos lo justo.
-        _pulsar_tecla(TECLA_BAJAR_VOLUMEN, 100 // PASO_VOLUMEN)
-        _pulsar_tecla(TECLA_SUBIR_VOLUMEN, pasos)
-        return f"Volumen al {pasos * PASO_VOLUMEN} %."
-    if accion == "silenciar":
-        _quitar_silencio()  # así el siguiente "silencio" seguro que silencia
-        _pulsar_tecla(TECLA_SILENCIO)
-        return "Ordenador silenciado."
-    if accion == "activar_sonido":
-        _quitar_silencio()
-        return "Sonido activado."
-    return f"Acción '{accion}' no válida."
+    if action == "up":
+        _press_key(KEY_VOLUME_UP, steps or 5)
+        return t("media.volume_up", percent=(steps or 5) * VOLUME_STEP)
+    if action == "down":
+        _press_key(KEY_VOLUME_DOWN, steps or 5)
+        return t("media.volume_down", percent=(steps or 5) * VOLUME_STEP)
+    if action == "set":
+        # Without knowing the current volume: all the way down and up just enough.
+        _press_key(KEY_VOLUME_DOWN, 100 // VOLUME_STEP)
+        _press_key(KEY_VOLUME_UP, steps)
+        return t("media.volume_set", percent=steps * VOLUME_STEP)
+    if action == "mute":
+        _unmute()  # so that the next "mute" surely mutes
+        _press_key(KEY_MUTE)
+        return t("media.muted")
+    if action == "unmute":
+        _unmute()
+        return t("media.unmuted")
+    return t("media.bad_volume_action", action=action)

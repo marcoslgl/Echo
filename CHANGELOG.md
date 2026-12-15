@@ -1,164 +1,178 @@
 # Changelog
 
-Todos los cambios importantes de Echo, agrupados por versión.
-Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [Versionado Semántico](https://semver.org/lang/es/).
+All the notable changes to Echo, grouped by version.
+Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
-## [Sin publicar]
+## [Unreleased]
 
-### Añadido
-- Abrir archivos y carpetas con su programa de siempre ("ábreme la práctica 6", "abre la carpeta de Big Data"). Solo documentos, imágenes, audio, vídeo y carpetas: nada que se pueda ejecutar.
-- Sincronización de la agenda con Google Calendar en los dos sentidos (opcional, desactivada por defecto), a través de un script de Google Apps Script (`extras/google_calendar.gs`): sin librerías nuevas, sin Google Cloud y sin permisos que caduquen. Funciona sin internet con la copia local.
-- Guía de instalación desde cero para otros ordenadores (`INSTALACION.md`).
-- Licencia MIT.
+Phase 7: bilingual Echo. Echo speaks Spanish and English, and the whole project
+(code, documentation and commits) is now written in English.
 
-### Cambiado
-- README al día: estado del proyecto, estructura y cómo añadir una herramienta nueva.
+### Added
+- Choose the language (Spanish or English) the first time Echo opens, and change it whenever you want with `/language` (or `/idioma`) or by asking ("switch to English", "cambia el idioma a español").
+- The whole interface in both languages: welcome, commands, `/help`, panels, bottom bar, confirmations (`y/yes` and `s/sí`), alerts and notifications.
+- The tools in both languages: the model sees each tool's description in the chosen language, and the tools answer in it. The weather, `/morning`, the memory and the RAG too.
+- Dates and times in English: "tomorrow", "next Friday", "Friday the 18th", "October 16th", "3pm", "9:30 am"... Numeric dates are day/month in both languages (05/10 = 5 October).
+- Calculator and conversions in English: decimal point, thousands commas and unit names ("5 miles to km").
+- Opening files and folders with their usual program ("open practice 6", "open the Big Data folder"). Only documents, pictures, audio, video and folders: nothing that can run.
+- Two-way sync of the calendar with Google Calendar (optional, off by default), through a Google Apps Script (`extras/google_calendar.gs`): no new libraries, no Google Cloud and no permissions that expire. It works offline with the local copy.
+- Step by step installation guide for other computers (`INSTALL.md`, and `INSTALL.es.md` in Spanish).
+- MIT license.
 
-### Corregido
-- El modelo colaba emojis en las respuestas aunque la personalidad se lo prohíbe: ahora el código los quita antes de enseñarlas y de guardarlas en el historial (deja ✓ ✗, °, € y flechas).
+### Changed
+- **The code, the documentation and the commits are in English.** Spanish stays only in what the user sees when Echo is in Spanish. `README.md` and `INSTALL.md` are in English, with Spanish copies (`README.es.md`, `INSTALL.es.md`).
+- **The modules, the tools, the configuration keys and the data files have English names** (`agenda.py` → `calendar.py`, `crear_recordatorio` → `create_reminder`, `ubicacion.ciudad` → `location.city`, `data/notas.json` → `data/notes.json`...). Your files in `data/` are renamed by themselves the first time Echo opens, and your `config.local.yaml` keeps working as it is: the old keys are translated when it's read.
+- The Google Calendar key in `.env` is now `GOOGLE_SCRIPT_KEY` (`GOOGLE_SCRIPT_CLAVE` still works). The script doesn't need to be deployed again.
+- The error log is `logs/errors.log`.
+- README up to date: project status, structure and how to add a new tool.
+
+### Fixed
+- The model slipped emojis into its answers although the personality forbids them: now the code removes them before showing the answers and saving them in the history (it keeps ✓ ✗, °, € and arrows).
+- "Next Tuesday" said on a Tuesday meant today instead of the following week.
 
 ## [0.6.0] - 2026-11-06
 
-Fase 6: memoria y resumen diario. Es la última fase del plan: Echo recuerda lo
-que le pides entre conversaciones y te enseña tu día por la mañana.
+Phase 6: memory and daily summary. It's the last phase of the original plan:
+Echo remembers what you ask it to between conversations and shows you your day
+in the morning.
 
-### Añadido
-- Memoria a largo plazo: "recuerda que...", "acuérdate de que..." o "que no se te olvide que..." guarda el dato con tus palabras en `data/memoria.sqlite` (no se sube a git). En cada mensaje, Echo le pasa al modelo lo que recuerda que viene al caso, y no se inventa nada más sobre ti.
-- Si lo nuevo se parece a algo que ya recordaba, Echo pregunta antes de sustituirlo. "Olvida lo de..." borra con confirmación.
-- Comando `/memory`: lo que Echo recuerda de ti.
-- Comando `/morning`: el tiempo, la agenda y los recordatorios de hoy, y lo de mañana, en un panel. Sale solo al abrir Echo por la mañana, una vez al día (`morning.al_abrir` y `morning.hasta` en `config.yaml`).
-- RAG: carpetas excluidas del índice (`documentos.excluir`, por ejemplo datos de práctica), en las que ni se entra.
+### Added
+- Long-term memory: "recuerda que...", "acuérdate de que..." or "que no se te olvide que..." saves the fact in your own words in `data/memoria.sqlite` (never committed). With every message, Echo gives the model what it remembers that's relevant, and it doesn't make up anything else about you.
+- If the new fact looks like something it already remembered, Echo asks before replacing it. "Olvida lo de..." deletes with confirmation.
+- `/memory` command: what Echo remembers about you.
+- `/morning` command: today's weather, calendar and reminders, and tomorrow's, in a panel. It shows up by itself when Echo opens in the morning, once a day (`morning.al_abrir` and `morning.hasta` in `config.yaml`).
+- RAG: folders excluded from the index (`documentos.excluir`, for example practice data), which it doesn't even enter.
 
-### Cambiado
-- `/docs` resume los documentos sin texto en vez de listarlos uno a uno, y distingue los PDF escaneados de los archivos demasiado cortos.
-- El RAG pasa 3 fragmentos al modelo en vez de 4, para dejar sitio a la respuesta con las 38 herramientas.
+### Changed
+- `/docs` summarises the documents without text instead of listing them one by one, and tells scanned PDFs apart from files that are too short.
+- The RAG gives the model 3 fragments instead of 4, to leave room for the answer with the 38 tools.
 
-### Corregido
-- Recorrer las carpetas de documentos con miles de archivos de práctica añadía 0,7 s a cada búsqueda (ahora 0,1 s).
-- El modelo copiaba el ejemplo `**negritas**` de la personalidad al principio de algunas respuestas.
+### Fixed
+- Walking the document folders with thousands of practice files added 0.7 s to every search (now 0.1 s).
+- The model copied the personality's `**bold**` example at the start of some answers.
 
 ## [0.5.0] - 2026-10-23
 
-Fase 5: documentos (RAG). Echo busca dentro de tus apuntes y documentos y te
-dice de qué archivo saca cada respuesta. Todo local: nada sale del ordenador.
+Phase 5: documents (RAG). Echo searches inside your notes and documents and
+tells you which file each answer comes from. All local: nothing leaves the computer.
 
-### Añadido
-- Índice de tus documentos (PDF, Word `.docx`, `.txt` y `.md`) de las carpetas que puede leer Echo, con embeddings de `qwen3-embedding:0.6b` en Ollama, guardado en `data/documentos.sqlite` (no se sube a git).
-- Herramienta `buscar_en_documentos`: el modelo recibe solo los fragmentos que tienen que ver con la pregunta y cita el archivo. Si no hay nada, lo dice en vez de inventarlo.
-- El índice se pone al día solo, al abrir Echo y antes de cada búsqueda: indexa lo nuevo y lo cambiado y quita lo borrado.
-- Comandos `/docs` (qué documentos hay indexados) y `/docs reindex` (ponerlo al día ya).
+### Added
+- An index of your documents (PDF, Word `.docx`, `.txt` and `.md`) in the folders Echo can read, with `qwen3-embedding:0.6b` embeddings in Ollama, saved in `data/documentos.sqlite` (never committed).
+- `buscar_en_documentos` tool: the model gets only the fragments related to the question and cites the file. If there's nothing, it says so instead of making it up.
+- The index updates itself when Echo opens and before every search: it indexes what's new or changed and removes what was deleted.
+- `/docs` (which documents are indexed) and `/docs reindex` (update it now) commands.
 
-### Cambiado
-- Si la agenda no encuentra algo (exámenes, horario de clase), Echo prueba también en tus documentos.
+### Changed
+- If the calendar doesn't find something (exams, class timetable), Echo also tries your documents.
 
 ## [0.4.0] - 2026-10-06
 
-Fase 4: más herramientas. Echo trabaja con archivos, el portapapeles y cuentas
-exactas, guarda conversaciones y se maneja como cualquier programa de Windows.
+Phase 4: more tools. Echo works with files, the clipboard and exact
+calculations, saves conversations and handles like any Windows program.
 
-### Añadido
-- Comandos directos, al instante y sin modelo: `/calendar [periodo]`, `/reminders`, `/notes [nombre]`, `/weather [ciudad]`, `/calc` y `/convert`.
-- Calculadora exacta hecha por código (`ast`, nunca `eval`), con porcentajes, raíces y factoriales.
-- Conversiones de unidades y de monedas (tipos del Banco Central Europeo con Frankfurter).
-- Archivos de solo lectura en Documentos, Escritorio y Descargas: buscar, leer por partes (texto, código, PDF y Word) y ver carpetas. Nunca entra en la carpeta de Echo ni en secretos.
-- Adjuntar archivos al mensaje con `@ruta`, con autocompletado de carpetas y nombres con Tab.
-- Portapapeles: "resume lo que tengo copiado", "cópiame eso" y `/copy` para copiar la última respuesta. Lo que lee se enseña tal cual en un panel.
-- Guardar, retomar y exportar conversaciones: `/save`, `/load` y `/export` a Markdown en `Documentos/Echo/`.
-- Echo abre Ollama si está cerrado (en segundo plano, sin hacer esperar) y lo cierra al salir si lo abrió él; el modelo se precarga mientras escribes.
-- Atajos de edición como en Windows: `Ctrl+←/→`, `Ctrl+Retroceso/Supr`, `Shift+flechas`, `Ctrl+A`, `Ctrl+C/X/V` con selección y `Ctrl+Z/Y`. `→` acepta la sugerencia en gris palabra a palabra y `Ctrl+→`, entera.
-- Borrar varios eventos o recordatorios a la vez ("borra los exámenes"), por fecha ("quita las citas del 16") y copias repetidas.
+### Added
+- Direct commands, instant and without the model: `/calendar [period]`, `/reminders`, `/notes [name]`, `/weather [city]`, `/calc` and `/convert`.
+- Exact calculator done by code (`ast`, never `eval`), with percentages, roots and factorials.
+- Unit and currency conversions (European Central Bank rates with Frankfurter).
+- Read-only files in Documents, Desktop and Downloads: search, read in parts (text, code, PDF and Word) and list folders. It never enters Echo's folder or secrets.
+- Attach files to the message with `@path`, with Tab completion of folders and names.
+- Clipboard: "resume lo que tengo copiado", "cópiame eso" and `/copy` to copy the last answer. What it reads is shown as it is in a panel.
+- Save, resume and export conversations: `/save`, `/load` and `/export` to Markdown in `Documents/Echo/`.
+- Echo opens Ollama if it's closed (in the background, without making you wait) and closes it on exit if it opened it; the model preloads while you type.
+- Editing shortcuts like in Windows: `Ctrl+←/→`, `Ctrl+Backspace/Del`, `Shift+arrows`, `Ctrl+A`, `Ctrl+C/X/V` with a selection and `Ctrl+Z/Y`. `→` accepts the grey suggestion word by word and `Ctrl+→`, whole.
+- Delete several events or reminders at once ("borra los exámenes"), by date ("quita las citas del 16") and repeated copies.
 
-### Cambiado
-- **Los comandos pasan a inglés** (`/help`, `/forget`, `/clear`, `/tools`, `/model`, `/theme`, `/exit`...). Los nombres antiguos en español siguen funcionando con un aviso.
-- Tab acepta la opción marcada del menú y, si es una carpeta, sigue dentro.
-- El historial que se envía al modelo se recorta por tamaño, para no perder la personalidad al leer archivos largos.
-- Lo que haya podido cambiar desde 2024 ("el último", "el actual") se busca en internet en vez de responderlo de memoria; las búsquedas llevan el año y se reintentan si DuckDuckGo falla.
-- Un comando a medias (`/cal`) sugiere todos los que empiezan igual.
+### Changed
+- **The commands are now in English** (`/help`, `/forget`, `/clear`, `/tools`, `/model`, `/theme`, `/exit`...). The old Spanish names still work with a notice.
+- Tab accepts the highlighted menu option and, if it's a folder, goes on inside it.
+- The history sent to the model is trimmed by size, so the personality isn't lost when reading long files.
+- Whatever may have changed since 2024 ("el último", "el actual") is searched on the internet instead of answered from memory; searches carry the year and retry if DuckDuckGo fails.
+- A half-typed command (`/cal`) suggests every command that starts the same way.
 
-### Corregido
-- Fechas como "viernes 16", "el 16" o "16 de octubre" no se entendían y el modelo preguntaba el día en bucle; si se come el número, se completa con el mensaje.
-- Con Ollama cerrado salía un error genérico en vez del aviso de que está cerrado.
-- Un Intro vacío en una confirmación contaba como "no".
-- "¿Qué tengo en el portapapeles?" daba un resumen en vez del texto.
+### Fixed
+- Dates like "viernes 16", "el 16" or "16 de octubre" weren't understood and the model asked for the day in a loop; if it drops the number, it's completed from the message.
+- With Ollama closed, a generic error showed up instead of the notice that it's closed.
+- An empty Enter in a confirmation counted as "no".
+- "¿Qué tengo en el portapapeles?" gave a summary instead of the text.
 
 ## [0.3.0] - 2026-10-04
 
-Fase 3: consola bonita. Echo pasa a ser un asistente solo de texto, con una
-consola cuidada. El trabajo de voz (Whisper + Piper) se archivó en la rama
-`archivo/voz`, sin fusionar.
+Phase 3: a nice console. Echo becomes a text-only assistant with a polished
+console. The voice work (Whisper + Piper) was archived in the `archivo/voz`
+branch, unmerged.
 
-### Añadido
-- Consola con `rich` y `prompt_toolkit`: bienvenida con logo y atajos de teclado, respuestas en un panel con markdown (listas, tablas, código) y animación de "pensando…" que dice qué herramienta usa.
-- Comandos propios con `/`, instantáneos y sin pasar por el modelo: `/ayuda`, `/olvidar`, `/limpiar`, `/herramientas`, `/modelo`, `/tema` y `/salir`. Sugiere el correcto si escribes mal uno.
-- Autocompletado con Tab de comandos y opciones, historial con ↑/↓ guardado entre sesiones y sugerencias en gris.
-- Barra inferior con el modelo, los recordatorios pendientes y el próximo evento de la agenda.
-- Cuatro temas de color (`violeta`, `cian`, `verde`, `sobrio`), configurables en `consola.tema`.
-- Los avisos de recordatorios salen en un panel sin borrar lo que estás escribiendo.
-- Herramienta `apagar_echo`: "apágate" o "cierra Echo", con confirmación.
-- Al cerrar, Echo libera la tarjeta gráfica al momento (`keep_alive=0`).
-- Un error ya no cierra Echo: se muestra y se guarda en `logs/errores.log`.
-- Atajo de teclado para abrir Echo (`Ctrl+Alt+Shift+E`, explicado en el README).
+### Added
+- Console with `rich` and `prompt_toolkit`: welcome with logo and keyboard shortcuts, answers in a panel with markdown (lists, tables, code) and a "thinking…" animation that says which tool it uses.
+- Own commands with `/`, instant and without going through the model: `/ayuda`, `/olvidar`, `/limpiar`, `/herramientas`, `/modelo`, `/tema` and `/salir`. It suggests the right one if you mistype.
+- Tab completion of commands and options, history with ↑/↓ saved between sessions, and grey suggestions.
+- Bottom bar with the model, the pending reminders and the next calendar event.
+- Four colour themes (`violeta`, `cian`, `verde`, `sobrio`), set in `consola.tema`.
+- Reminder alerts show up in a panel without erasing what you're typing.
+- `apagar_echo` tool: "apágate" or "cierra Echo", with confirmation.
+- On exit, Echo frees the graphics card right away (`keep_alive=0`).
+- An error no longer closes Echo: it's shown and saved in `logs/errores.log`.
+- Keyboard shortcut to open Echo (`Ctrl+Alt+Shift+E`, explained in the README).
 
-### Cambiado
-- La personalidad está pensada para texto: puede usar negritas, listas y tablas cuando ayudan.
-- Preguntar por la agenda sin decir periodo mira los próximos 7 días y, si están libres, dice cuál es el siguiente evento.
+### Changed
+- The personality is made for text: it can use bold, lists and tables when they help.
+- Asking about the calendar without a period looks at the next 7 days and, if they're free, says which is the next event.
 
-### Corregido
-- El modelo pedía confirmación por escrito en bucle en vez de usar la herramienta, que ya la pide.
-- El nombre de los temporizadores salía repetido ("Temporizador de Temporizador de…").
+### Fixed
+- The model asked for confirmation in writing in a loop instead of using the tool, which already asks.
+- Timer names came out repeated ("Temporizador de Temporizador de…").
 
 ## [0.2.1] - 2026-10-02
 
-### Corregido
-- Recordatorios y eventos de la agenda se borran por nombre, no por número (el modelo se equivocaba de número). Si hay varios parecidos, Echo pregunta cuál.
-- Al usar varias herramientas a la vez, Echo respondía solo con una pregunta: ahora dice siempre qué ha hecho.
-- El modelo se inventaba horas al apuntar eventos y otra ciudad al consultar el tiempo.
-- El tiempo responde solo por el momento que se pregunta, no por los tres días.
+### Fixed
+- Reminders and calendar events are deleted by name, not by number (the model got the number wrong). If there are several similar ones, Echo asks which.
+- When using several tools at once, Echo answered with just a question: now it always says what it did.
+- The model made up times when adding events and another city when checking the weather.
+- The weather answers only for the moment asked, not for the three days.
 
 ## [0.2.0] - 2026-10-02
 
-Fase 2: herramientas. Echo ya hace cosas, no solo habla.
+Phase 2: tools. Echo does things now, not just talk.
 
-### Añadido
-- Registro de herramientas (`@herramienta`) y bucle de *tool calling* en el cerebro.
-- Fecha y hora, y estado del ordenador (CPU, RAM, batería).
-- Abrir programas de una lista blanca (incluidos los accesos directos del escritorio) y páginas web, con navegador configurable.
-- Cerrar programas: por las buenas sin preguntar; si no se cierra, pregunta si forzarlo.
-- Sistema de confirmación para acciones peligrosas (`@requiere_confirmacion` y `preguntar_al_usuario`).
-- Búsqueda en internet y noticias con DuckDuckGo.
-- El tiempo con Open-Meteo (actual y hasta 7 días).
-- Música y volumen desde el panel multimedia de Windows: reproducir, pausar, siguiente, anterior, aleatorio, repetir, qué suena, subir/bajar/fijar volumen y silenciar.
-- Spotify con la API oficial: poner canciones, artistas, álbumes, playlists o "Me gusta", y añadir a la cola.
-- Temporizadores y recordatorios con aviso en el chat, sonido y notificación de Windows.
-- Agenda para exámenes, citas y eventos, con aviso opcional antes.
-- Notas rápidas con listas (añadir, quitar, buscar, borrar).
-- La fecha de hoy va en el *system prompt*.
-- Opción `mostrar_herramientas` para ver qué herramienta usa Echo.
+### Added
+- Tool registry (`@herramienta`) and *tool calling* loop in the brain.
+- Date and time, and computer status (CPU, RAM, battery).
+- Open programs from an allow list (including desktop shortcuts) and websites, with a configurable browser.
+- Close programs: nicely without asking; if it doesn't close, it asks whether to force it.
+- Confirmation system for dangerous actions (`@requiere_confirmacion` and `preguntar_al_usuario`).
+- Internet and news search with DuckDuckGo.
+- The weather with Open-Meteo (current and up to 7 days).
+- Music and volume from the Windows media panel: play, pause, next, previous, shuffle, repeat, what's playing, volume up/down/set and mute.
+- Spotify with the official API: play songs, artists, albums, playlists or "Liked Songs", and add to the queue.
+- Timers and reminders with an alert in the chat, a sound and a Windows notification.
+- Calendar for exams, appointments and events, with an optional earlier alert.
+- Quick notes with lists (add, remove, search, delete).
+- Today's date goes in the *system prompt*.
+- `mostrar_herramientas` option to see which tool Echo uses.
 
-### Corregido
-- La personalidad de Echo se perdía con muchas herramientas: contexto ampliado a 8192 tokens.
-- Fallos cuando el modelo omitía parámetros que valen cero o vacío.
-- El modelo contaba el tiempo de hoy como si fuera el de mañana.
-- Las fechas relativas ("el lunes", "mañana") las calcula el código, no el modelo.
+### Fixed
+- Echo's personality got lost with many tools: context raised to 8192 tokens.
+- Failures when the model left out parameters worth zero or empty.
+- The model counted today's weather as tomorrow's.
+- Relative dates ("el lunes", "mañana") are calculated by the code, not the model.
 
-### Cambiado
-- El acceso directo del escritorio abre Echo sin pasar por un `.bat` (Ctrl+C cierra sin preguntar). Se quitó `iniciar_echo.bat`.
-- Por defecto ya no se muestra qué herramienta usa Echo.
+### Changed
+- The desktop shortcut opens Echo without a `.bat` (Ctrl+C closes without asking). `iniciar_echo.bat` was removed.
+- By default it no longer shows which tool Echo uses.
 
-### Dependencias
-- `psutil`, `ddgs`, `winrt` (Windows), `spotipy` y `python-dotenv`.
+### Dependencies
+- `psutil`, `ddgs`, `winrt` (Windows), `spotipy` and `python-dotenv`.
 
 ## [0.1.0] - 2026-10-02
 
-Fase 1: cerebro por texto.
+Phase 1: text brain.
 
-### Añadido
-- Chat por texto en la terminal (`python main.py`) con Qwen3 en Ollama.
-- Personalidad de Echo: respuestas cortas, en español y sin formato.
-- Memoria de la conversación durante la sesión, con comando `/olvidar`.
-- Configuración combinada: `config.yaml` (por defecto) + `config.local.yaml` (personal).
+### Added
+- Text chat in the terminal (`python main.py`) with Qwen3 in Ollama.
+- Echo's personality: short answers, in Spanish and without formatting.
+- Conversation memory during the session, with the `/olvidar` command.
+- Combined configuration: `config.yaml` (defaults) + `config.local.yaml` (personal).
 
-### Configuración inicial (Fase 0)
-- Entorno con Ollama, `requirements.txt`, `.gitignore`, `.gitattributes` y `.env.example`.
-- Hooks de pre-commit: secretos, archivos grandes, ruff, Conventional Commits y bloqueo de datos personales.
-- README y CLAUDE.md con el contexto del proyecto.
+### Initial setup (Phase 0)
+- Environment with Ollama, `requirements.txt`, `.gitignore`, `.gitattributes` and `.env.example`.
+- Pre-commit hooks: secrets, large files, ruff, Conventional Commits and blocking of personal data.
+- README and CLAUDE.md with the project's context.

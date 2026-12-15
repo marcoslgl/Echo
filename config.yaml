@@ -1,84 +1,93 @@
-# Configuración por defecto de Echo.
-# Este archivo SÍ se sube a git, así que NO lleva datos personales.
-# Tus datos (nombre, ciudad...) van en config.local.yaml, que no se sube
-# y cuyos valores sustituyen a los de aquí.
+# Echo's default settings.
+# This file IS tracked in git, so it holds NO personal data.
+# Your own data (name, city...) goes in config.local.yaml, which is never
+# committed and whose values override the ones here.
 
-# Cómo dirigirse al usuario
-usuario:
-  nombre: "" # se rellena en config.local.yaml
-  idioma: es
+# How Echo addresses you
+user:
+  name: "" # set it in config.local.yaml
+  # The language (Spanish or English) is chosen the first time Echo starts and
+  # changed with /language or by asking Echo. It is stored in data/language.txt.
 
-# Cerebro (Ollama)
-cerebro:
-  modelo: qwen3:8b # alternativa más ligera: qwen3:4b
-  host: http://localhost:11434 # dirección del servidor de Ollama
-  historial_max: 20 # mensajes que recuerda de la conversación (tuyos + suyos)
-  # Y como mucho este texto (unos 2000 tokens): al leer archivos el historial
-  # crece rápido; si no cupiera, Ollama recortaría la personalidad de Echo.
-  historial_caracteres: 7000
-  # Memoria de trabajo del modelo, en tokens. Solo la personalidad y las
-  # herramientas ya ocupan unos 2700: con los 4096 de Ollama por defecto se
-  # recortaba la personalidad. 8192 cabe entero en una gráfica de 8 GB.
-  contexto: 8192
+# Brain (Ollama)
+brain:
+  model: qwen3:8b # lighter alternative: qwen3:4b
+  host: http://localhost:11434 # address of the Ollama server
+  history_max: 20 # messages remembered from the conversation (yours + Echo's)
+  # And at most this much text (about 2000 tokens): reading files makes the
+  # history grow fast; if it didn't fit, Ollama would cut Echo's personality.
+  history_chars: 7000
+  # The model's working memory, in tokens. The personality and the tools alone
+  # take about 2700: with Ollama's default 4096 the personality got cut. 8192
+  # fits entirely on an 8 GB graphics card.
+  context: 8192
 
-# Consola
-consola:
-  tema: violeta # violeta, cian, verde o sobrio (pruébalos con /theme)
+# Console
+console:
+  theme: violet # violet, cyan, green or plain (try them with /theme)
 
-# Mostrar en el chat qué herramienta usa Echo (útil para depurar)
-mostrar_herramientas: false
+# Show in the chat which tool Echo uses (useful for debugging)
+show_tools: false
 
-# Programas que Echo puede abrir (lista blanca: nada fuera de aquí).
-# Formato -> nombre con el que lo pides: lo que se abre (programa o protocolo).
-# Añade los tuyos en config.local.yaml; se suman a estos.
-aplicaciones:
+# Programs Echo can open (allow list: nothing outside it).
+# Format -> the name you ask for: what is opened (program or protocol).
+# Add yours in config.local.yaml; they are added to these.
+apps:
+  calculator: calc
   calculadora: calc
+  notepad: notepad
   bloc de notas: notepad
+  file explorer: explorer
   explorador de archivos: explorer
+  settings: "ms-settings:"
   configuración: "ms-settings:"
   paint: mspaint
+  snipping tool: snippingtool
   recortes: snippingtool
+  task manager: taskmgr
   administrador de tareas: taskmgr
+  control panel: control
   panel de control: control
 
-# Añadir también los accesos directos del escritorio (.lnk y .url) a la lista
-# blanca, con el nombre del archivo (p. ej. "Discord.url" -> "discord").
-abrir_escritorio: true
+# Also add the desktop shortcuts (.lnk and .url) to the allow list, by file
+# name (e.g. "Discord.url" -> "discord").
+desktop_shortcuts: true
 
-# Navegador para abrir webs (nombre de la lista de arriba o del sistema, p. ej. chrome).
-# Vacío = el navegador predeterminado del sistema.
-navegador: ""
+# Browser for opening websites (a name from the list above or from the system,
+# e.g. chrome). Empty = the system's default browser.
+browser: ""
 
-# Archivos que Echo puede leer (solo lectura). Valen "documentos", "escritorio" y
-# "descargas" (Echo busca dónde están de verdad, aunque estén en OneDrive) o rutas
-# completas, que mejor en config.local.yaml. Su propia carpeta nunca la lee.
-archivos:
-  carpetas: [documentos, escritorio, descargas]
+# Files Echo can read (read only). Use "documents", "desktop" and "downloads"
+# (Echo finds where they really are, even inside OneDrive) or full paths,
+# better in config.local.yaml. Echo never reads its own folder.
+files:
+  folders: [documents, desktop, downloads]
 
-# Buscar dentro de tus documentos (RAG): usa las carpetas de "archivos".
-# excluir: nombres de carpetas que no se indexan, estén donde estén (p. ej.
-# datos de práctica con miles de archivos). Echo las sigue pudiendo leer con @.
-documentos:
-  excluir: []
+# Searching inside your documents (RAG): uses the folders of "files".
+# exclude: names of folders that are never indexed, wherever they are (e.g.
+# practice data with thousands of files). Echo can still read them with @.
+documents:
+  exclude: []
 
-# Resumen del día (/morning): enseñarlo solo al abrir Echo por la mañana
-# (antes de la hora "hasta"), una vez al día.
+# Daily summary (/morning): show it by itself when Echo opens in the morning
+# (before the "until" hour), once a day.
 morning:
-  al_abrir: true
-  hasta: 13
+  on_open: true
+  until: 13
 
-# Agenda: cuántos minutos antes avisar de un evento con hora (si dices que sí)
-agenda:
-  aviso_minutos_antes: 60
+# Calendar: how many minutes before an event with a time to remind you (if you
+# say yes)
+calendar:
+  reminder_minutes_before: 60
 
-# Sincronizar la agenda con Google Calendar (opcional, en los dos sentidos).
-# Necesita un script de Google Apps Script en tu cuenta (gratis): mira
-# "Google Calendar" en el README. Luego, en config.local.yaml: activado: true.
-# calendario: "primary" es el principal.
+# Sync the calendar with Google Calendar (optional, both ways).
+# Needs a Google Apps Script in your account (free): see "Google Calendar" in
+# the README. Then, in config.local.yaml: enabled: true.
+# calendar_id: "primary" is your main calendar.
 google_calendar:
-  activado: false
-  calendario: primary
+  enabled: false
+  calendar_id: primary
 
-# Datos para herramientas como el tiempo
-ubicacion:
-  ciudad: "" # se rellena en config.local.yaml
+# Data for tools like the weather
+location:
+  city: "" # set it in config.local.yaml

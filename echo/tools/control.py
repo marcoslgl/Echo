@@ -1,22 +1,23 @@
-"""Controlar al propio Echo: apagarlo con una orden ("apágate", "cierra Echo").
+"""Controlling Echo itself: shutting it down by asking ("apágate", "shut down").
 
-La herramienta no cierra el programa de golpe: solo marca que hay que salir.
-main.py lo mira después de cada respuesta, deja que Echo termine de despedirse
-y sale limpiamente, igual que con /exit.
+The tool doesn't close the program at once: it only marks that it must exit.
+main.py checks it after every answer, lets Echo finish saying goodbye and
+exits cleanly, just like with /exit.
 """
 
 import threading
 
-from echo.tools import herramienta, requiere_confirmacion
+from echo.language import t
+from echo.tools import needs_confirmation, tool
 
-# Se activa cuando he confirmado que quiero apagar Echo.
-# threading.Event es un "interruptor" seguro entre hilos.
-apagar = threading.Event()
+# Set when the user has confirmed they want to shut Echo down.
+# threading.Event is a thread-safe "switch".
+shut_down = threading.Event()
 
 
-@herramienta
-@requiere_confirmacion(lambda: "¿Me apago?")
-def apagar_echo() -> str:
-    """Apaga y cierra Echo, el propio asistente. Úsala cuando el usuario diga "apágate", "cierra Echo", "sal" o "desconéctate". Llámala directamente, sin preguntar tú antes: la propia herramienta pide confirmación al usuario. No sirve para cerrar otros programas."""
-    apagar.set()
-    return "Echo se cerrará al terminar esta respuesta. Despídete en una frase corta."
+@tool
+@needs_confirmation(lambda: t("control.question"))
+def shut_down_echo() -> str:
+    """Shuts down and closes Echo, the assistant itself. Use it when the user says "shut down", "close Echo", "exit" or "turn off". Call it directly, without asking first: the tool itself asks the user for confirmation. It doesn't close other programs."""
+    shut_down.set()
+    return t("control.closing")

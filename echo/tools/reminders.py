@@ -1,12 +1,11 @@
-"""Temporizadores y recordatorios.
+"""Timers and reminders.
 
-Un temporizador es un recordatorio "dentro de X minutos", así que los dos usan
-el mismo sistema:
-- Se guardan en data/recordatorios.json (no se sube a git), así sobreviven
-  aunque cierre Echo. Si tocaba avisar con Echo cerrado, avisa al abrirlo.
-- Un hilo en segundo plano (un "mini programa" que corre a la vez que el chat)
-  mira cada segundo si toca avisar y llama a la función de aviso que le da
-  main.py (mensaje en el chat + sonido + notificación de Windows).
+A timer is a reminder "in X minutes", so both use the same system:
+- Stored in data/reminders.json (never committed), so they survive even if
+  Echo closes. If an alert was due with Echo closed, it alerts on opening.
+- A background thread (a "mini program" running at the same time as the chat)
+  checks every second whether an alert is due and calls the alert function
+  main.py gives it (a message in the chat + sound + Windows notification).
 """
 
 import json
@@ -14,266 +13,267 @@ import threading
 from collections.abc import Callable
 from datetime import datetime, timedelta
 
-from echo.config import RAIZ
-from echo.fechas import (
-    ahora,
-    calcular_dia,
-    completar_dia,
-    describir_momento,
-    leer_hora,
-    numero,
-    sin_tildes,
+from echo.config import DATA
+from echo.dates import (
+    complete_day,
+    describe_moment,
+    now,
+    parse_day,
+    parse_time,
+    strip_accents,
+    to_int,
 )
+from echo.language import t
 from echo.tools import (
-    CANCELADA,
-    coincide,
-    es_si,
-    herramienta,
-    peticion_del_usuario,
-    pide_varios,
-    preguntar_al_usuario,
+    ask_user,
+    asks_for_several,
+    cancelled,
+    is_yes,
+    matches,
+    tool,
+    user_request,
 )
 
-ARCHIVO = RAIZ / "data" / "recordatorios.json"
+FILE = DATA / "reminders.json"
 
-# Lista de recordatorios: {"id": 1, "texto": "...", "cuando": "2026-10-03T10:00:00"}
-# El candado (Lock) evita que el hilo de avisos y el chat la toquen a la vez.
-_candado = threading.Lock()
-_recordatorios: list[dict] = []
+# The reminders: {"id": 1, "text": "...", "when": "2026-10-03T10:00:00"}
+# The Lock stops the alerts thread and the chat from touching it at once.
+_lock = threading.Lock()
+_reminders: list[dict] = []
 
-
-# ---------------------------------------------------------------- guardar y cargar
-
-
-def _cargar() -> None:
-    global _recordatorios
-    if ARCHIVO.exists():
-        _recordatorios = json.loads(ARCHIVO.read_text(encoding="utf-8"))
+# The Spanish keys used up to v0.6: they're renamed when the file is read.
+_OLD_KEYS = {"texto": "text", "cuando": "when"}
 
 
-def _guardar() -> None:
-    ARCHIVO.parent.mkdir(exist_ok=True)
-    ARCHIVO.write_text(
-        json.dumps(_recordatorios, ensure_ascii=False, indent=2), encoding="utf-8"
+# ---------------------------------------------------------------- saving and loading
+
+
+def _load() -> None:
+    global _reminders
+    if FILE.exists():
+        saved = json.loads(FILE.read_text(encoding="utf-8"))
+        _reminders = [{_OLD_KEYS.get(k, k): v for k, v in r.items()} for r in saved]
+
+
+def _save() -> None:
+    FILE.parent.mkdir(exist_ok=True)
+    FILE.write_text(
+        json.dumps(_reminders, ensure_ascii=False, indent=2), encoding="utf-8"
     )
 
 
-def _cuando(recordatorio: dict) -> datetime:
-    return datetime.fromisoformat(recordatorio["cuando"])
+def _when(reminder: dict) -> datetime:
+    return datetime.fromisoformat(reminder["when"])
 
 
-def programar_aviso(texto: str, momento: datetime) -> dict:
-    """Guarda un aviso para un momento concreto. La usan las herramientas de
-    aquí y también otras (p. ej. la agenda, para avisar antes de un evento)."""
-    with _candado:
-        nuevo_id = max((r["id"] for r in _recordatorios), default=0) + 1
-        recordatorio = {
-            "id": nuevo_id,
-            "texto": texto,
-            "cuando": momento.isoformat(timespec="seconds"),
+def schedule_alert(text: str, moment: datetime) -> dict:
+    """Saves an alert for a specific moment. The tools here use it, and so do
+    others (e.g. the calendar, to alert before an event)."""
+    with _lock:
+        new_id = max((r["id"] for r in _reminders), default=0) + 1
+        reminder = {
+            "id": new_id,
+            "text": text,
+            "when": moment.isoformat(timespec="seconds"),
         }
-        _recordatorios.append(recordatorio)
-        _guardar()
-    return recordatorio
+        _reminders.append(reminder)
+        _save()
+    return reminder
 
 
-def pendientes() -> list[tuple[datetime, str]]:
-    """Los recordatorios pendientes como (cuándo, texto), del más cercano al
-    más lejano. La usa el comando /reminders."""
-    with _candado:
-        return sorted((_cuando(r), r["texto"]) for r in _recordatorios)
+def pending() -> list[tuple[datetime, str]]:
+    """The pending reminders as (when, text), from the nearest to the farthest.
+    The /reminders command uses it."""
+    with _lock:
+        return sorted((_when(r), r["text"]) for r in _reminders)
 
 
-def resumen_pendientes() -> str:
-    """Resumen corto para la barra de la consola: '2 recordatorios · próximo: ...'."""
-    with _candado:
-        pendientes = sorted(_recordatorios, key=_cuando)
-    if not pendientes:
-        return "sin recordatorios"
-    proximo = pendientes[0]
-    cuantos = (
-        "1 recordatorio" if len(pendientes) == 1 else f"{len(pendientes)} recordatorios"
+def pending_summary() -> str:
+    """A short summary for the console's bar: '2 reminders · next: ...'."""
+    with _lock:
+        waiting = sorted(_reminders, key=_when)
+    if not waiting:
+        return t("bar.no_reminders")
+    first = waiting[0]
+    count = (
+        t("bar.one_reminder")
+        if len(waiting) == 1
+        else t("bar.reminders", count=len(waiting))
     )
-    return f"{cuantos} · próximo: {proximo['texto']}, {describir_momento(_cuando(proximo))}"
+    when = describe_moment(_when(first))
+    return t("bar.next_reminder", count=count, text=first["text"], when=when)
 
 
-# ---------------------------------------------------------------- avisos en segundo plano
+# ---------------------------------------------------------------- alerts in the background
 
 
-def iniciar_avisos(avisar: Callable[[str], None]) -> None:
-    """Arranca el hilo que avisa cuando toca. La llama main.py al empezar.
+def start_alerts(alert: Callable[[str], None]) -> None:
+    """Starts the thread that alerts when it's time. main.py calls it on startup.
 
-    'avisar' recibe el texto del aviso y se encarga de mostrarlo.
+    'alert' receives the alert's text and takes care of showing it.
     """
-    _cargar()
+    _load()
 
-    def vigilar() -> None:
+    def watch() -> None:
         while True:
-            momento_actual = ahora()
-            with _candado:
-                pendientes = [r for r in _recordatorios if _cuando(r) <= momento_actual]
-                if pendientes:
-                    _recordatorios[:] = [
-                        r for r in _recordatorios if r not in pendientes
-                    ]
-                    _guardar()
-            for r in pendientes:
-                retraso = momento_actual - _cuando(r)
-                # Si se pasó con Echo cerrado, lo decimos.
-                aviso = r["texto"]
-                if retraso > timedelta(minutes=1):
-                    aviso += f" (era para {describir_momento(_cuando(r))})"
-                avisar(aviso)
-            threading.Event().wait(1)  # esperar 1 segundo
+            moment = now()
+            with _lock:
+                due = [r for r in _reminders if _when(r) <= moment]
+                if due:
+                    _reminders[:] = [r for r in _reminders if r not in due]
+                    _save()
+            for r in due:
+                delay = moment - _when(r)
+                # If it went by with Echo closed, it says so.
+                text = r["text"]
+                if delay > timedelta(minutes=1):
+                    text += " " + t(
+                        "reminders_tool.was_for", when=describe_moment(_when(r))
+                    )
+                alert(text)
+            threading.Event().wait(1)  # wait 1 second
 
-    # daemon=True: el hilo se cierra solo cuando se cierra Echo.
-    threading.Thread(target=vigilar, daemon=True, name="avisos").start()
-
-
-# ---------------------------------------------------------------- herramientas
+    # daemon=True: the thread closes by itself when Echo closes.
+    threading.Thread(target=watch, daemon=True, name="alerts").start()
 
 
-@herramienta
-def poner_temporizador(
-    horas: int = 0, minutos: int = 0, segundos: int = 0, nombre: str = ""
+# ---------------------------------------------------------------- tools
+
+
+@tool
+def set_timer(
+    hours: int = 0, minutes: int = 0, seconds: int = 0, name: str = ""
 ) -> str:
-    """Pone un temporizador que avisa cuando pasa el tiempo. Úsala para "pon un temporizador de 10 minutos", "avísame en 30 segundos", "temporizador de hora y media"...
+    """Sets a timer that alerts when the time is up. Use it for "set a timer for 10 minutes", "alert me in 30 seconds", "an hour and a half timer"...
 
     Args:
-        horas: Horas de duración (0 si no hay).
-        minutos: Minutos de duración (0 si no hay).
-        segundos: Segundos de duración (0 si no hay).
-        nombre: Para qué es, por ejemplo "pasta". Vacío ("") si no lo dicen.
+        hours: Hours it lasts (0 if none).
+        minutes: Minutes it lasts (0 if none).
+        seconds: Seconds it lasts (0 if none).
+        name: What it's for, for example "pasta". Empty ("") if they don't say.
     """
-    duracion = timedelta(
-        hours=numero(horas), minutes=numero(minutos), seconds=numero(segundos)
+    duration = timedelta(
+        hours=to_int(hours), minutes=to_int(minutes), seconds=to_int(seconds)
     )
-    if not timedelta(0) < duracion <= timedelta(hours=24):
-        return "El temporizador tiene que durar entre 1 segundo y 24 horas."
-    momento = ahora() + duracion
-    nombre = (nombre or "").strip()
-    if not nombre:
-        texto = "Temporizador"
-    elif sin_tildes(nombre.lower()).startswith("temporizador"):
-        # El modelo a veces ya pone "Temporizador de 10 minutos" como nombre:
-        # sin esto quedaría "Temporizador de Temporizador de 10 minutos".
-        texto = nombre[0].upper() + nombre[1:]
+    if not timedelta(0) < duration <= timedelta(hours=24):
+        return t("reminders_tool.bad_duration")
+    moment = now() + duration
+
+    name = (name or "").strip()
+    timer = t("reminders_tool.timer")
+    if not name:
+        text = timer
+    elif strip_accents(name.lower()).startswith(strip_accents(timer.lower())):
+        # The model sometimes already uses "Timer for 10 minutes" as the name:
+        # without this it would become "Timer for Timer for 10 minutes".
+        text = name[0].upper() + name[1:]
     else:
-        texto = f"Temporizador de {nombre}"
-    programar_aviso(texto, momento)
-    return f"Temporizador de {duracion} puesto: avisaré a las {momento:%H:%M:%S}."
+        text = t("reminders_tool.timer_for", name=name)
+    schedule_alert(text, moment)
+    return t("reminders_tool.timer_set", duration=duration, time=f"{moment:%H:%M:%S}")
 
 
-@herramienta
-def crear_recordatorio(
-    texto: str, dia: str = "", hora: str = "", en_minutos: int = 0
+def _day_not_understood(day: str) -> str:
+    return t("tools.day_not_understood", day=day)
+
+
+@tool
+def create_reminder(
+    text: str, day: str = "", time: str = "", in_minutes: int = 0
 ) -> str:
-    """Crea un recordatorio que avisará en un momento concreto. Úsala para "recuérdame mañana a las 10 llamar al médico", "recuérdame el lunes...", "recuérdame en 20 minutos sacar la ropa"...
+    """Creates a reminder that will alert at a specific moment. Use it for "remind me tomorrow at 10 to call the doctor", "remind me on Monday...", "remind me in 20 minutes to take the laundry out"...
 
     Args:
-        texto: Qué hay que recordar, por ejemplo "Llamar al médico".
-        dia: Tal cual lo dicen: "hoy", "mañana", "pasado mañana", un día de la semana ("lunes") o una fecha ("2026-10-15" o "15/10"). Vacío ("") si dicen "dentro de X minutos".
-        hora: Hora en formato 24 h "HH:MM", por ejemplo "09:30" o "18:00". Vacío ("") si dicen "dentro de X minutos".
-        en_minutos: Si dicen "dentro de X minutos u horas", los minutos (2 horas = 120). 0 si dan día y hora.
+        text: What to remember, for example "Call the doctor".
+        day: As they say it: "today", "tomorrow", "the day after tomorrow", a weekday ("monday") or a date ("2026-10-15" or "15/10", day/month). Empty ("") if they say "in X minutes".
+        time: The time in 24 h "HH:MM" format, for example "09:30" or "18:00". Empty ("") if they say "in X minutes".
+        in_minutes: If they say "in X minutes or hours", the minutes (2 hours = 120). 0 if they give a day and time.
     """
-    texto = (texto or "").strip()
-    if not texto:
-        return "Falta qué hay que recordar."
+    text = (text or "").strip()
+    if not text:
+        return t("reminders_tool.missing_text")
 
-    minutos = numero(en_minutos)
-    if minutos > 0:
-        momento = ahora() + timedelta(minutes=minutos)
+    minutes = to_int(in_minutes)
+    if minutes > 0:
+        moment = now() + timedelta(minutes=minutes)
     else:
-        hora_del_dia = leer_hora(hora)
-        if hora_del_dia is None:
-            return "Falta la hora (formato HH:MM). Pregunta al usuario a qué hora."
-        fecha = calcular_dia(completar_dia(dia, peticion_del_usuario()), hora_del_dia)
-        if fecha is None:
-            return (
-                f"No entiendo el día '{dia}'. Si el usuario ya ha dicho la fecha, vuelve a "
-                "llamar a la herramienta con el día en formato DD/MM (p. ej. '16/10'). "
-                "Pregúntale solo si de verdad no ha dicho qué día."
-            )
-        # Hora local del ordenador, con su zona horaria.
-        momento = datetime.combine(fecha, hora_del_dia).astimezone()
-        if momento <= ahora():
-            return "Esa hora ya ha pasado. Pregunta al usuario para cuándo lo quiere."
+        time_of_day = parse_time(time)
+        if time_of_day is None:
+            return t("reminders_tool.missing_time")
+        day_date = parse_day(complete_day(day, user_request()), time_of_day)
+        if day_date is None:
+            return _day_not_understood(day)
+        # The computer's local time, with its time zone.
+        moment = datetime.combine(day_date, time_of_day).astimezone()
+        if moment <= now():
+            return t("reminders_tool.past")
 
-    programar_aviso(texto, momento)
-    return f"Recordatorio guardado para {describir_momento(momento)}: {texto}."
+    schedule_alert(text, moment)
+    return t("reminders_tool.saved", when=describe_moment(moment), text=text)
 
 
-@herramienta
-def ver_recordatorios() -> str:
-    """Lista los recordatorios y temporizadores pendientes. Úsala cuando pregunten qué recordatorios tienen."""
-    with _candado:
-        pendientes = sorted(_recordatorios, key=_cuando)
-    if not pendientes:
-        return "No hay recordatorios pendientes."
-    return "\n".join(
-        f"{r['texto']}, {describir_momento(_cuando(r))}." for r in pendientes
-    )
+@tool
+def list_reminders() -> str:
+    """Lists the pending reminders and timers. Use it when asked which reminders they have."""
+    with _lock:
+        waiting = sorted(_reminders, key=_when)
+    if not waiting:
+        return t("reminders_tool.none")
+    return "\n".join(f"{r['text']}, {describe_moment(_when(r))}." for r in waiting)
 
 
-@herramienta
-def borrar_recordatorio(texto: str, todos: bool = False) -> str:
-    """Borra o cancela uno o varios recordatorios o temporizadores pendientes, buscándolos por lo que dicen. Llámala directamente, sin preguntar tú antes: la propia herramienta pide confirmación al usuario.
+def _describe(reminder: dict) -> str:
+    return f"{reminder['text']} ({describe_moment(_when(reminder))})"
+
+
+def _remove(reminders: list[dict]) -> None:
+    with _lock:
+        for r in reminders:
+            if r in _reminders:  # in case one went off while asking
+                _reminders.remove(r)
+        _save()
+
+
+@tool
+def delete_reminder(text: str, all: bool = False) -> str:
+    """Deletes or cancels one or several pending reminders or timers, finding them by what they say. Call it directly, without asking first: the tool itself asks the user for confirmation.
 
     Args:
-        texto: Palabras del recordatorio, por ejemplo "médico" o "temporizador".
-        todos: true si quiere borrar TODOS los que coinciden ("borra los dos", "quita todos los temporizadores"); si no, false.
+        text: Words of the reminder, for example "doctor" or "timer".
+        all: true if they want to delete ALL the matching ones ("delete both", "remove all the timers"); otherwise false.
     """
-    buscado = sin_tildes((texto or "").strip().lower())
-    if not buscado:
-        return "Falta qué recordatorio borrar."
-    with _candado:
-        coincidencias = [r for r in _recordatorios if coincide(buscado, r["texto"])]
-    if not coincidencias:
-        return f"No hay ningún recordatorio con '{texto}'."
+    wanted = strip_accents((text or "").strip().lower())
+    if not wanted:
+        return t("reminders_tool.missing_delete")
+    with _lock:
+        found = [r for r in _reminders if matches(wanted, r["text"])]
+    if not found:
+        return t("reminders_tool.not_found", text=text)
 
-    def describir(r) -> str:
-        return f"{r['texto']} ({describir_momento(_cuando(r))})"
-
-    if len(coincidencias) > 1 and (es_si(todos) or pide_varios()):  # todos a la vez
-        lista = "; ".join(describir(r) for r in coincidencias)
-        if not preguntar_al_usuario(
-            f"¿Borro estos {len(coincidencias)} recordatorios: {lista}?"
+    if len(found) > 1 and (is_yes(all) or asks_for_several()):  # all at once
+        listed = "; ".join(_describe(r) for r in found)
+        if not ask_user(
+            t("reminders_tool.delete_several_question", count=len(found), list=listed)
         ):
-            return CANCELADA
-        with _candado:
-            for r in coincidencias:
-                if r in _recordatorios:  # por si alguno saltó mientras preguntaba
-                    _recordatorios.remove(r)
-            _guardar()
-        return f"Borrados {len(coincidencias)} recordatorios: {lista}."
+            return cancelled()
+        _remove(found)
+        return t("reminders_tool.deleted_several", count=len(found), list=listed)
 
-    if len(coincidencias) > 1:
-        # Copias idénticas: se borra una y se quedan las demás.
-        if len({describir(r) for r in coincidencias}) == 1:
-            r = coincidencias[-1]
-            if not preguntar_al_usuario(
-                f"Hay {len(coincidencias)} copias iguales de '{describir(r)}'. "
-                "¿Borro una y dejo las demás?"
+    if len(found) > 1:
+        # Identical copies: one is deleted and the rest stay.
+        if len({_describe(r) for r in found}) == 1:
+            r = found[-1]
+            if not ask_user(
+                t("tools.copies_question", count=len(found), item=_describe(r))
             ):
-                return CANCELADA
-            with _candado:
-                if r in _recordatorios:
-                    _recordatorios.remove(r)
-                    _guardar()
-            return f"Borrada una copia repetida de: {describir(r)}."
-        opciones = "; ".join(describir(r) for r in coincidencias)
-        return (
-            f"Hay varios recordatorios con '{texto}': {opciones}. Pregunta al usuario "
-            "cuál, o vuelve a llamarla con todos=true si quiere borrarlos todos."
-        )
+                return cancelled()
+            _remove([r])
+            return t("tools.copy_deleted", item=_describe(r))
+        options = "; ".join(_describe(r) for r in found)
+        return t("reminders_tool.several", text=text, options=options)
 
-    r = coincidencias[0]
-    if not preguntar_al_usuario(
-        f"¿Borro el recordatorio '{r['texto']}' ({describir_momento(_cuando(r))})?"
-    ):
-        return CANCELADA
-    with _candado:
-        if r in _recordatorios:  # por si el aviso saltó mientras preguntaba
-            _recordatorios.remove(r)
-            _guardar()
-    return f"Borrado: {r['texto']}."
+    r = found[0]
+    if not ask_user(t("reminders_tool.delete_question", item=_describe(r))):
+        return cancelled()
+    _remove([r])
+    return t("reminders_tool.deleted", text=r["text"])

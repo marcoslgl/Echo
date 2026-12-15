@@ -1,9 +1,9 @@
-"""Herramienta del tiempo con Open-Meteo (gratis y sin API key).
+"""Weather tool with Open-Meteo (free and without an API key).
 
-Hace dos peticiones a internet:
-1. Geocodificación: convierte el nombre de la ciudad en coordenadas.
-2. Pronóstico: el tiempo actual y el de los próximos días en esas coordenadas.
-Solo se envía el nombre de la ciudad; nada más sobre mí.
+It makes two requests to the internet:
+1. Geocoding: turns the city's name into coordinates.
+2. Forecast: the current weather and the next days' at those coordinates.
+Only the city's name is sent; nothing else about the user.
 """
 
 import json
@@ -12,160 +12,138 @@ import urllib.request
 from datetime import date
 from functools import cache
 
-from echo.config import cargar_config
-from echo.fechas import DIAS, MESES
-from echo.tools import herramienta
+from echo.config import load_config
+from echo.dates import long_date
+from echo.language import current, has, t
+from echo.tools import DESCRIPTION_VALUES, tool
 
-URL_GEOCODIFICAR = "https://geocoding-api.open-meteo.com/v1/search"
-URL_PRONOSTICO = "https://api.open-meteo.com/v1/forecast"
+GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
+FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 
-# Ciudad por defecto: la de config.local.yaml.
-CIUDAD_POR_DEFECTO = (cargar_config().get("ubicacion", {}).get("ciudad") or "").strip()
+# Default city: the one in config.local.yaml.
+DEFAULT_CITY = (load_config().get("location", {}).get("city") or "").strip()
 
-# Códigos del tiempo de la OMM que usa Open-Meteo, traducidos a texto.
-# https://open-meteo.com/en/docs (sección "WMO Weather interpretation codes")
-DESCRIPCIONES = {
-    0: "despejado",
-    1: "casi despejado",
-    2: "parcialmente nublado",
-    3: "nublado",
-    45: "niebla",
-    48: "niebla con escarcha",
-    51: "llovizna débil",
-    53: "llovizna",
-    55: "llovizna intensa",
-    56: "llovizna helada",
-    57: "llovizna helada intensa",
-    61: "lluvia débil",
-    63: "lluvia",
-    65: "lluvia fuerte",
-    66: "lluvia helada",
-    67: "lluvia helada fuerte",
-    71: "nevada débil",
-    73: "nieve",
-    75: "nevada fuerte",
-    77: "granizo fino",
-    80: "chubascos débiles",
-    81: "chubascos",
-    82: "chubascos fuertes",
-    85: "chubascos de nieve",
-    86: "chubascos de nieve fuertes",
-    95: "tormenta",
-    96: "tormenta con granizo",
-    99: "tormenta fuerte con granizo",
-}
+# The texts of the WMO weather codes used by Open-Meteo are in echo/texts
+# ("weather.code_N"): https://open-meteo.com/en/docs ("WMO Weather interpretation codes").
 
 
-def _pedir_json(url: str, **parametros) -> dict:
-    """Hace una petición GET y devuelve la respuesta JSON como diccionario."""
-    direccion = url + "?" + urllib.parse.urlencode(parametros)
-    with urllib.request.urlopen(direccion, timeout=10) as respuesta:
-        return json.load(respuesta)
+def _get_json(url: str, **parameters) -> dict:
+    """Makes a GET request and returns the JSON answer as a dictionary."""
+    address = url + "?" + urllib.parse.urlencode(parameters)
+    with urllib.request.urlopen(address, timeout=10) as response:
+        return json.load(response)
 
 
-@cache  # la misma ciudad no se busca dos veces mientras Echo esté abierto
-def _coordenadas(ciudad: str) -> tuple[str, float, float] | None:
-    """Nombre oficial, latitud y longitud de una ciudad (o None si no existe)."""
-    datos = _pedir_json(URL_GEOCODIFICAR, name=ciudad, count=1, language="es")
-    resultados = datos.get("results")
-    if not resultados:
+@cache  # the same city isn't looked up twice while Echo is open
+def _coordinates(city: str, language: str) -> tuple[str, float, float] | None:
+    """Official name, latitude and longitude of a city (or None if it doesn't exist)."""
+    data = _get_json(GEOCODING_URL, name=city, count=1, language=language)
+    results = data.get("results")
+    if not results:
         return None
-    lugar = resultados[0]
-    return lugar["name"], lugar["latitude"], lugar["longitude"]
+    place = results[0]
+    return place["name"], place["latitude"], place["longitude"]
 
 
-def describir(codigo: int) -> str:
-    return DESCRIPCIONES.get(codigo, "tiempo variable")
+def describe(code: int) -> str:
+    """The sky for a weather code, in the current language ("despejado"/"clear")."""
+    key = f"weather.code_{code}"
+    return t(key) if has(key) else t("weather.variable")
 
 
-def nombre_del_dia(fecha_iso: str, hoy: date) -> str:
+def day_label(iso_date: str, this_day: date) -> str:
     """'2026-10-03' -> 'mañana, sábado 3 de octubre'."""
-    fecha = date.fromisoformat(fecha_iso)
-    texto = f"{DIAS[fecha.weekday()]} {fecha.day} de {MESES[fecha.month - 1]}"
-    diferencia = (fecha - hoy).days
-    if diferencia == 0:
-        return f"hoy, {texto}"
-    if diferencia == 1:
-        return f"mañana, {texto}"
-    return texto
+    day = date.fromisoformat(iso_date)
+    text = long_date(day)
+    difference = (day - this_day).days
+    if difference == 0:
+        return f"{t('date.today')}, {text}"
+    if difference == 1:
+        return f"{t('date.tomorrow')}, {text}"
+    return text
 
 
-def pronostico(ciudad: str = "", dias: int = 3) -> dict | str:
-    """Pide el tiempo a Open-Meteo y lo devuelve sin formatear.
+def forecast(city: str = "", days: int = 3) -> dict | str:
+    """Asks Open-Meteo for the weather and returns it unformatted.
 
-    Devuelve un diccionario {"lugar", "actual", "diario"} o, si algo no
-    cuadra, un texto explicando el problema. La usan la herramienta (que lo
-    convierte en texto para el modelo) y el comando /weather (que lo pinta).
+    Returns a dictionary {"place", "now", "daily"} or, if something doesn't add
+    up, a text explaining the problem. The tool uses it (turning it into text
+    for the model) and so does the /weather command (which draws it).
     """
-    ciudad = (ciudad or "").strip() or CIUDAD_POR_DEFECTO
-    if not ciudad:
-        return "No sé de qué ciudad. Pide al usuario que la diga o que la ponga en config.local.yaml."
+    city = (city or "").strip() or DEFAULT_CITY
+    if not city:
+        return t("weather_tool.no_city")
 
-    # El modelo a veces manda el número como texto ("2"): lo convertimos y
-    # lo limitamos entre 3 y 7.
+    # The model sometimes sends the number as text ("2"): it's converted and
+    # kept between 3 and 7.
     try:
-        # Mínimo 3 días: con 1 solo, el modelo llegó a contar el tiempo de hoy
-        # como si fuera el de mañana.
-        dias = max(3, min(int(dias), 7))
+        # At least 3 days: with only 1, the model once told today's weather
+        # as if it were tomorrow's.
+        days = max(3, min(int(days), 7))
     except (TypeError, ValueError):
-        dias = 3
+        days = 3
 
-    lugar = _coordenadas(ciudad)
-    if lugar is None:
-        return f"No encuentro ninguna ciudad llamada '{ciudad}'."
-    nombre, latitud, longitud = lugar
+    place = _coordinates(city, current())
+    if place is None:
+        return t("weather_tool.unknown_city", city=city)
+    name, latitude, longitude = place
 
-    datos = _pedir_json(
-        URL_PRONOSTICO,
-        latitude=latitud,
-        longitude=longitud,
+    data = _get_json(
+        FORECAST_URL,
+        latitude=latitude,
+        longitude=longitude,
         current="temperature_2m,apparent_temperature,weather_code,wind_speed_10m",
         daily="weather_code,temperature_2m_max,temperature_2m_min,"
         "precipitation_probability_max",
-        timezone="auto",  # horas y días en la zona horaria de la ciudad
-        forecast_days=dias,
+        timezone="auto",  # hours and days in the city's time zone
+        forecast_days=days,
     )
-    return {"lugar": nombre, "actual": datos["current"], "diario": datos["daily"]}
+    return {"place": name, "now": data["current"], "daily": data["daily"]}
 
 
-@herramienta
-def consultar_tiempo(ciudad: str = "", dias: int = 1) -> str:
-    """Da el tiempo actual y el pronóstico de los próximos días. Úsala siempre que pregunten por el tiempo, la temperatura, la lluvia o si hace frío o calor. Del resultado, cuenta SOLO el momento por el que preguntan (ahora, hoy, mañana...), no todos los días.
+@tool
+def get_weather(city: str = "", days: int = 1) -> str:
+    """Gives the current weather and the forecast for the next days. Always use it when asked about the weather, the temperature, rain or whether it's cold or hot. From the result, tell ONLY the moment they ask about (now, today, tomorrow...), not every day.
 
     Args:
-        ciudad: Ciudad por la que preguntan. Déjalo vacío ("") si no dicen ninguna.
-        dias: Días de pronóstico (siempre se dan al menos hoy, mañana y pasado mañana): hasta 7 si preguntan por otro día de la semana.
+        city: The city they ask about. Leave it empty ("") if they don't say any{city}.
+        days: Days of forecast (today, tomorrow and the day after are always given): up to 7 if they ask about another day of the week.
     """
-    datos = pronostico(ciudad, dias)
-    if isinstance(datos, str):
-        return datos  # el texto del problema
+    data = forecast(city, days)
+    if isinstance(data, str):
+        return data  # the text of the problem
 
-    actual = datos["actual"]
-    ahora = (
-        f"Tiempo en {datos['lugar']} ahora: {describir(actual['weather_code'])}, "
-        f"{round(actual['temperature_2m'])} grados "
-        f"(sensación de {round(actual['apparent_temperature'])}), "
-        f"viento de {round(actual['wind_speed_10m'])} km/h."
-    )
-    lineas = [ahora]
-
-    diario = datos["diario"]
-    hoy = date.fromisoformat(diario["time"][0])
-    for i, fecha in enumerate(diario["time"]):
-        lluvia = diario["precipitation_probability_max"][i]
-        lineas.append(
-            f"{nombre_del_dia(fecha, hoy)}: {describir(diario['weather_code'][i])}, "
-            f"entre {round(diario['temperature_2m_min'][i])} y "
-            f"{round(diario['temperature_2m_max'][i])} grados, "
-            f"{lluvia if lluvia is not None else 0} % de probabilidad de lluvia."
+    now = data["now"]
+    lines = [
+        t(
+            "weather_tool.now",
+            place=data["place"],
+            sky=describe(now["weather_code"]),
+            temperature=round(now["temperature_2m"]),
+            feels=round(now["apparent_temperature"]),
+            wind=round(now["wind_speed_10m"]),
         )
-    return "\n".join(lineas)
+    ]
+
+    daily = data["daily"]
+    this_day = date.fromisoformat(daily["time"][0])
+    for i, day in enumerate(daily["time"]):
+        rain = daily["precipitation_probability_max"][i]
+        lines.append(
+            t(
+                "weather_tool.day",
+                day=day_label(day, this_day),
+                sky=describe(daily["weather_code"][i]),
+                low=round(daily["temperature_2m_min"][i]),
+                high=round(daily["temperature_2m_max"][i]),
+                rain=rain if rain is not None else 0,
+            )
+        )
+    return "\n".join(lines)
 
 
-# El modelo solo ve el docstring: le decimos cuál es mi ciudad para que no se
-# invente otra (llegó a poner "Madrid"). Se lee de la configuración al arrancar.
-if CIUDAD_POR_DEFECTO:
-    consultar_tiempo.__doc__ = consultar_tiempo.__doc__.replace(
-        'Déjalo vacío ("") si no dicen ninguna.',
-        f'Déjalo vacío ("") si no dicen ninguna: se usará la del usuario, {CIUDAD_POR_DEFECTO}.',
-    )
+# The model only sees the description: it's told the user's city so that it
+# doesn't make one up (it once put "Madrid"). Read from the settings on startup.
+DESCRIPTION_VALUES["city"] = lambda: (
+    t("weather_tool.default_city", city=DEFAULT_CITY) if DEFAULT_CITY else ""
+)

@@ -1,501 +1,522 @@
-# ECHO – Asistente personal en la terminal
+# ECHO – Personal assistant in the terminal
 
-> Archivo de contexto del proyecto. Sirve para retomar el trabajo en cualquier momento y para que la IA que me ayude a programar (Claude en VS Code) sepa qué estamos haciendo, qué decisiones hemos tomado y en qué punto vamos.
-
----
-
-## 1. Objetivo
-
-Construir **Echo**, un asistente personal para mi ordenador que vive en la terminal, inspirado en el Jarvis de Iron Man:
-
-- Le escribo en **español**, entiende lo que quiero, decide qué hacer y lo hace (abrir programas, buscar en internet, controlar la música, decirme el tiempo, gestionar recordatorios, agenda y notas...).
-- Responde por escrito en una **consola cuidada y agradable de ver**: colores, tablas, markdown, comandos propios con `/` y autocompletado con Tab.
-- Al ser texto puede hacer más que un asistente de voz: trabajar con archivos, pegar textos largos, mostrar tablas y consultar mis documentos (RAG).
-- Es un proyecto **personal, para aprender y para usarlo yo**, no para venderlo.
-
-> **Cambio de rumbo (octubre de 2026):** al principio Echo iba a ser por voz ("Hey Echo"). Tras probar la voz (Whisper + Piper) decidí quedarme con el texto: es más rápido, más fiable y permite más funciones. El trabajo de voz está guardado en la rama `archivo/voz`, sin fusionar.
-
-### Requisitos clave
-
-- **100 % gratis.** Nada de APIs de pago ni suscripciones nuevas.
-- **Local y privado** siempre que se pueda: mis datos no salen del ordenador (salvo lo que lo necesita: búsquedas web, el tiempo y Spotify).
-- **Por fases:** tener algo funcionando pronto e ir ampliando.
-- **Seguro:** nunca hace acciones peligrosas (borrar archivos, ejecutar comandos del sistema, enviar mensajes) sin pedirme confirmación.
-- **Bajo mi control:** Ctrl+C corta una respuesta; `/exit` o "apágate" lo cierran. Cerrado no consume nada.
-- **Bonito y cómodo de usar:** la consola es parte del proyecto, no un detalle.
-- **Privado también en git:** mis datos personales se quedan solo en local. Al repositorio nunca se sube nada personal ni nada que pueda comprometerme.
-- **Bien documentado y versionado:** README siempre al día y commits limpios con Conventional Commits.
+> The project's context file. It's for picking up the work at any moment and so the AI that helps me code (Claude in VS Code) knows what we're doing, what we've decided and where we are.
 
 ---
 
-## 2. Decisiones técnicas (stack)
+## 1. Goal
 
-| Pieza | Herramienta elegida | Por qué |
+Build **Echo**, a personal assistant for my computer that lives in the terminal, inspired by Iron Man's Jarvis:
+
+- I write to it in **Spanish or English**, it understands what I want, decides what to do and does it (open programs, search the internet, control the music, tell me the weather, manage reminders, calendar and notes...).
+- It answers in writing in a **polished, pleasant console**: colours, tables, markdown, its own `/` commands and Tab completion.
+- Being text, it can do more than a voice assistant: work with files, paste long texts, show tables and search my documents (RAG).
+- It's a **personal project, to learn and for my own use**, not to sell.
+
+> **Change of course (October 2026):** at first Echo was going to be voice-based ("Hey Echo"). After trying voice (Whisper + Piper) I decided to stay with text: it's faster, more reliable and allows more features. The voice work is kept in the `archivo/voz` branch, unmerged.
+
+### Key requirements
+
+- **100 % free.** No paid APIs or new subscriptions.
+- **Local and private** whenever possible: my data doesn't leave the computer (except what needs it: web searches, the weather and Spotify).
+- **In phases:** have something working soon and keep extending it.
+- **Safe:** it never does dangerous actions (delete files, run system commands, send messages) without asking me for confirmation.
+- **Under my control:** Ctrl+C stops an answer; `/exit` or "shut down" close it. Closed, it uses nothing.
+- **Nice and comfortable to use:** the console is part of the project, not a detail.
+- **Private in git too:** my personal data stays local only. Nothing personal or compromising is ever committed.
+- **Well documented and versioned:** README always up to date and clean commits with Conventional Commits.
+- **Universal:** the code, the documentation and the commits are in English. Spanish is only what the user sees when Echo is in Spanish (and the Spanish copies of the docs).
+
+---
+
+## 2. Technical decisions (stack)
+
+| Piece | Chosen tool | Why |
 |---|---|---|
-| Lenguaje | **Python 3.11+** | Todas las librerías de IA están en Python. |
-| Cerebro (LLM) | **Ollama** + modelo **Qwen3** (`qwen3:8b`, o `qwen3:4b` si el ordenador va justo) | Gratis, local, buen español y soporta *tool calling* (que el modelo pueda usar herramientas). |
-| Consola (Fase 3) | **rich** + **prompt_toolkit** | `rich` pinta colores, paneles, tablas y markdown; `prompt_toolkit` da la línea de entrada con autocompletado (Tab), historial (↑/↓) y barra inferior. Gratis y funcionan bien en Windows. |
-| Búsquedas web | **ddgs** (DuckDuckGo) | Gratis y sin API key. |
-| Spotify | **spotipy** + **python-dotenv** (API oficial, PKCE) | Gratis con mi Premium; Client ID en `.env`, permiso en `data/`. |
-| Tiempo meteorológico | **Open-Meteo** | Gratis y sin API key. |
-| Cambio de moneda | **Frankfurter** (tipos del Banco Central Europeo) | Gratis y sin API key; solo se envían los códigos de moneda. |
-| Info del sistema | **psutil** | CPU, RAM, batería, etc. |
-| Música y volumen | **winrt** (panel multimedia de Windows) + teclas multimedia | Controla cualquier reproductor sin API. |
-| Leer archivos | **pypdf** (PDF) + **python-docx** (Word) | Gratis y locales. Se añadieron en la Fase 4 para leer archivos. |
-| Documentos (RAG, Fase 5) | Embeddings de **Ollama** (`qwen3-embedding:0.6b`) + **SQLite** | Gratis, local y sin servidores extra. Sin `numpy`: con unos cientos de fragmentos, Python normal compara en milisegundos. |
-| Configuración | **config.yaml** + **config.local.yaml** | `config.yaml` (sí se sube) tiene los valores por defecto sin datos personales; `config.local.yaml` (no se sube) tiene mis datos: ciudad, nombre, preferencias. |
-| Secretos | **.env** (no se sube) + **.env.example** (sí se sube, vacío) | Claves como la de Spotify o la del script de Google Calendar. |
-| Google Calendar (opcional) | **Google Apps Script** (`extras/google_calendar.gs`) + `urllib` | Gratis, sin tarjeta, sin Google Cloud y sin librerías; el permiso no caduca (con OAuth en modo prueba caducaba cada 7 días). |
-| Control de versiones | **git** + **pre-commit** | Revisa cada commit antes de crearlo: secretos, archivos grandes, formato del código y del mensaje. |
-| Calidad del código | **ruff** | Linter y formateador de Python, rápido y gratis. |
+| Language | **Python 3.11+** | All the AI libraries are in Python. |
+| Brain (LLM) | **Ollama** + **Qwen3** model (`qwen3:8b`, or `qwen3:4b` if the computer is short) | Free, local, good Spanish and English and supports *tool calling* (the model can use tools). |
+| Console (Phase 3) | **rich** + **prompt_toolkit** | `rich` paints colours, panels, tables and markdown; `prompt_toolkit` gives the input line with completion (Tab), history (↑/↓) and a bottom bar. Free and they work well on Windows. |
+| Web searches | **ddgs** (DuckDuckGo) | Free and without an API key. |
+| Spotify | **spotipy** + **python-dotenv** (official API, PKCE) | Free with my Premium; Client ID in `.env`, permission in `data/`. |
+| Weather | **Open-Meteo** | Free and without an API key. |
+| Currency exchange | **Frankfurter** (European Central Bank rates) | Free and without an API key; only the currency codes are sent. |
+| System info | **psutil** | CPU, RAM, battery, etc. |
+| Music and volume | **winrt** (Windows media panel) + media keys | Controls any player without an API. |
+| Reading files | **pypdf** (PDF) + **python-docx** (Word) | Free and local. Added in Phase 4 to read files. |
+| Documents (RAG, Phase 5) | **Ollama** embeddings (`qwen3-embedding:0.6b`) + **SQLite** | Free, local and with no extra servers. No `numpy`: with a few hundred fragments, plain Python compares in milliseconds. |
+| Configuration | **config.yaml** + **config.local.yaml** | `config.yaml` (committed) has the defaults without personal data; `config.local.yaml` (not committed) has my data: city, name, preferences. |
+| Secrets | **.env** (not committed) + **.env.example** (committed, empty) | Keys like Spotify's or the Google Calendar script's. |
+| Google Calendar (optional) | **Google Apps Script** (`extras/google_calendar.gs`) + `urllib` | Free, no card, no Google Cloud and no libraries; the permission doesn't expire (with OAuth in testing mode it expired every 7 days). |
+| Languages (Phase 7) | `echo/language.py` + `echo/texts/` | Own `t("key")`, no libraries: two dictionaries with the same keys. |
+| Version control | **git** + **pre-commit** | Checks every commit before creating it: secrets, large files, code format and message format. |
+| Code quality | **ruff** | Fast and free Python linter and formatter. |
 
-### Reparto de papeles con Claude
+### Who does what with Claude
 
-- **Claude (mi suscripción)** = el **programador** que me ayuda a construir Echo desde VS Code. Ojo: la suscripción de Claude no incluye la API, así que Claude no puede ser el cerebro de Echo gratis.
-- **Qwen3 en Ollama** = el **cerebro** de Echo cuando está funcionando. Gratis e ilimitado.
+- **Claude (my subscription)** = the **programmer** that helps me build Echo from VS Code. Note: the Claude subscription doesn't include the API, so Claude can't be Echo's brain for free.
+- **Qwen3 in Ollama** = Echo's **brain** when it's running. Free and unlimited.
 
-### Requisitos de hardware orientativos
+### Rough hardware requirements
 
-- `qwen3:4b`: unos 8 GB de RAM. Funciona en casi cualquier ordenador moderno.
-- `qwen3:8b`: unos 16 GB de RAM, o una tarjeta gráfica con 8 GB o más. Bastante más listo.
-- Con tarjeta gráfica NVIDIA el modelo responde mucho más rápido.
+- `qwen3:4b`: about 8 GB of RAM. Works on almost any modern computer.
+- `qwen3:8b`: about 16 GB of RAM, or a graphics card with 8 GB or more. Quite a bit smarter.
+- With an NVIDIA graphics card the model answers much faster.
 
 ---
 
-## 3. Arquitectura
+## 3. Architecture
 
 ```
- [Teclado]
+ [Keyboard]
      │
      ▼
- ┌─────────────────────┐   /comando   ┌──────────────────┐
- │ Consola             │ ───────────▶ │ Comandos propios │  código directo, sin
- │ prompt_toolkit+rich │              │ /calendar /notes │  pasar por el modelo
+ ┌─────────────────────┐   /command   ┌──────────────────┐
+ │ Console             │ ───────────▶ │ Own commands     │  direct code, without
+ │ prompt_toolkit+rich │              │ /calendar /notes │  going through the model
  └─────────┬───────────┘              └──────────────────┘
-           │ texto normal
+           │ normal text
            ▼
- ┌─────────────────────┐   llama a herramientas   ┌──────────────┐
- │ Cerebro (LLM)       │ ◀──────────────────────▶ │ Herramientas │
+ ┌─────────────────────┐      calls tools        ┌──────────────┐
+ │ Brain (LLM)         │ ◀──────────────────────▶ │ Tools        │
  │ Ollama / Qwen3      │                          │ (tools/)     │
- └─────────┬───────────┘ ◀─ trozos relevantes ─┐  └──────────────┘
-           │                                   │
-           ▼                         ┌─────────┴────────┐
- [Respuesta en la consola]           │ RAG (Fase 5)     │
-  markdown, tablas, colores          │ mis documentos   │
-                                     └──────────────────┘
+ └─────────┬───────────┘ ◀─ relevant pieces ──┐   └──────────────┘
+           │                                  │
+           ▼                        ┌─────────┴────────┐
+ [Answer in the console]            │ RAG (Phase 5)    │
+  markdown, tables, colours         │ my documents     │
+                                    └──────────────────┘
 ```
 
-**Idea clave:** el cerebro no ejecuta nada directamente. Recibe una lista de herramientas (funciones de Python con su descripción) y decide cuál usar y con qué parámetros. Nuestro código ejecuta la herramienta, le devuelve el resultado al cerebro y este redacta la respuesta final.
+**Key idea:** the brain doesn't run anything directly. It gets a list of tools (Python functions with their description) and decides which one to use and with which parameters. Our code runs the tool, gives the result back to the brain and it writes the final answer.
 
-Los **comandos con `/`** no pasan por el modelo: los ejecuta el código directamente, así que son instantáneos y exactos.
+The **`/` commands** don't go through the model: the code runs them directly, so they're instant and exact.
 
-### 3.1 Controles
+**Languages:** every text the user sees goes through `t("key")` (`echo/language.py`), which looks it up in `echo/texts/es.py` / `en.py` (interface) and `tools_es.py` / `tools_en.py` (tools). The tools' docstrings are the English descriptions; the Spanish ones are in `DESCRIPTIONS` of `tools_es.py`, and `for_model()` gives the model the ones of the current language. The tool names, their parameters and their values (`"play"`, `"song"`...) are always in English.
 
-| Acción | Cómo |
+### 3.1 Controls
+
+| Action | How |
 |---|---|
-| Abrir Echo | Acceso directo del escritorio, o `Ctrl+Alt+Shift+E` desde cualquier sitio (tecla de método abreviado del acceso directo) |
-| Cortar una respuesta | `Ctrl+C` (Echo sigue abierto) |
-| Cerrar Echo | `/exit`, `Ctrl+C` con la línea vacía, o decirle "apágate" (pide confirmación) |
-| Autocompletar | `Tab`: comandos y, desde la Fase 4, rutas de archivos |
-| Historial | `↑` / `↓`, guardado entre sesiones en `data/` |
-| Sugerencia en gris | `→` acepta una palabra; `Ctrl+→`, entera |
-| Editar | Como en Windows: `Ctrl+←/→` saltan palabras, `Ctrl+Retroceso/Supr` borran palabras, `Shift+flechas` y `Ctrl+A` seleccionan, `Ctrl+C/X/V` con selección, `Ctrl+Z/Y` |
+| Open Echo | Desktop shortcut, or `Ctrl+Alt+Shift+E` from anywhere (the shortcut's key) |
+| Stop an answer | `Ctrl+C` (Echo stays open) |
+| Close Echo | `/exit`, `Ctrl+C` with an empty line, or telling it "shut down" (asks for confirmation) |
+| Complete | `Tab`: commands and, since Phase 4, file paths |
+| History | `↑` / `↓`, saved between sessions in `data/` |
+| Grey suggestion | `→` accepts a word; `Ctrl+→`, the whole of it |
+| Editing | Like in Windows: `Ctrl+←/→` jump words, `Ctrl+Backspace/Del` delete words, `Shift+arrows` and `Ctrl+A` select, `Ctrl+C/X/V` with a selection, `Ctrl+Z/Y` |
+| Language | `/language` (or `/idioma`), or telling it "switch to English" |
 
-- **Abrir y cerrar Ollama:** si Ollama está cerrado, Echo lo abre en segundo plano (`ollama serve`, sin ventana) y lo cierra al salir; si ya estaba abierto, no lo toca. El modelo se precarga en la gráfica mientras escribo.
-- **Liberar memoria:** Ollama mantiene el modelo cargado 5 minutos después de usarlo. Al cerrar, Echo le pide que lo descargue al momento (`keep_alive=0`) para liberar la tarjeta gráfica.
-- **Avisos:** los recordatorios saltan aunque esté escribiendo, sin borrar lo que llevo escrito, con sonido y notificación de Windows.
+- **Opening and closing Ollama:** if Ollama is closed, Echo opens it in the background (`ollama serve`, without a window) and closes it on exit; if it was already open, it leaves it alone. The model preloads into the graphics card while I type.
+- **Freeing memory:** Ollama keeps the model loaded for 5 minutes after using it. On exit, Echo asks it to unload it right away (`keep_alive=0`) to free the graphics card.
+- **Alerts:** reminders go off even while I'm typing, without erasing what I've written, with a sound and a Windows notification.
 
 ---
 
-## 4. Estructura de carpetas
+## 4. Folder structure
 
 ```
 echo/
-├── CLAUDE.md                  ← este archivo
-├── README.md                  ← documentación del proyecto
-├── INSTALACION.md             ← guía de instalación desde cero (para otros ordenadores)
-├── LICENSE                    ← licencia MIT
-├── CHANGELOG.md               ← cambios por versión
+├── CLAUDE.md                  ← this file
+├── README.md                  ← project documentation (README.es.md: Spanish copy)
+├── INSTALL.md                 ← installation from scratch, for other computers (INSTALL.es.md: Spanish copy)
+├── LICENSE                    ← MIT license
+├── CHANGELOG.md               ← changes per version
 ├── requirements.txt
-├── .gitignore                 ← lo que NUNCA se sube
-├── .gitattributes             ← finales de línea consistentes
-├── .pre-commit-config.yaml    ← comprobaciones automáticas de cada commit
-├── .env.example               ← plantilla de secretos (vacía)
-├── config.yaml                ← ajustes por defecto, sin datos personales
-├── config.local.yaml          ← mis ajustes personales (NO se sube)
-├── main.py                    ← punto de entrada
+├── .gitignore                 ← what is NEVER committed
+├── .gitattributes             ← consistent line endings
+├── .pre-commit-config.yaml    ← automatic checks of every commit
+├── .env.example               ← secrets template (empty)
+├── config.yaml                ← default settings, without personal data
+├── config.local.yaml          ← my personal settings (NOT committed)
+├── main.py                    ← entry point
 ├── extras/
-│   └── google_calendar.gs     ← script de Google Apps Script para sincronizar la agenda
+│   └── google_calendar.gs     ← Google Apps Script to sync the calendar
 ├── echo/
 │   ├── __init__.py
-│   ├── config.py          ← carga config.yaml + config.local.yaml
-│   ├── google_calendar.py ← habla con el script de Google Calendar (sincronizar la agenda)
-│   ├── brain.py           ← conexión con Ollama, historial y bucle de herramientas
-│   ├── servidor.py        ← abre Ollama si está cerrado y lo cierra al salir
-│   ├── notificar.py       ← sonido y notificación de Windows para los avisos
-│   ├── fechas.py          ← cálculo de fechas compartido (lo hace el código, no el modelo)
-│   ├── consola.py         ← interfaz: entrada, autocompletado, colores (Fase 3)
-│   ├── teclas.py          ← atajos de edición como en Windows (Ctrl+flechas, Ctrl+Z...)
-│   ├── comandos.py        ← comandos propios: /help, /forget, /model... (Fase 3)
-│   ├── comandos_directos.py ← /calendar, /notes, /weather, /calc, /morning... (Fases 4 y 6)
-│   ├── adjuntos.py        ← adjuntar archivos al mensaje con @ruta (Fase 4)
-│   ├── conversaciones.py  ← guardar, retomar y exportar conversaciones (Fase 4)
-│   ├── comandos_conversaciones.py ← /save, /load y /export (Fase 4)
-│   ├── documentos.py      ← RAG: indexar y buscar en mis documentos (Fase 5)
-│   ├── comandos_documentos.py ← /docs y /docs reindex (Fase 5)
-│   ├── memory.py          ← memoria a largo plazo (Fase 6)
-│   ├── comandos_memoria.py ← /memory (Fase 6)
+│   ├── config.py          ← loads config.yaml + config.local.yaml (and translates old keys and data file names)
+│   ├── language.py        ← chosen language (Spanish/English) and t("key") for the texts (Phase 7)
+│   ├── texts/             ← user-facing texts: es.py/en.py (interface) and tools_es.py/tools_en.py (tools), same keys
+│   ├── google_calendar.py ← talks to the Google Calendar script (calendar sync)
+│   ├── brain.py           ← connection with Ollama, history and tool loop
+│   ├── server.py          ← opens Ollama if it's closed and closes it on exit
+│   ├── notify.py          ← sound and Windows notification for alerts
+│   ├── dates.py           ← shared date parsing, Spanish and English (done by code, not the model)
+│   ├── console.py         ← interface: input, completion, colours (Phase 3)
+│   ├── keys.py            ← Windows-like editing shortcuts (Ctrl+arrows, Ctrl+Z...)
+│   ├── commands.py        ← own commands: /help, /forget, /model, /language... (Phase 3)
+│   ├── direct_commands.py ← /calendar, /notes, /weather, /calc, /morning... (Phases 4 and 6)
+│   ├── attachments.py     ← attaching files to the message with @path (Phase 4)
+│   ├── conversations.py   ← saving, resuming and exporting conversations (Phase 4)
+│   ├── conversation_commands.py ← /save, /load and /export (Phase 4)
+│   ├── documents.py       ← RAG: indexing and searching my documents (Phase 5)
+│   ├── document_commands.py ← /docs and /docs reindex (Phase 5)
+│   ├── memory.py          ← long-term memory (Phase 6)
+│   ├── memory_commands.py ← /memory (Phase 6)
 │   └── tools/
-│       ├── __init__.py    ← registro de herramientas
-│       ├── system.py      ← hora, fecha, CPU, RAM, batería
-│       ├── apps.py        ← abrir programas y webs
-│       ├── cerrar.py      ← cerrar programas (forzar, con confirmación)
-│       ├── control.py     ← apagar el propio Echo (con confirmación)
-│       ├── web.py         ← búsquedas en internet
-│       ├── weather.py     ← tiempo con Open-Meteo
-│       ├── calculadora.py ← cuentas exactas (ast, sin eval)
-│       ├── conversiones.py ← unidades y monedas (Frankfurter)
-│       ├── archivos.py    ← buscar, leer y listar archivos (solo lectura)
-│       ├── abrir_archivo.py ← abrir archivos y carpetas con su programa (lista blanca)
-│       ├── portapapeles.py ← leer lo copiado y copiar texto (API de Windows)
-│       ├── rag.py         ← buscar_en_documentos (usa echo/documentos.py)
-│       ├── memoria.py     ← recordar y olvidar (usa echo/memory.py)
-│       ├── media.py       ← música y volumen
-│       ├── spotify.py     ← Spotify (API oficial)
-│       ├── reminders.py   ← temporizadores y recordatorios
-│       ├── agenda.py      ← agenda: exámenes, citas... (y sincronización con Google)
-│       └── notes.py       ← notas rápidas
-├── data/                      ← notas, recordatorios, historial, memoria (NO se sube)
-└── logs/                      ← registros (NO se suben)
+│       ├── __init__.py    ← tool registry, confirmations and descriptions per language
+│       ├── system.py      ← time, date, CPU, RAM, battery
+│       ├── apps.py        ← opening programs and websites
+│       ├── close.py       ← closing programs (forcing, with confirmation)
+│       ├── control.py     ← shutting Echo itself down (with confirmation)
+│       ├── web.py         ← internet searches
+│       ├── weather.py     ← weather with Open-Meteo
+│       ├── calculator.py  ← exact calculations (ast, no eval)
+│       ├── conversions.py ← units and currencies (Frankfurter)
+│       ├── files.py       ← finding, reading and listing files (read only)
+│       ├── open_file.py   ← opening files and folders with their program (allow list)
+│       ├── language.py    ← changing the language by asking ("switch to English") (Phase 7)
+│       ├── clipboard.py   ← reading what's copied and copying text (Windows API)
+│       ├── rag.py         ← search_documents (uses echo/documents.py)
+│       ├── memory.py      ← remember and forget (uses echo/memory.py)
+│       ├── media.py       ← music and volume
+│       ├── spotify.py     ← Spotify (official API)
+│       ├── reminders.py   ← timers and reminders
+│       ├── calendar.py    ← calendar: exams, appointments... (and Google sync)
+│       └── notes.py       ← quick notes
+├── data/                      ← notes, reminders, history, memory (NOT committed)
+└── logs/                      ← logs (NOT committed)
 ```
 
 ---
 
-## 5. Plan por fases
+## 5. Plan by phases
 
-### Fase 0 – Preparar el entorno
-- [x] Instalar Python 3.11+ y VS Code (con la extensión de Python).
-- [x] Instalar Ollama y descargar el modelo: `ollama pull qwen3:8b` (o `qwen3:4b`).
-- [x] Probar el modelo en la terminal: `ollama run qwen3:8b`.
-- [x] Crear la carpeta del proyecto, un entorno virtual (`python -m venv .venv`) y activarlo.
-- [x] Crear `requirements.txt`, `config.yaml`, `config.local.yaml` y `.env.example`.
-- [x] Iniciar el repositorio git con la rama `main` y configurar git según la sección 6.
-- [x] Crear `.gitignore`, `.gitattributes` y `.pre-commit-config.yaml`.
-- [x] Instalar los hooks: `pre-commit install --hook-type pre-commit --hook-type commit-msg`.
-- [x] Crear un `README.md` inicial y un `CHANGELOG.md` vacío.
-- [x] Primer commit: `chore: configuración inicial del proyecto`.
-- [ ] (Opcional) Crear un repositorio en GitHub y conectarlo (preparado para que sea público: historial limpio y licencia MIT).
+### Phase 0 – Prepare the environment
+- [x] Install Python 3.11+ and VS Code (with the Python extension).
+- [x] Install Ollama and download the model: `ollama pull qwen3:8b` (or `qwen3:4b`).
+- [x] Try the model in the terminal: `ollama run qwen3:8b`.
+- [x] Create the project folder, a virtual environment (`python -m venv .venv`) and activate it.
+- [x] Create `requirements.txt`, `config.yaml`, `config.local.yaml` and `.env.example`.
+- [x] Start the git repository with the `main` branch and set git up as in section 6.
+- [x] Create `.gitignore`, `.gitattributes` and `.pre-commit-config.yaml`.
+- [x] Install the hooks: `pre-commit install --hook-type pre-commit --hook-type commit-msg`.
+- [x] Create an initial `README.md` and an empty `CHANGELOG.md`.
+- [x] First commit.
+- [x] Create a GitHub repository and connect it (public: clean history and MIT license).
 
-**Listo cuando:** puedo hablar con Qwen3 desde la terminal y el repositorio rechaza un commit con un mensaje mal escrito.
+**Done when:** I can talk to Qwen3 from the terminal and the repository rejects a commit with a badly written message.
 
-### Fase 1 – Cerebro por texto
-- [x] `brain.py`: conectar con Ollama usando la librería `ollama` de Python.
-- [x] Escribir el *system prompt* con la personalidad de Echo (educado, algo irónico, respuestas cortas porque se van a leer en voz alta, siempre en español).
-- [x] Guardar el historial de la conversación para que recuerde lo dicho en la sesión.
-- [x] `main.py`: bucle en la terminal donde escribo y Echo responde.
+### Phase 1 – Text brain
+- [x] `brain.py`: connect to Ollama with the `ollama` Python library.
+- [x] Write the *system prompt* with Echo's personality (polite, a bit ironic, short answers).
+- [x] Keep the conversation history so it remembers what was said in the session.
+- [x] `main.py`: a loop in the terminal where I write and Echo answers.
 
-**Listo cuando:** puedo chatear con Echo por texto y mantiene el hilo.
+**Done when:** I can chat with Echo in text and it keeps the thread.
 
-### Fase 2 – Herramientas (las "manos")
-- [x] Crear el sistema de registro de herramientas en `tools/__init__.py`.
-- [x] Implementar el bucle de *tool calling*: el modelo pide una herramienta → la ejecutamos → le damos el resultado → responde.
-- [x] Primeras herramientas:
-  - [x] Hora y fecha.
-  - [x] Estado del ordenador (CPU, RAM, batería).
-  - [x] Abrir programas y páginas web.
-  - [x] Buscar en internet y resumir resultados.
-  - [x] El tiempo en mi ciudad.
-  - [x] Controlar la música: reproducir, pausar, siguiente, anterior, desde el principio, aleatorio y repetir, y qué suena (panel multimedia de Windows con `winrt`). Volumen: subir, bajar, fijar %, silenciar y activar (teclas de volumen).
-  - [x] Spotify (API, Premium): poner canción, artista, álbum, playlist o mis me gusta, y añadir a la cola (`tools/spotify.py`).
-  - [x] Temporizadores y recordatorios (`tools/reminders.py` + `notificar.py`): guardados en `data/recordatorios.json`, avisan en el chat, con sonido y con notificación de Windows; borrar pide confirmación.
-  - [x] Agenda / calendario (exámenes, citas médicas...): guardada en `data/agenda.json` (no se sube), con herramientas para añadir, consultar por periodo, buscar y borrar (con confirmación). No se mete entera en el contexto: el modelo consulta solo lo que necesita. Al añadir con hora, pregunta si quiero un aviso antes.
-  - [x] Notas rápidas (`tools/notes.py`): crear, añadir a una nota (listas), ver, buscar, quitar una línea y borrar (estas dos con confirmación). Guardadas en `data/notas.json`.
-- [x] Sistema de confirmación para acciones sensibles (`@requiere_confirmacion`; sin confirmación, no se ejecuta).
-  - [x] Cerrar programas de la lista blanca: primero por las buenas sin preguntar; si no se cierra, la herramienta pregunta si forzarlo (`preguntar_al_usuario`).
+### Phase 2 – Tools (the "hands")
+- [x] Create the tool registry in `tools/__init__.py`.
+- [x] Implement the *tool calling* loop: the model asks for a tool → we run it → we give it the result → it answers.
+- [x] First tools:
+  - [x] Time and date.
+  - [x] Computer status (CPU, RAM, battery).
+  - [x] Opening programs and websites.
+  - [x] Searching the internet and summarising the results.
+  - [x] The weather in my city.
+  - [x] Music control: play, pause, next, previous, restart, shuffle and repeat, and what's playing (Windows media panel with `winrt`). Volume: up, down, set %, mute and unmute (volume keys).
+  - [x] Spotify (API, Premium): play a song, artist, album, playlist or my liked songs, and add to the queue (`tools/spotify.py`).
+  - [x] Timers and reminders (`tools/reminders.py` + `notify.py`): saved in `data/reminders.json`, they alert in the chat, with a sound and a Windows notification; deleting asks for confirmation.
+  - [x] Calendar (exams, doctor's appointments...): saved in `data/calendar.json` (not committed), with tools to add, view by period, search and delete (with confirmation). It isn't put whole into the context: the model looks up only what it needs. When adding with a time, it asks if I want an earlier alert.
+  - [x] Quick notes (`tools/notes.py`): create, add to a note (lists), view, search, remove a line and delete (these two with confirmation). Saved in `data/notes.json`.
+- [x] Confirmation system for sensitive actions (`@needs_confirmation`; without confirmation, it doesn't run).
+  - [x] Closing programs from the allow list: nicely first without asking; if it doesn't close, the tool asks whether to force it (`ask_user`).
 
-**Listo cuando:** por texto le digo "abre Spotify y dime qué tiempo hace mañana" y lo hace.
+**Done when:** in text I tell it "open Spotify and tell me what the weather's like tomorrow" and it does it.
 
-> Las Fases 3 y 4 originales (oído, voz y "Hey Echo") se descartaron en octubre de 2026: ver el cambio de rumbo en la sección 1.
+> The original Phases 3 and 4 (hearing, voice and "Hey Echo") were dropped in October 2026: see the change of course in section 1.
 
-### Fase 3 – Consola bonita
-- [x] Añadir `rich` y `prompt_toolkit` (commit `build(deps)`).
-- [x] `consola.py`: bienvenida, entrada con estilo, respuestas en markdown (listas, tablas, código), animación de "pensando…" y aviso de qué herramienta usa.
-- [x] `comandos.py`: comandos propios con `/` y un registro parecido al de herramientas: `/help`, `/forget`, `/exit`, `/clear`, `/tools`, `/model`...
-- [x] Autocompletado con Tab de los comandos (con su descripción) e historial con ↑/↓ guardado en `data/`.
-- [x] Barra inferior con el modelo, los recordatorios pendientes y los atajos.
-- [x] Confirmaciones y avisos de recordatorios con estilo, sin borrar lo que estoy escribiendo.
-- [x] Adaptar la personalidad a texto: ya puede usar listas, tablas y respuestas más largas cuando ayuden.
-- [x] Al salir, descargar el modelo de Ollama (`keep_alive=0`).
-- [x] Colores configurables en `config.yaml` (tema).
+### Phase 3 – A nice console
+- [x] Add `rich` and `prompt_toolkit` (`build(deps)` commit).
+- [x] `console.py`: welcome, styled input, answers in markdown (lists, tables, code), "thinking…" animation and a notice of which tool it uses.
+- [x] `commands.py`: own `/` commands with a registry similar to the tools': `/help`, `/forget`, `/exit`, `/clear`, `/tools`, `/model`...
+- [x] Tab completion of the commands (with their description) and ↑/↓ history saved in `data/`.
+- [x] Bottom bar with the model, the pending reminders and the shortcuts.
+- [x] Styled confirmations and reminder alerts, without erasing what I'm typing.
+- [x] Adapt the personality to text: it can now use lists, tables and longer answers when they help.
+- [x] On exit, unload the Ollama model (`keep_alive=0`).
+- [x] Colours configurable in `config.yaml` (theme).
 
-**Listo cuando:** abro Echo, escribo `/h` + Tab y se completa `/help`; le pregunto "¿qué tengo esta semana?" y lo veo en una tabla bonita.
+**Done when:** I open Echo, type `/h` + Tab and `/help` completes; I ask it "what do I have this week?" and see it in a nice table.
 
-### Fase 4 – Más herramientas
-- [x] Comandos directos, sin modelo: `/calendar [hoy|semana|mes]`, `/notes [nombre]`, `/reminders`, `/weather [ciudad]`.
-- [x] Archivos (solo lectura y en carpetas permitidas en `config.yaml`): buscar, leer y resumir. Texto, código, PDF y Word, por partes.
-- [x] Adjuntar un archivo al mensaje con `@ruta`, con autocompletado de rutas con Tab.
-- [x] Portapapeles: leer lo copiado ("resume lo que tengo copiado") y copiar la última respuesta (`/copy`). También "cópiame eso".
-- [x] Calculadora y conversiones de unidades exactas, hechas por código (el modelo no calcula). También monedas y los comandos `/calc` y `/convert`.
-- [x] Guardar, retomar y exportar conversaciones (`/save`, `/load`, `/export` a `.md`). Se guardan en `data/conversaciones/` y se exportan a `Documentos/Echo/`.
+### Phase 4 – More tools
+- [x] Direct commands, without the model: `/calendar [today|week|month]`, `/notes [name]`, `/reminders`, `/weather [city]`.
+- [x] Files (read only and in folders allowed in `config.yaml`): find, read and summarise. Text, code, PDF and Word, in parts.
+- [x] Attach a file to the message with `@path`, with Tab completion of paths.
+- [x] Clipboard: read what's copied ("summarise what I've copied") and copy the last answer (`/copy`). Also "copy that".
+- [x] Exact calculator and unit conversions, done by code (the model doesn't calculate). Also currencies and the `/calc` and `/convert` commands.
+- [x] Save, resume and export conversations (`/save`, `/load`, `/export` to `.md`). Saved in `data/conversations/` and exported to `Documents/Echo/`.
 
-**Listo cuando:** "resume @apuntes.txt" funciona completando la ruta con Tab, y `/calendar semana` sale al instante.
+**Done when:** "summarise @notes.txt" works completing the path with Tab, and `/calendar week` comes out instantly.
 
-### Fase 5 – Documentos (RAG)
-- [x] Decidir qué documentos indexar: las mismas carpetas que puede leer Echo (Documentos, Escritorio y Descargas), con las mismas reglas de seguridad. Mis apuntes están repartidos por ellas.
-- [x] Descargar el modelo de embeddings en Ollama (`qwen3-embedding:0.6b`).
-- [x] `documentos.py`: leer `.txt`, `.md`, `.pdf` y `.docx`, trocearlos, calcular sus embeddings y guardarlos en SQLite (`data/documentos.sqlite`). Sin `numpy`: con pocos cientos de trozos, Python normal tarda milisegundos.
-- [x] Herramienta `buscar_en_documentos` (`tools/rag.py`): el modelo recibe solo los trozos relevantes y cita el archivo.
-- [x] Comandos `/docs` (listar) y `/docs reindex` (solo lo que ha cambiado). Además se pone al día solo al abrir Echo y antes de cada búsqueda.
+### Phase 5 – Documents (RAG)
+- [x] Decide which documents to index: the same folders Echo can read (Documents, Desktop and Downloads), with the same safety rules.
+- [x] Download the embeddings model in Ollama (`qwen3-embedding:0.6b`).
+- [x] `documents.py`: read `.txt`, `.md`, `.pdf` and `.docx`, split them, compute their embeddings and save them in SQLite (`data/documents.sqlite`). No `numpy`.
+- [x] `search_documents` tool (`tools/rag.py`): the model gets only the relevant pieces and cites the file.
+- [x] `/docs` (list) and `/docs reindex` (only what changed) commands. It also updates itself when Echo opens and before every search.
 
-**Listo cuando:** pregunto algo que solo está en un documento mío y responde bien, citando el archivo.
+**Done when:** I ask something that's only in one of my documents and it answers well, citing the file.
 
-Si al llegar aquí no tengo documentos que consultar, la fase se reduce a lo que necesite la memoria de la Fase 6.
+### Phase 6 – Memory and daily summary
+- [x] Long-term memory: "remember that..." saves facts about me and brings them back when relevant (reuses the RAG search). See (`/memory`) and delete memories (`forget`, with confirmation). In `echo/memory.py` + `tools/memory.py`, saved in `data/memory.sqlite`.
+- [x] `/morning`: today's weather, calendar and reminders in a panel, and tomorrow's (in `direct_commands.py`).
+- [x] Show that summary when opening Echo in the morning: before `morning.until` (13 h), once a day (`data/last_morning.txt`); turned off with `morning.on_open: false`.
 
-### Fase 6 – Memoria y resumen diario
-- [x] Memoria a largo plazo: "recuerda que..." guarda datos sobre mí y los recupera cuando vienen al caso (reutiliza la búsqueda del RAG). Ver (`/memory`) y borrar recuerdos (`olvidar`, con confirmación). En `echo/memory.py` + `tools/memoria.py`, guardada en `data/memoria.sqlite`.
-- [x] `/morning`: tiempo, agenda y recordatorios del día en un panel, y lo de mañana (en `comandos_directos.py`).
-- [x] (Opcional) Mostrar ese resumen al abrir Echo por la mañana: antes de `morning.hasta` (13 h), una vez al día (`data/ultimo_morning.txt`); se quita con `morning.al_abrir: false`.
+**Done when:** I tell it a fact in one session, close Echo and in another session it uses it without me repeating it.
 
-**Listo cuando:** le digo un dato en una sesión, cierro Echo y en otra sesión lo usa sin que se lo repita.
+### Phase 7 – Bilingual Echo (Spanish and English)
+Decided (15/12/2026): the user picks the language the first time they open Echo and changes it whenever they want (`/language` or by asking). The tool descriptions are **one per language** (the model sees the ones of the chosen language). In English, numeric dates are also **day/month** (05/10 = 5 October). Also decided: the code, the docs and the commits are all in English (Spanish only for what the user sees), with the configuration keys and data files renamed and migrated automatically.
+- [x] Step 1 – Base: `echo/language.py` (`t("key")`, saved in `data/language.txt`), `echo/texts/es.py` and `en.py`, question on first launch, `/language` (and `/idioma`), `change_language` tool, personality and today's date per language, confirmations that accept `y/yes`.
+- [x] Step 2 – Interface: console, commands, `/help`, panels, bar, alerts and notifications with `t()`.
+- [x] Step 3 – What the code understands in English: dates ("tomorrow", "next Friday", "October 16"), times ("3pm"), "remember that...", plurals and periods ("this week").
+- [x] Step 4 – Tools: descriptions per language (`DESCRIPTIONS` in `tools_es.py`, `for_model()`) and the messages they return; weather, `/morning`, memory and RAG. The whole code translated to English (modules, functions, variables, config keys, data files).
+- [x] Step 5 – Documentation in English with Spanish copies (`README.md` / `README.es.md`, `INSTALL.md` / `INSTALL.es.md`), CHANGELOG and this file in English.
+- [ ] Merge `refactor/english` into `main`, GitHub description in English and tag `v0.7.0`.
+
+**Done when:** I open Echo for the first time, choose English, and everything (interface, answers, "remind me tomorrow at 10", `/calendar this week`) works in English; I say "cambia el idioma a español" and everything is in Spanish again.
 
 ---
 
-## 6. Git, documentación y privacidad
+## 6. Git, documentation and privacy
 
-### 6.1 Privacidad: qué NUNCA se sube
+### 6.1 Privacy: what is NEVER committed
 
-Regla de oro: **los datos personales solo existen en mi ordenador.** Nunca se suben al repositorio, aunque sea privado.
+Golden rule: **personal data only exists on my computer.** It's never committed to the repository, even if it's private.
 
-No se sube nunca:
-- Datos personales: nombre real, dirección, ciudad, teléfono, email, contactos, calendario, notas, recordatorios, memoria de Echo.
-- Grabaciones de audio (`*.wav`, `*.mp3`, etc.) y el historial de lo que escribo a Echo.
-- Secretos: claves, tokens, contraseñas (`.env`).
-- Configuración personal (`config.local.yaml`).
-- Carpetas `data/`, `logs/`, `models/` y el entorno virtual `.venv/`.
-- Rutas absolutas de mi ordenador que revelen mi usuario (por ejemplo `C:\Users\minombre\...`): usar rutas relativas o `pathlib.Path.home()`.
+Never committed:
+- Personal data: real name, address, city, phone, email, contacts, calendar, notes, reminders, Echo's memory.
+- Audio recordings (`*.wav`, `*.mp3`, etc.) and the history of what I write to Echo.
+- Secrets: keys, tokens, passwords (`.env`).
+- Personal configuration (`config.local.yaml`).
+- The `data/`, `logs/`, `models/` folders and the `.venv/` virtual environment.
+- Absolute paths of my computer that reveal my user (for example `C:\Users\myname\...`): use relative paths or `pathlib.Path.home()`.
 
-El `.gitignore` debe incluir como mínimo:
+The `.gitignore` must include at least:
 ```gitignore
-# Entorno y cachés
+# Environment and caches
 .venv/
 __pycache__/
 *.pyc
 .ruff_cache/
 
-# Datos personales y secretos
+# Personal data and secrets
 .env
 config.local.yaml
 data/
 logs/
 *.log
 
-# Audio y modelos
+# Audio and models
 models/
 *.wav
 *.mp3
 *.ogg
 *.onnx
 
-# Sistema operativo y editor
+# Operating system and editor
 .DS_Store
 Thumbs.db
 .vscode/settings.json
 ```
 
-Para cada archivo con datos personales existe una plantilla sin datos que sí se sube (`.env.example`, y `config.yaml` con valores neutros), para que el proyecto se pueda instalar sin conocer mis datos.
+For every file with personal data there's a template without data that is committed (`.env.example`, and `config.yaml` with neutral values), so the project can be installed without knowing my data.
 
-**Si alguna vez se sube algo sensible por error:** avisarme enseguida, cambiar la clave o el dato afectado si es posible, y limpiar el historial (por ejemplo con `git filter-repo`) **solo después de explicármelo y con mi permiso**.
+**If something sensitive is ever committed by mistake:** tell me right away, change the affected key or data if possible, and clean the history (for example with `git filter-repo`) **only after explaining it to me and with my permission**.
 
-### 6.2 Comprobaciones automáticas (pre-commit)
+### 6.2 Automatic checks (pre-commit)
 
-Usamos `pre-commit` (gratis) para que cada commit se revise solo antes de crearse. El `.pre-commit-config.yaml` debe incluir:
+We use `pre-commit` (free) so every commit is checked by itself before being created. `.pre-commit-config.yaml` must include:
 
-- **gitleaks** → detecta claves, tokens y contraseñas.
-- **detect-private-key** → detecta claves privadas.
-- **check-added-large-files** → bloquea archivos grandes (por ejemplo, modelos o audios que se cuelen).
-- **check-merge-conflict**, **check-yaml**, **end-of-file-fixer**, **trailing-whitespace** → limpieza básica.
-- **ruff** y **ruff-format** → errores y formato del código Python.
-- **conventional-pre-commit** (en la fase `commit-msg`) → rechaza mensajes que no sigan Conventional Commits.
-- Un hook local que bloquee cualquier archivo de `data/`, `logs/`, `models/`, `.env` o `config.local.yaml` aunque alguien fuerce el `git add`.
+- **gitleaks** → detects keys, tokens and passwords.
+- **detect-private-key** → detects private keys.
+- **check-added-large-files** → blocks large files (for example, models or audio that slip in).
+- **check-merge-conflict**, **check-yaml**, **end-of-file-fixer**, **trailing-whitespace** → basic cleanup.
+- **ruff** and **ruff-format** → Python errors and format.
+- **conventional-pre-commit** (in the `commit-msg` stage) → rejects messages that don't follow Conventional Commits.
+- A local hook that blocks any file of `data/`, `logs/`, `models/`, `.env` or `config.local.yaml` even if someone forces the `git add`.
 
-Usar versiones fijadas de cada hook y actualizarlas de vez en cuando con `pre-commit autoupdate`. Si un hook falla, se arregla el problema; **nunca** usar `--no-verify` para saltárselo.
+Use pinned versions of every hook and update them from time to time with `pre-commit autoupdate`. If a hook fails, fix the problem; **never** use `--no-verify` to skip it.
 
 ### 6.3 Conventional Commits
 
-Formato: `tipo(ámbito): descripción`
+Format: `type(scope): description`, **all in English**, lowercase, imperative and without a final full stop.
 
-- **Tipo** en inglés (estándar), **descripción en español**, en minúscula, en imperativo y sin punto final.
-- **Ámbitos** del proyecto: `brain`, `consola`, `tools`, `rag`, `memory`, `config`, `docs`, `deps`.
+- **Project scopes:** `brain`, `console`, `tools`, `rag`, `memory`, `config`, `docs`, `deps`.
 
-| Tipo | Cuándo |
+| Type | When |
 |---|---|
-| `feat` | Funcionalidad nueva |
-| `fix` | Corrección de un error |
-| `docs` | Solo documentación |
-| `refactor` | Cambio de código que no añade ni arregla nada |
-| `perf` | Mejora de rendimiento |
-| `test` | Añadir o cambiar pruebas |
-| `style` | Formato, sin cambios de lógica |
-| `build` | Dependencias o empaquetado |
-| `chore` | Mantenimiento y configuración |
-| `ci` | Automatizaciones |
+| `feat` | New feature |
+| `fix` | Bug fix |
+| `docs` | Documentation only |
+| `refactor` | A code change that neither adds nor fixes anything |
+| `perf` | Performance improvement |
+| `test` | Adding or changing tests |
+| `style` | Formatting, no logic changes |
+| `build` | Dependencies or packaging |
+| `chore` | Maintenance and configuration |
+| `ci` | Automation |
 
-Ejemplos:
+Examples:
 ```
-feat(tools): añadir herramienta para consultar el tiempo
-fix(consola): no borrar lo que escribo cuando salta un aviso
-docs: explicar la instalación de Ollama en el README
-chore(deps): actualizar rich
+feat(tools): add a tool to check the weather
+fix(console): don't erase what I'm typing when an alert goes off
+docs: explain how to install Ollama in the README
+chore(deps): update rich
 ```
 
-Cambios que rompen algo existente: añadir `!` (`feat(config)!: ...`) y explicarlo en el cuerpo con `BREAKING CHANGE:`.
+(Commits before December 2026 have their description in Spanish.)
 
-### 6.4 Cómo trabajar con commits
+Changes that break something existing: add `!` (`feat(config)!: ...`) and explain it in the body with `BREAKING CHANGE:`.
 
-- Commits **pequeños y atómicos**: un cambio lógico por commit. No mezclar una función nueva con un arreglo.
-- Claude **prepara** el commit: revisa `git status` y `git diff`, comprueba que no hay nada personal, añade solo los archivos necesarios (nunca `git add .` a ciegas) y me propone el mensaje. **Lo crea solo cuando yo lo apruebe.**
-- **Nunca** hacer `push`, `push --force`, `rebase`, `reset --hard` ni reescribir el historial sin preguntarme antes.
-- Antes de cada commit: el código funciona, los hooks pasan, y si cambia algo que afecte al uso, el README está actualizado en ese mismo commit o en uno `docs` justo después.
+### 6.4 How to work with commits
 
-### 6.5 Ramas y versiones
+- **Small, atomic** commits: one logical change per commit. Don't mix a new feature with a fix.
+- Claude **prepares** the commit: checks `git status` and `git diff`, makes sure there's nothing personal, adds only the needed files (never a blind `git add .`) and proposes the message. **It creates it only when I approve it.**
+- **Never** `push`, `push --force`, `rebase`, `reset --hard` or rewrite history without asking me first.
+- Before every commit: the code works, the hooks pass, and if something that affects usage changes, the README is updated in that same commit or in a `docs` one right after.
 
-- `main` siempre estable: lo que hay ahí funciona.
-- Cada tarea en su rama: `feat/tiempo`, `fix/autocompletado`, `docs/readme`... y se fusiona a `main` cuando funciona.
-- Versionado semántico con etiquetas al terminar cada fase: Fase 1 → `v0.1.0`, Fase 2 → `v0.2.0`... Arreglos pequeños → `v0.2.1`. Cuando todo funcione de verdad → `v1.0.0`.
-- Al crear cada versión, actualizar `CHANGELOG.md` agrupando los commits por tipo.
+### 6.5 Branches and versions
 
-### 6.6 README
+- `main` always stable: what's there works.
+- Every task in its branch: `feat/weather`, `fix/completion`, `docs/readme`... and it's merged into `main` when it works.
+- Semantic versioning with tags at the end of each phase: Phase 1 → `v0.1.0`, Phase 2 → `v0.2.0`... Small fixes → `v0.2.1`. When everything really works → `v1.0.0`.
+- When creating each version, update `CHANGELOG.md` grouping the commits by type.
 
-El `README.md` se mantiene **siempre al día** y explica:
-- Qué es Echo y qué sabe hacer (lista de herramientas actualizada).
-- Requisitos (sistema, RAM, Python, Ollama).
-- Instalación paso a paso, incluida la copia de `config.yaml` a `config.local.yaml` y de `.env.example` a `.env`.
-- Cómo usarlo y ejemplos de órdenes.
-- Estructura del proyecto y cómo añadir una herramienta nueva.
-- Estado del proyecto y fases.
-- Problemas frecuentes y soluciones.
+### 6.6 README and documentation
 
-Sin datos personales: ni mi nombre, ni mi ciudad, ni capturas con información privada.
+The documentation is **in English**, with a Spanish copy of what a user reads: `README.md` + `README.es.md` and `INSTALL.md` + `INSTALL.es.md`. When one changes, the other changes in the same commit. `CHANGELOG.md` and this file are only in English.
 
-### 6.7 Configuración inicial de git
+The `README.md` is kept **always up to date** and explains:
+- What Echo is and what it can do (updated tool list).
+- Requirements (system, RAM, Python, Ollama).
+- Step by step installation, including copying `config.yaml` to `config.local.yaml` and `.env.example` to `.env`.
+- How to use it and example requests.
+- Project structure and how to add a new tool.
+- Project status and phases.
+- Common problems and solutions.
+
+Without personal data: not my name, not my city, no screenshots with private information.
+
+### 6.7 Initial git setup
 
 ```bash
 git init -b main
-git config user.name "mi-usuario"
-git config user.email "mi-email-noreply"   # en GitHub se puede usar el email "noreply" para no exponer el real
-git config core.autocrlf input            # en Windows: true
+git config user.name "my-user"
+git config user.email "my-noreply-email"   # GitHub offers a "noreply" email so the real one isn't exposed
+git config core.autocrlf input            # on Windows: true
 ```
 
-`.gitattributes` mínimo:
+Minimal `.gitattributes`:
 ```
 * text=auto eol=lf
 *.bat text eol=crlf
 *.ps1 text eol=crlf
 ```
 
-Repositorio en GitHub: preparado para ser **público**. El 15 de diciembre de 2026 se revisó todo el historial (todas las ramas y etiquetas): ninguna clave (gitleaks) y los pocos datos personales que había (mi nombre y mi ciudad en dos ejemplos, mi nombre completo como autor de un commit) se quitaron reescribiendo el historial con `git filter-repo`. Licencia MIT. Antes de cada `push`, comprobar que no se ha colado nada personal.
+GitHub repository: **public** (`marcoslgl/Echo`). On 15 December 2026 the whole history was reviewed (every branch and tag): no keys (gitleaks), and the few personal data there were (my name and my city in two examples, my full name as the author of a commit) were removed by rewriting the history with `git filter-repo`. MIT license. Before every `push`, check nothing personal slipped in.
 
 ---
 
-## 7. Reglas para la IA que me ayuda a programar
+## 7. Rules for the AI that helps me code
 
-- Explícame lo que haces: estoy aprendiendo y quiero entender el código, no solo copiarlo.
-- Avanza **paso a paso**, una fase cada vez. No te adelantes a fases futuras.
-- Código **simple y legible**, con comentarios en español donde ayuden.
-- Cada herramienta nueva va en su propio archivo dentro de `echo/tools/`, con una descripción clara para el modelo.
-- Nada de servicios de pago. Si algo necesita una API key, avísame antes.
-- Acciones peligrosas (borrar, ejecutar comandos, enviar mensajes) **siempre** con confirmación.
-- Antes de dar algo por terminado, dime cómo probarlo.
-- Al acabar cada tarea, actualiza la sección **Estado actual** de este archivo.
-- Mantén el `README.md` al día cada vez que cambie algo que afecte a cómo se instala o se usa Echo.
-- Sigue la sección 6 para todo lo relacionado con git: Conventional Commits, commits pequeños, y nunca crear un commit ni hacer push sin mi aprobación.
-- **Nunca** escribas datos personales en archivos que se suban al repositorio. Si necesitas un dato mío (ciudad, nombre...), va en `config.local.yaml`.
-- Si añades una dependencia, actualiza `requirements.txt` y haz un commit `build(deps)`.
-- La consola es parte del proyecto: cuida que se vea bien y sea cómoda, pero si algo de la interfaz falla, nunca se pierde lo que escribo ni mis datos.
+- Explain what you do, in Spanish: I'm learning and I want to understand the code, not just copy it.
+- Go **step by step**, one phase at a time. Don't get ahead of future phases.
+- **Simple, readable** code, with comments where they help. Code, comments, docstrings, names and commits in **English**; texts the user sees go through `t("key")`, in `echo/texts/` (always in both languages, with the same keys).
+- Every new tool goes in its own file inside `echo/tools/`, with a clear English docstring for the model and its Spanish description in `DESCRIPTIONS` (`echo/texts/tools_es.py`). Names, parameters and their values in English.
+- No paid services. If something needs an API key, tell me first.
+- Dangerous actions (deleting, running commands, sending messages) **always** with confirmation.
+- Before calling something done, tell me how to test it.
+- When finishing each task, update the **Current status** section of this file.
+- Keep `README.md` (and `README.es.md`) up to date every time something changes how Echo is installed or used.
+- Follow section 6 for everything git-related: Conventional Commits, small commits, and never create a commit or push without my approval.
+- **Never** write personal data in files that are committed. If you need a piece of my data (city, name...), it goes in `config.local.yaml`.
+- If you add a dependency, update `requirements.txt` and make a `build(deps)` commit.
+- The console is part of the project: make sure it looks good and is comfortable, but if something in the interface fails, what I type and my data are never lost.
 
 ---
 
-## 8. Estado actual
+## 8. Current status
 
-- **Sistema operativo:** Windows 11 Pro (64 bits, build 26200)
+- **Operating system:** Windows 11 Pro (64 bit, build 26200)
 - **CPU:** Intel Core i7-13620H
-- **RAM / tarjeta gráfica:** 30 GB de RAM · NVIDIA GeForce RTX 4060 Laptop (8 GB de VRAM, driver 616.56) + Intel UHD integrada
-- **Software instalado:** Python 3.12.10 (por defecto en `python`) y 3.14.7 (por defecto en `py`) · git 2.55 · Ollama 0.35.0 · pre-commit 4.6 (dentro de `.venv`)
-- **Entorno virtual:** `.venv` con Python 3.12
-- **Modelo elegido:** `qwen3:8b`. Cabe entero en la GPU (100 % GPU, ~5,6 GB) y responde en ~1 s una vez cargado.
-- **Fase actual:** plan completo: Fase 6 terminada (`v0.6.0`), la última. Toca usar Echo en el día a día y arreglar lo que salga; cuando todo funcione de verdad, `v1.0.0`
-- **Última tarea hecha:** preparar el proyecto para compartirlo: guía `INSTALACION.md`, licencia MIT, historial limpio de datos personales (`git filter-repo`, copia de seguridad previa fuera del proyecto) y todas las ramas fusionadas en `main`. Antes: sincronizar la agenda con Google Calendar en los dos sentidos con un script de Apps Script (`echo/google_calendar.py`, `extras/google_calendar.gs`); copia local en `data/agenda.json`, al día al abrir, cada 5 min y antes de cada consulta; sin internet, apuntar funciona y borrar no. Antes: herramienta `abrir_archivo` (lista blanca: nada que se pueda ejecutar). Antes: en mi `config.local.yaml`, Echo solo lee el Escritorio (`archivos.carpetas: [escritorio]`). Antes: revisión del proyecto: README al día (estado, estructura y cómo añadir una herramienta nueva), `CHANGELOG.md` con el arreglo de los emojis en `[Sin publicar]` y estructura de este archivo completa; guion de la exposición (fuera del repositorio). Antes: quitar los emojis de las respuestas del modelo (lo hace el código; la personalidad dice "sin emojis" pero se la salta). Antes: cierre de la Fase 6: `CHANGELOG.md` 0.6.0 y etiqueta `v0.6.0`. Antes: `/morning` (tiempo, agenda y recordatorios de hoy, y mañana) y que salga solo al abrir Echo por la mañana, una vez al día. Antes: RAG: carpetas excluidas (`documentos.excluir`; en mi `config.local.yaml`, `datos`, los datos de práctica de los laboratorios) en las que ni se entra, y `/docs` resume los documentos sin texto en vez de listarlos. Antes: memoria a largo plazo: "recuerda que..." lo guarda el código con mis palabras (`memory.nota()`), con pregunta si se parece a algo que ya recordaba; el cerebro pega a cada mensaje lo que recuerda que viene al caso (`notas` en `Cerebro`); herramientas `recordar` (otras formas de pedirlo) y `olvidar` (con confirmación); `/memory`. Antes: cierre de la Fase 5: `CHANGELOG.md` 0.5.0 y etiqueta `v0.5.0`. Antes: RAG: `echo/documentos.py` indexa los PDF, Word, `.txt` y `.md` de las carpetas permitidas (32 documentos, ~300 fragmentos, 18 s la primera vez) con `qwen3-embedding:0.6b` en `data/documentos.sqlite`; se pone al día solo (al abrir Echo y antes de cada búsqueda); herramienta `buscar_en_documentos`, que cita el archivo, y `/docs`, `/docs reindex`. Antes: cierre de la Fase 4: probado su "Listo cuando", `CHANGELOG.md` 0.4.0 y etiqueta `v0.4.0`. Antes: Echo busca en internet lo que haya podido cambiar desde 2024 (regla en la personalidad y recordatorio junto a la fecha); la búsqueda reintenta si DuckDuckGo falla y añade el año a "el último", "el actual"... Antes: borrar eventos por fecha ("quita las citas del 16": `separar_fecha()`), el plural de mi mensaje cuenta como `todos` (`pide_varios()`), y en las confirmaciones un Intro vacío vuelve a preguntar en vez de contar como "no". Antes: borrar varios eventos o recordatorios a la vez (`todos=true`, una sola confirmación) y copias repetidas (borra una y deja las demás); la búsqueda por nombre va por palabras y entiende plurales (`coincide()` en `tools/__init__.py`). Antes: si el modelo manda solo "viernes" y yo escribí "viernes 16", el código completa el número con mi mensaje (`completar_dia`), en agenda y recordatorios; `/cal` sugiere todos los comandos que empiezan así. Antes: atajos de edición como en Windows (`echo/teclas.py`): `→` acepta la sugerencia palabra a palabra y `Ctrl+→` entera; `Ctrl+←/→`, `Ctrl+Retroceso/Supr`, `Ctrl+A`, `Ctrl+C/X/V` con selección y `Ctrl+Z/Y`. Antes: fechas habladas en agenda y recordatorios ("viernes 16", "el 16", "16 de octubre"): antes no se entendían y el modelo preguntaba "¿qué día es?" en bucle. Antes: Echo abre Ollama si está cerrado (en segundo plano, sin hacerme esperar) y lo cierra al salir solo si lo abrió él (`echo/servidor.py`); el modelo se precarga mientras escribo (barra: `cargando…`); con Ollama cerrado sale el aviso claro en vez de un error genérico. Antes: conversaciones: `/save [nombre]`, `/load [nombre]` (sin nombre, la lista; pregunta si hay algo sin guardar) y `/export [nombre]` a `.md` en `Documentos/Echo/`. Guardan el historial entero, herramientas incluidas (`echo/conversaciones.py` + `echo/comandos_conversaciones.py`). Antes: arreglo del portapapeles: lo leído se enseña siempre tal cual en un panel (lo pinta el código con `mostrar_al_usuario()`, no el modelo) y la herramienta le recuerda al modelo mi petición (`peticion_del_usuario()`). Antes: portapapeles: `leer_portapapeles`, `copiar_al_portapapeles` (solo si lo pido) y `/copy`, con la API de Windows por `ctypes`, sin librerías. Antes: Tab acepta la opción marcada del menú. Antes: adjuntar archivos con `@ruta` (Tab completa carpetas y nombres, con comillas si hay espacios; hasta 6000 caracteres, mismas reglas de seguridad que `leer_archivo`). Antes: archivos: `buscar_archivos`, `leer_archivo` (por partes) y `ver_carpeta`, solo lectura en Documentos, Escritorio y Descargas, sin entrar nunca en la carpeta de Echo ni en secretos; el cerebro recorta el historial por tamaño (`historial_caracteres`). Antes: calculadora (`calcular`, con `ast`, sin `eval`) y conversiones de unidades y monedas (`convertir`, Frankfurter), más los comandos `/calc` y `/convert`. Antes: comandos directos `/calendar`, `/reminders`, `/notes` y `/weather` (tablas al instante, sin modelo) y todos los comandos pasados a inglés (los nombres antiguos en español siguen funcionando con un aviso). Antes: Fase 3: consola con `rich` + `prompt_toolkit` (temas, bienvenida con atajos, paneles con markdown, comandos `/` con Tab, historial, barra con recordatorios y próximo evento de la agenda), personalidad adaptada a texto, liberar la gráfica al salir, errores que no cierran Echo (`logs/errores.log`) y atajo `Ctrl+Alt+Shift+E` para abrirlo. Además: la agenda sin periodo mira 7 días y las confirmaciones solo las hace el código. Antes: cambio de rumbo a solo texto: la voz se archivó en la rama `archivo/voz`, se desinstalaron sus librerías y se borró `models/`; se rescataron `apagar_echo` ("apágate") y el arreglo del nombre de los temporizadores. Antes: borrar recordatorios y eventos por nombre; el modelo resume siempre lo que ha hecho con herramientas (`v0.2.1`). Antes: notas rápidas; "Listo cuando" de la Fase 2 probado tal cual con Spotify ("abre Spotify y dime qué tiempo hace mañana"). Antes: agenda y `echo/fechas.py`; temporizadores y recordatorios; contexto ampliado a 8192; Spotify con la API oficial; música y volumen (`tools/media.py`); cerrar programas sin confirmación salvo para forzar, y el tiempo con Open-Meteo. Probado el "Listo cuando" de la Fase 2 con Steam en vez de Spotify: "abre Steam y dime qué tiempo hace mañana" funciona
-- **Siguiente paso:** publicar el repositorio en GitHub con GitHub Desktop (lo hago yo, no Claude); usar Echo en el día a día y arreglar lo que falle; cuando todo funcione de verdad, `v1.0.0`. Ideas pendientes: que Echo detecte cuando el modelo promete usar una herramienta sin llamarla; vigilar el contexto con 39 herramientas
+- **RAM / graphics card:** 30 GB of RAM · NVIDIA GeForce RTX 4060 Laptop (8 GB of VRAM, driver 616.56) + integrated Intel UHD
+- **Installed software:** Python 3.12.10 (default for `python`) and 3.14.7 (default for `py`) · git 2.55 · Ollama 0.35.0 · pre-commit 4.6 (inside `.venv`)
+- **Virtual environment:** `.venv` with Python 3.12
+- **Chosen model:** `qwen3:8b`. Fits entirely in the GPU (100 % GPU, ~5.6 GB) and answers in ~1 s once loaded.
+- **Current phase:** Phase 7 (bilingual Echo), steps 1 to 5 done in the `refactor/english` branch (on top of `feat/idioma`), not merged into `main` yet. Phases 0 to 6 are finished (`v0.6.0`).
+- **Last task done:** translating the whole project to English, by groups: interface texts in both languages; the brain and the memory; RAG, conversations, attachments, server, notifications and Google Calendar; the tools (English names, parameters and values, descriptions per language); dates and times in English; and the documentation (README, INSTALL, CHANGELOG and this file in English, with Spanish copies of README and INSTALL). Every group tested with real chats in both languages. The old data files and config keys are migrated by `echo/config.py`. Before that: Phase 7 step 1; preparing the project to share it (`INSTALL.md`, MIT license, history cleaned of personal data); two-way Google Calendar sync with Apps Script; `open_file`; removing emojis from the answers. The history of earlier phases is in `CHANGELOG.md`.
+- **Next step:** merge `refactor/english` into `main`, update the GitHub description in English and tag `v0.7.0` (I push). Then use Echo every day and fix what fails; when everything really works, `v1.0.0`. Pending ideas: make Echo detect when the model promises to use a tool without calling it; watch the context with 40 tools.
 
-## 9. Notas y problemas encontrados
+## 9. Notes and problems found
 
-_(Ir apuntando aquí errores, soluciones y cosas a recordar.)_
+_(Writing down errors, solutions and things to remember.)_
 
-- **Python:** `py` abre la 3.14 por defecto. Para el entorno virtual usar siempre la 3.12 (`py -3.12 -m venv .venv`), porque algunas librerías de voz pueden no soportar aún la 3.14.
-- **VRAM:** Windows muestra 4 GB para la RTX 4060, pero tiene 8 GB. Para ver el dato real: `nvidia-smi`.
-- **Ollama:** no hace falta iniciar sesión en la app; basta con "continuar en local". Tras instalarlo hay que reiniciar VS Code para que la terminal encuentre `ollama`.
-- **Primera respuesta lenta:** la primera petición tarda (carga el modelo en la GPU); las siguientes ~1 s. Ollama lo descarga de la GPU tras 5 min sin uso.
-- **El modelo se equivoca con datos concretos** (dijo que Madrid va 2 h por delante de Londres; es 1 h). Por eso la hora, el tiempo, etc. irán siempre por herramientas.
-- **Activar el entorno en PowerShell:** `.venv\Scripts\Activate.ps1`. Si da error de permisos: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
-- **PowerShell 5.1 y UTF-8:** `Set-Content -Encoding utf8` añade un BOM invisible al principio del archivo, y eso puede romper herramientas (p. ej. el hook de Conventional Commits). Para escribir archivos de texto, mejor el editor o Bash.
-- **Qwen3 y el modo *thinking*:** por defecto Qwen3 "piensa" antes de responder (más lento). En `brain.py` lo desactivamos con `think=False`.
-- **El modelo no siempre obedece el system prompt:** a veces acaba con una pregunta o cuela un emoji.
-- **Herramientas y docstrings:** la librería `ollama` convierte la función en la descripción que ve el modelo a partir del docstring (primera línea + sección `Args:`). Ojo: marca como obligatorios incluso los parámetros con valor por defecto.
-- **Ruff y `noqa`:** ruff borra los `# noqa` de reglas que no están activadas; las explicaciones van en comentarios normales.
-- **El modelo no sabe qué día es:** sin la fecha en el system prompt, asume el año de sus datos de entrenamiento (buscaba "Mundial 2022" en 2026). Por eso `brain.py` añade la fecha de hoy (solo la fecha, para que el inicio del prompt no cambie cada minuto).
-- **Alucinaciones con herramientas:** si los resultados no traen el dato, el modelo tiende a rellenarlo de memoria (se inventó la final del Mundial 2026 copiando la de 2022). Mitigado con una regla en el system prompt y docstrings que dicen cuándo usar cada búsqueda. Comprobar siempre las respuestas con datos concretos.
-- **Cerrar programas en Windows:** el nombre del proceso no siempre coincide con el del programa (VS Code = `Code.exe`, calculadora = `CalculatorApp.exe`). `cerrar.py` lee a qué apunta cada `.lnk` con PowerShell (`WScript.Shell`) y compara con `psutil`. Discord, Steam, etc. se esconden junto al reloj en vez de cerrarse con la X.
-- **Barras invertidas en scripts:** al escribir rutas de Windows desde bash + Python, `\a` se convirtió en un carácter invisible. Para editar texto con rutas, usar un script en archivo o el editor.
-- **Música en Windows (SMTC):** el panel multimedia de Windows (`winrt-Windows.Media.Control`) da título, artista, estado y posición de cualquier reproductor. Para repetir se pasa el número del modo (0 no, 1 canción, 2 lista) y así no hace falta el paquete `winrt-Windows.Media`.
-- **"Anterior" en Spotify:** si la canción lleva más de ~3 s, la primera pulsación solo la reinicia. `media.py` mira la posición y pulsa dos veces si hace falta.
-- **Teclas de volumen:** cada pulsación cambia un 2 %. Subir el volumen siempre quita el silencio (truco para silenciar/activar sin saber el estado). Si se pulsan varias teclas muy seguidas, Windows se salta alguna: hace falta una pausa entre ellas.
-- **Contexto de Ollama:** usa 4096 tokens por defecto, y solo la personalidad + 17 herramientas ocupan ~2700. Al llenarse, Ollama recorta por el principio y se perdía la personalidad (empezaba a usar emojis, listas...). Ahora `cerebro.contexto: 8192` (`num_ctx`): cabe entero en la GPU (6,2 GB). Con 12288 ya no cabe y pasa en parte a la CPU.
-- **Spotify, modo desarrollo (cambios de febrero de 2026):** dueño con Premium, máx. 5 usuarios, búsqueda con máximo 10 resultados y varios endpoints retirados. `market="from_token"` en la búsqueda da 403 "Insufficient client scope" (necesitaría `user-read-private`): se quita y Spotify usa el país de la cuenta igualmente.
-- **Spotify en Windows:** `start_playback(uris=[canción])` no suena en la app de la Store; se pone la canción dentro de su álbum (`context_uri` + `offset`). La app del PC no aparece en `devices()` hasta que está abierta: `spotify.py` la abre y espera, y nunca elige un móvil inactivo.
-- **Lanzar Echo en Windows:** un `.bat` hace que Ctrl+C pregunte "¿Desea terminar el trabajo por lotes?". Por eso el acceso directo del escritorio apunta directamente a `.venv\Scripts\python.exe main.py` (iniciar en la carpeta del proyecto) y se quitó `iniciar_echo.bat`.
-- **Parámetros que el modelo omite:** si un parámetro vale 0 o vacío, el modelo a veces no lo manda y Python falla ("missing required argument"). Toda herramienta debe tener valores por defecto en los parámetros opcionales.
-- **Fechas relativas:** el modelo calcula mal "el lunes" (puso sábado 10 en vez de lunes 5). `crear_recordatorio` recibe el día con palabras ("lunes", "mañana"...) y la fecha la calcula el código. Ojo: quitar tildes no toca la ñ ("mañana").
-- **Emojis y listas:** incluso viendo todo el system prompt, Qwen3 8B a veces los usa. Las listas y tablas se permiten desde la Fase 3. Los emojis no: la personalidad dice "sin emojis" y, como se la salta igual ("¡Éxito en tu examen! 🚀"), `brain.py` los quita de cada trozo de la respuesta antes de enseñarla y de guardarla en el historial (si ve los suyos de antes, los sigue poniendo). Deja ✓ ✗, °, € y flechas. Ojo al escribir la expresión regular desde Claude: los códigos de 4 cifras (barra, u minúscula y 4 cifras) llegan al archivo convertidos en el carácter, y dos son invisibles; con U mayúscula y 8 cifras llegan tal cual.
-- **Borrar por número es peligroso:** al pedir "borra la nota del wifi" el modelo mandó el número de otra nota (lo paró la confirmación, que muestra el título). Notas, agenda y recordatorios se borran por nombre: si hay varios parecidos, la herramienta no borra nada y el modelo pregunta cuál. Las listas ya no muestran números.
-- **El tiempo de "mañana":** si el modelo pedía 1 día de pronóstico, contaba el de hoy como si fuera el de mañana. `consultar_tiempo` da siempre al menos 3 días.
-- **Spotify como programa:** la app de la Store no tiene acceso directo; para abrirla/cerrarla está en `aplicaciones` de mi `config.local.yaml` como `"spotify:"`.
-- **Varias herramientas a la vez:** cuando el modelo pedía dos herramientas en la misma ronda, respondía solo "¿Hay algo más...?" sin decir qué había hecho. Arreglado con una regla en el system prompt: después de usar herramientas, decir siempre qué se ha hecho.
-- **El modelo se inventa datos de los parámetros:** horas ("09:00", "00:00") cuando no las digo y ciudades ("Madrid"). Remedios: decirlo en el docstring, tratar "00:00" como sin hora y meter mi ciudad en el docstring del tiempo al arrancar (sin escribirla en el código).
-- **Voz (descartada, rama `archivo/voz`):** Whisper `small` en CPU tardaba ~2 s por frase pero entendía mal los nombres propios ("Hoke" → "joque") y cortaba el principio si hablaba enseguida; `large-v3-turbo` acertaba algo más pero tardaba ~7 s en CPU. Piper sonaba bien y era rápido (~0,4 s). Si `winrt` se carga antes que `onnxruntime`, Python se cierra de golpe (segmentation fault).
-- **Abrir Echo con el teclado:** el acceso directo `Echo.lnk` del escritorio tiene la tecla de método abreviado `Ctrl+Alt+Shift+E` (se pone en Propiedades o con `WScript.Shell`, propiedad `Hotkey`). Windows solo la respeta en accesos directos del escritorio o del menú Inicio. `Ctrl+Alt+letra` no conviene: en teclado español equivale a `AltGr` (`AltGr+E` = €). Si el acceso directo se borra y se restaura desde la Papelera, el atajo deja de ir (ni cambiándolo en Propiedades): el Explorador lo suelta y no lo vuelve a registrar. Se arregla reiniciando el Explorador (Administrador de tareas → Explorador de Windows → Reiniciar). Para comprobarlo: `RegisterHotKey` de `user32` falla si el atajo está ocupado (por el Explorador, si funciona) y funciona si está libre.
-- **rich y los estilos con nombre:** `"bold acento"` funciona dentro de corchetes (`[bold acento]...[/]`) pero falla como estilo suelto (`header_style=`, `style=`): lanza `MissingStyle` y cerraba Echo. Por eso el tema define estilos ya combinados (`titulo`, `tecla`).
-- **Un error no debe cerrar la ventana:** con el acceso directo, si Python falla la ventana se cierra y no se ve nada. `main.py` captura los errores, los muestra y guarda el detalle en `logs/errores.log`.
-- **El modelo pide confirmación por su cuenta:** si el docstring dice "pide confirmación automáticamente", el modelo pregunta "¿seguro?" por escrito en vez de llamar a la herramienta y entra en bucle. Los docstrings dicen "llámala directamente" y la personalidad prohíbe confirmar por escrito.
-- **Parámetros vacíos:** el modelo rellena con algo un parámetro que debería ir vacío (ponía "hoy" en la agenda). Funciona mejor darle un valor explícito para ese caso ("próximos días").
-- **Calculadora segura:** nunca `eval()` (ejecutaría cualquier código). `calculadora.py` recorre el árbol de `ast` y solo acepta números, operaciones y funciones de una lista; limita exponentes y factoriales para que `9^9^9^9` no cuelgue Echo. Python no convierte a texto enteros de más de 4300 cifras: se capturan como "demasiado grande".
-- **Frankfurter y `urllib`:** responde 403 a las peticiones con el `User-Agent` por defecto de Python (`Python-urllib`). Hay que mandar uno propio (`Echo`).
-- **Contexto lleno de herramientas:** con 30 herramientas, personalidad + descripciones ocupan ~4900 de los 8192 tokens. Con más herramientas habrá que acortar descripciones o subir `cerebro.contexto` (con 12288 ya no cabe entero en la GPU).
-- **Leer archivos sin llenar el contexto:** a 10240 tokens el modelo ya no cabe entero en la GPU (92 %), así que se queda en 8192. Por eso `leer_archivo` da partes de 3000 caracteres y el cerebro recorta turnos antiguos cuando el historial pasa de `historial_caracteres` (7000); si no, Ollama recortaría él solo por el principio y se perdería la personalidad. Con archivos el prompt ronda los 6500 tokens.
-- **Carpetas prohibidas, solo por debajo de la permitida:** comprobar `.ssh`, `appdata`... en la ruta entera bloqueaba carpetas permitidas que viven dentro de `AppData`. Se comprueba solo la parte de la ruta que hay por debajo de la carpeta permitida.
-- **El modelo inventa nombres de archivo:** pasa `ensayo_IA` o "factura de la luz". La búsqueda va por palabras (sin "de", "la"...) y trata `_`, `-` y `.` como espacios. Hay que decirle en la personalidad que SÍ puede leer archivos, o responde "no tengo acceso".
-- **pypdf escribe avisos** ("EOF marker not found") que salen en medio de la consola: se silencian con `logging.getLogger("pypdf").setLevel(logging.ERROR)`.
-- **Tab en prompt_toolkit:** por defecto pasa a la siguiente opción del menú (como ↓), y no había forma de "aceptar" una carpeta y seguir. `consola.py` cambia Tab (solo con el menú abierto) para aplicar la opción marcada y, si es carpeta, volver a abrir el menú.
-- **`@` en el texto:** solo cuenta como adjunto al principio o tras un espacio (así `juan@gmail.com` no lo es), y la puntuación del final no es parte de la ruta (`¿qué pone en @notas.md?` → `notas.md`). Para que el completado de prompt_toolkit funcione con espacios, la ruta va entre comillas: `@"Escritorio/factura luz.docx"`.
-- **Portapapeles con ctypes:** hay que declarar `argtypes` y `restype` de cada función de Windows; si no, en 64 bits los punteros se cortan a 32 bits y falla. La memoria que se da con `SetClipboardData` pasa a ser de Windows (no se libera), salvo si la rechaza. Si otro programa tiene abierto el portapapeles, se reintenta unas veces.
-- **El modelo y el portapapeles:** sin una regla en la personalidad, a "resume lo que tengo copiado" respondía sin leerlo y se inventaba el texto ("¿Qué hora es?", sacado de las descripciones de herramientas). También guardaba traducciones en el portapapeles sin enseñarlas: copiar solo si se pide expresamente. Y la indicación de qué hacer con el texto funciona mejor DESPUÉS del texto que antes.
-- **Enseñar un texto tal cual:** a "¿qué tengo en el portapapeles?" el modelo a menudo daba un resumen en vez del texto. Probé un parámetro `mostrar` para que el modelo eligiera entre "ver" y "hacer algo", pero lo elegía mal (mostrar al pedir "resume", no mostrar en "qué hay en el portapapeles"). Lo fiable: el código enseña siempre lo leído en un panel (`mostrar_al_usuario()`, como `preguntar_al_usuario()`), y el modelo solo comenta. Una frase fija como "responde solo: «Esto es lo que tienes copiado»" tampoco sirve: la usaba también al pedir traducir. Y tras leer un texto, el modelo olvidaba la petición (describía en vez de corregir): repetirla al final del resultado (`peticion_del_usuario()`) lo arregla.
-- **Guardar el historial en JSON:** los mensajes del modelo son objetos `Message` de la librería `ollama` (no diccionarios): se pasan a diccionario con `model_dump(exclude_none=True)`. Al cargarlos, el cliente de `ollama` acepta los diccionarios tal cual, también los `tool_calls`. Se escribe primero a un `.tmp` y luego se renombra, para no dejar a medias una conversación guardada si algo falla.
-- **Ollama cerrado y `stream=True`:** sin stream, la librería `ollama` convierte el fallo de conexión en `ConnectionError`; con stream llega el error crudo de `httpx` (`ConnectError`, WinError 10061) y Echo daba un "Algo ha fallado" genérico. `brain.py` lo traduce a `ConnectionError` para que salga el aviso de "¿Está abierto Ollama?".
-- **Abrir Ollama desde Echo:** `ollama serve` escucha en el puerto al momento, pero tarda ~15 s en contestar (busca la tarjeta gráfica) y otros ~14 s en cargar el modelo. Por eso se hace en un hilo aparte y se puede escribir mientras: las peticiones esperan a que esté listo. Para saber si está abierto no se le pregunta (con Ollama cerrado, Windows tarda ~4 s en rendirse con la conexión rechazada): se mira con `psutil` si algo escucha en el puerto 11434. Al cerrar, primero se descarga el modelo (`keep_alive=0`) y luego se termina el proceso: no queda nada abierto.
-- **Fechas como las decimos:** el modelo pasa el día tal cual ("viernes 16", "16 de octubre") y `calcular_dia` solo entendía "lunes", "15/10" o "2026-10-15". La herramienta respondía "Pregunta al usuario qué día es" y el modelo preguntaba en bucle aunque se lo dijera. Ahora `fechas.py` entiende esas formas (manda el número; el nombre del día se ignora), y si aun así no entiende el día, el mensaje le dice al modelo que reintente con `DD/MM` en vez de preguntarme. Pero el modelo a veces se come el número y manda solo "viernes" (3 de 5 veces con "el viernes 16 tengo..."), y eso es el próximo viernes (el 9): `completar_dia` busca en mi mensaje (`peticion_del_usuario()`) ese día de la semana con un número detrás y lo usa.
-- **Teclas de edición en prompt_toolkit:** trae atajos de Emacs (`Ctrl+A` = principio de línea, `Ctrl+Z` escribe un carácter, `Ctrl+→` va al final de la palabra). `echo/teclas.py` los cambia por los de Windows; van después de los de `consola.py` en `merge_key_bindings` para mandar si coinciden (así `Ctrl+C` con selección copia). Trampas: `Retroceso` y `Ctrl+Retroceso` llegan como la misma tecla (`c-h`) y solo cambia el carácter (`` o ``), al revés en Windows Terminal (modo VT) que en la consola clásica; la terminal de VS Code manda `Ctrl+W`. Y cada atajo guarda antes un punto de deshacer que vacía la lista de rehacer: `Ctrl+Z`/`Ctrl+Y` llevan `save_before=False`.
-- **Borrar cuando hay varios iguales:** con varias coincidencias, la herramienta no borraba y pedía al modelo que preguntara cuál; con dos copias idénticas no había forma de elegir y el modelo se inventaba excusas ("el sistema no permite..."). Ahora: copias idénticas → borra una (con confirmación); `todos=true` → borra todas con una sola confirmación que las enumera; si son distintas, el mensaje le recuerda al modelo que existe `todos`. Y buscar "exámenes" no encontraba "Examen de física": `coincide()` compara por palabras y prueba el singular.
-- **Borrar por fecha:** a "quita las citas del 16 de octubre" el modelo manda `texto="16 de octubre"`, que no está en ningún título. Si el texto no encaja con ningún nombre, `borrar_evento` busca una fecha dentro (`separar_fecha()`) y filtra por ese día (y por las palabras que queden, si dicen algo). Primero el nombre y luego la fecha, para que "Examen tema 3" no se lea como el día 3. Además el modelo no siempre marca `todos=true` con "las citas": `pide_varios()` mira si mi mensaje habla en plural. La confirmación enumera siempre lo que va a borrar.
-- **Confirmaciones e Intro vacío:** un Intro pulsado de más contestaba "no" y cancelaba lo que había pedido. Ahora una respuesta vacía vuelve a preguntar; sigue sin hacerse nada hasta un "sí".
-- **Datos desactualizados:** a "¿qué país ganó el último mundial?" respondía Catar 2022 de memoria y, al corregirle, discutía. Qwen3 sabe hasta 2024 y no busca lo que cree saber. Arreglos: regla en la personalidad (lo que haya podido cambiar, buscarlo antes de responder; si le corrijo, buscar en vez de discutir) y recordatorio al final del system prompt, junto a la fecha. Aun buscando, "último mundial" sin año devuelve páginas de 2022: `web.py` añade el año en curso a las búsquedas con "último", "actual" o "reciente". Y DuckDuckGo a veces lanza "No results found" y a la siguiente funciona: se reintenta 3 veces, y si falla se le dice al modelo que la búsqueda ha fallado (no que no hay nada).
-- **RAG: qué se aprendió montándolo.** Los vectores de Ollama vienen normalizados, así que el parecido es el producto escalar. Con mis apuntes, lo relacionado da 0,40–0,82 y lo que no tiene nada que ver ("receta de tortilla") < 0,26: umbral 0,35. `qwen3-embedding` busca mejor si la pregunta lleva delante `Instruct: ... Query: ` (los documentos no). Siempre el mismo `num_ctx` (2048): si cambia, Ollama recarga el modelo. Cabe en la gráfica junto a `qwen3:8b` (2,1 + 6,2 GB) y el chat sigue respondiendo en 0,5 s. Un cliente de Ollama nuevo por búsqueda tardaba 2,3 s (en Windows, `localhost` prueba antes IPv6): se reutiliza siempre el mismo y baja a 0,09 s. Algunos PDF salen con una palabra por línea: si pasa en más del 60 % de las líneas, se junta el texto. Archivos repetidos en dos carpetas: se quitan los fragmentos idénticos. Si cambia cómo se trocea, se sube `VERSION` (`PRAGMA user_version`) y se reindexa todo solo.
-- **El modelo y el RAG:** con "¿cuándo son los exámenes?" o "¿qué horario tengo el jueves?" iba solo a la agenda. Si la agenda no encuentra nada, su respuesta le sugiere probar `buscar_en_documentos`. Con los fragmentos, el prompt llega a ~7300 de 8192 tokens. Con la memoria (38 herramientas) llegaba a ~7700 y no quedaba sitio para respuestas largas: el RAG pasa 3 fragmentos en vez de 4 (~7400). **Para añadir más herramientas habrá que acortar descripciones.**
-- **Memoria: lo que no funcionó.** (1) Dejar que el modelo guarde con `recordar`: la mitad de las veces decía "lo recuerdo" sin llamar a la herramienta, y adornaba el dato ("un torneo importante"). Ahora, si el mensaje empieza por "recuerda que...", lo guarda el código con mis palabras. (2) Meter los recuerdos como mensaje `system` aparte: la plantilla de Qwen3 en Ollama junta todos los `system` al principio (rompe el reaprovechamiento del prompt y confundía al modelo). Van al final de mi mensaje, en la copia que se envía. (3) Notas con "responde sin buscar" o "es lo ÚNICO que sabes": el modelo dejaba de usar herramientas para todo (el tiempo, de memoria). La nota solo habla de los datos sobre mí. (4) Sin nota cuando no hay recuerdos, a "¿qué sabes de mí?" se inventaba una vida entera (edad, ciudad...): siempre va una nota, aunque sea "no recuerdas nada". (5) El parecido no basta para saber si un dato corrige a otro ("mi hermana/mi madre se llama Ana" 0,85 > una corrección de verdad 0,79): a partir de 0,75 se me pregunta. (6) Si el código guarda por su cuenta, el historial queda con turnos sin herramientas y el modelo los imita (tras dos "recuerda que" respondía el tiempo de memoria, 1 de 4): se apunta en el historial como una llamada a `recordar` con su resultado.
-- **`suppress(Exception)` esconde fallos de programación:** al cambiar lo que devuelve `notas()`, el cerebro fallaba al desempaquetarlo, el error se tragaba y la prueba "funcionaba"... sin memoria. Comprobar siempre que lo que se prueba está de verdad en juego.
-- **Choque de nombres:** `Cerebro` ya tenía `self.contexto` (el `num_ctx`); llamar igual a la función de notas lo pisó y Ollama recibía una función como tamaño de contexto.
-- **Datos de práctica en el RAG:** los laboratorios traen ~1000 archivos `evento_XXXX.txt` de pocas palabras. No daban fragmentos (no ensuciaban las búsquedas), pero `/docs` sacaba 1000 filas y recorrerlos (comprobar permisos de cada uno) añadía 0,7 s a cada búsqueda. `documentos.excluir` hace que `archivos.recorrer()` ni entre en esas carpetas (0,11 s) y `/docs` resume los que no tienen texto. Los archivos cortos ya no se marcan como "PDF escaneado" sino como "demasiado corto".
-- **Google Calendar: por qué Apps Script y no OAuth.** Con Google Cloud y OAuth: la consola pedía tarjeta (era la "prueba gratuita"; se esquiva entrando directo a crear proyecto). Luego, una app en modo "Prueba" bloquea a quien no esté en "Usuarios de prueba" (403 access_denied) y retira el permiso cada 7 días; publicarla exige página web y política de privacidad. Con Google Apps Script (implementado como aplicación web, "Ejecutar como: yo", acceso "Cualquier usuario", protegido con una clave en las propiedades del script) no hace falta nada de eso y el permiso no caduca. Google responde a la petición POST con una redirección 302 a otra dirección, donde está la respuesta: `urllib` la sigue sola (pasa a GET). Si se cambia el script, hay que publicar una versión nueva de la implementación.
-- **Sincronizar sin perder nada:** la agenda la tocan a la vez las herramientas y el hilo que sincroniza cada 5 minutos. Un `RLock` evita que la sincronización pise un evento recién apuntado, y el hilo lo intenta sin esperar (`acquire(blocking=False)`): si alguien está esperando mi "sí" para borrar, ya sincronizará luego. `agenda.json` se escribe a un `.tmp` y se renombra, para que la barra nunca lea el archivo a medias. Sin internet: apuntar funciona (se sube luego, sin `google_id` = pendiente); borrar no hace nada hasta poder borrarlo también en Google.
-- **Abrir archivos es ejecutarlos:** en Windows, `os.startfile` de un `.py`, `.bat`, `.exe` o `.lnk` los ejecuta. `abrir_archivo` solo abre carpetas y tipos de una lista blanca (documentos, imágenes, audio y vídeo; sin `.docm`/`.xlsm`, que llevan macros).
-- **Limpiar el historial de git:** `git filter-repo --replace-text` (textos concretos en todos los commits) y `--mailmap` (autores), sobre todas las ramas y etiquetas a la vez. Cambian los identificadores de los commits y quita los que se quedan vacíos. Antes, copia completa con `git clone --mirror` fuera del proyecto. Para buscar claves en todo el historial vale el gitleaks del propio pre-commit (`~/.cache/pre-commit/.../gitleaks.exe git --log-opts=--all`).
-- **El modelo promete y no hace:** a "dime qué hay en BigDataAp" respondió de memoria ("es un archivo que posiblemente...") y "utilizaré la función leer_archivo, ¿quieres que lo haga?" sin llamarla. Con preguntas sobre el contenido ("según mis apuntes, ¿qué es HDFS?") sí usa el RAG y cita el archivo.
+- **Python:** `py` opens 3.14 by default. For the virtual environment always use 3.12 (`py -3.12 -m venv .venv`), because some libraries may not support 3.14 yet.
+- **VRAM:** Windows shows 4 GB for the RTX 4060, but it has 8 GB. To see the real figure: `nvidia-smi`.
+- **Ollama:** no need to sign in to the app; "continue locally" is enough. After installing it, VS Code must be restarted for the terminal to find `ollama`.
+- **Slow first answer:** the first request takes a while (it loads the model into the GPU); the next ones ~1 s. Ollama unloads it from the GPU after 5 min unused.
+- **The model gets concrete facts wrong** (it said Madrid is 2 h ahead of London; it's 1 h). That's why the time, the weather, etc. always go through tools.
+- **Activating the environment in PowerShell:** `.venv\Scripts\Activate.ps1`. If there's a permissions error: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
+- **PowerShell 5.1 and UTF-8:** `Set-Content -Encoding utf8` adds an invisible BOM at the start of the file, and that can break tools (e.g. the Conventional Commits hook). To write text files, better the editor or Bash.
+- **Qwen3 and *thinking* mode:** by default Qwen3 "thinks" before answering (slower). In `brain.py` we turn it off with `think=False`.
+- **The model doesn't always obey the system prompt:** sometimes it ends with a question or slips in an emoji.
+- **Tools and docstrings:** the `ollama` library turns the function into the description the model sees from the docstring (first line + `Args:` section). Note: it marks as required even the parameters with a default value. With the descriptions per language, `for_model()` gives it `functools.wraps` copies with the other `__doc__`.
+- **Ruff and `noqa`:** ruff removes the `# noqa` of rules that aren't enabled; explanations go in normal comments.
+- **The model doesn't know what day it is:** without the date in the system prompt, it assumes the year of its training data (it searched "World Cup 2022" in 2026). That's why `brain.py` adds today's date (only the date, so the start of the prompt doesn't change every minute).
+- **Hallucinations with tools:** if the results don't have the fact, the model tends to fill it in from memory (it made up the 2026 World Cup final copying 2022's). Mitigated with a rule in the system prompt and docstrings that say when to use each search. Always check answers with concrete facts.
+- **Closing programs on Windows:** the process name doesn't always match the program's (VS Code = `Code.exe`, calculator = `CalculatorApp.exe`). `close.py` reads what each `.lnk` points to with PowerShell (`WScript.Shell`) and compares with `psutil`. Discord, Steam, etc. hide next to the clock instead of closing with the X.
+- **Backslashes in scripts:** when writing Windows paths from bash + Python, `\a` became an invisible character. To edit text with paths, use a script in a file or the editor.
+- **Music on Windows (SMTC):** the Windows media panel (`winrt-Windows.Media.Control`) gives the title, artist, state and position of any player. To repeat, the number of the mode is passed (0 off, 1 song, 2 list), so the `winrt-Windows.Media` package isn't needed.
+- **"Previous" in Spotify:** if the song has been playing for more than ~3 s, the first press only restarts it. `media.py` looks at the position and presses twice if needed.
+- **Volume keys:** each press changes 2 %. Turning the volume up always unmutes (trick to mute/unmute without knowing the state). If several keys are pressed very quickly, Windows skips some: a pause between them is needed.
+- **Ollama's context:** it uses 4096 tokens by default, and just the personality + 17 tools took ~2700. When full, Ollama cuts from the start and the personality was lost (it started using emojis, lists...). Now `brain.context: 8192` (`num_ctx`): fits entirely in the GPU (6.2 GB). With 12288 it no longer fits and partly goes to the CPU.
+- **Spotify, development mode (February 2026 changes):** owner with Premium, max. 5 users, search with at most 10 results and several endpoints removed. `market="from_token"` in the search gives 403 "Insufficient client scope" (it would need `user-read-private`): it's removed and Spotify uses the account's country anyway.
+- **Spotify on Windows:** `start_playback(uris=[song])` doesn't play on the Store app; the song is played inside its album (`context_uri` + `offset`). The PC app doesn't show up in `devices()` until it's open: `spotify.py` opens it and waits, and never picks an inactive phone.
+- **Launching Echo on Windows:** a `.bat` makes Ctrl+C ask "Terminate batch job?". That's why the desktop shortcut points directly to `.venv\Scripts\python.exe main.py` (starting in the project folder) and `iniciar_echo.bat` was removed.
+- **Parameters the model leaves out:** if a parameter is 0 or empty, the model sometimes doesn't send it and Python fails ("missing required argument"). Every tool must have defaults in its optional parameters.
+- **Relative dates:** the model calculates "Monday" wrong (it put Saturday the 10th instead of Monday the 5th). `create_reminder` gets the day in words ("monday", "tomorrow"...) and the code calculates the date. Note: removing accents doesn't touch the ñ ("mañana").
+- **Emojis and lists:** even seeing the whole system prompt, Qwen3 8B sometimes uses them. Lists and tables are allowed since Phase 3. Emojis aren't: the personality says "no emojis" and, as it skips that anyway ("¡Éxito en tu examen! 🚀"), `brain.py` removes them from every piece of the answer before showing it and saving it in the history (if it sees its old ones, it keeps using them). It keeps ✓ ✗, °, € and arrows. Careful when writing the regular expression from Claude: the 4-digit codes (backslash, lowercase u and 4 digits) reach the file converted into the character, and two are invisible; with uppercase U and 8 digits they arrive as they are.
+- **Deleting by number is dangerous:** when asking "delete the wifi note" the model sent the number of another note (the confirmation, which shows the title, stopped it). Notes, calendar and reminders are deleted by name: if there are several similar ones, the tool doesn't delete anything and the model asks which. Lists no longer show numbers.
+- **"Tomorrow's" weather:** if the model asked for 1 day of forecast, it counted today's as tomorrow's. `get_weather` always gets at least 3 days.
+- **Spotify as a program:** the Store app has no shortcut; to open/close it, it's in `apps` of my `config.local.yaml` as `"spotify:"`.
+- **Several tools at once:** when the model asked for two tools in the same round, it answered only "Anything else...?" without saying what it had done. Fixed with a rule in the system prompt: after using tools, always say what was done.
+- **The model makes up parameter data:** times ("09:00", "00:00") when I don't say them and cities ("Madrid"). Remedies: say so in the docstring, treat "00:00" as no time and put my city in the weather description at start-up (a `DESCRIPTION_VALUES` placeholder, without writing it in the code).
+- **Voice (dropped, `archivo/voz` branch):** Whisper `small` on CPU took ~2 s per sentence but understood proper names badly ("Hoke" → "joque") and cut the start if I spoke right away; `large-v3-turbo` got a bit more right but took ~7 s on CPU. Piper sounded good and was fast (~0.4 s). If `winrt` loads before `onnxruntime`, Python closes abruptly (segmentation fault).
+- **Opening Echo with the keyboard:** the desktop shortcut `Echo.lnk` has the shortcut key `Ctrl+Alt+Shift+E` (set in Properties or with `WScript.Shell`, `Hotkey` property). Windows only honours it on desktop or Start menu shortcuts. `Ctrl+Alt+letter` isn't a good idea: on a Spanish keyboard it equals `AltGr` (`AltGr+E` = €). If the shortcut is deleted and restored from the Recycle Bin, the key stops working (even changing it in Properties): Explorer lets it go and doesn't register it again. Fixed by restarting Explorer (Task Manager → Windows Explorer → Restart). To check it: `RegisterHotKey` from `user32` fails if the key is taken (by Explorer, if it works) and succeeds if it's free.
+- **rich and named styles:** `"bold accent"` works inside brackets (`[bold accent]...[/]`) but fails as a loose style (`header_style=`, `style=`): it raises `MissingStyle` and closed Echo. That's why the theme defines styles already combined.
+- **An error mustn't close the window:** with the shortcut, if Python fails the window closes and nothing is seen. `main.py` catches the errors, shows them and saves the details in `logs/errors.log`.
+- **The model asks for confirmation on its own:** if the docstring says "asks for confirmation automatically", the model asks "are you sure?" in writing instead of calling the tool and loops. The docstrings say "call it directly" and the personality forbids confirming in writing.
+- **Empty parameters:** the model fills in with something a parameter that should be empty (it put "today" in the calendar). Giving it an explicit value for that case works better ("next days").
+- **Safe calculator:** never `eval()` (it would run any code). `calculator.py` walks the `ast` tree and only accepts numbers, operations and functions from a list; it limits exponents and factorials so `9^9^9^9` doesn't hang Echo. Python doesn't convert to text integers of more than 4300 digits: they're caught as "too big".
+- **Frankfurter and `urllib`:** it answers 403 to requests with Python's default `User-Agent` (`Python-urllib`). An own one must be sent (`Echo`).
+- **Context full of tools:** with 30 tools, personality + descriptions take ~4900 of the 8192 tokens. With more tools, descriptions will have to be shortened or `brain.context` raised (with 12288 it no longer fits entirely in the GPU).
+- **Reading files without filling the context:** at 10240 tokens the model no longer fits entirely in the GPU (92 %), so it stays at 8192. That's why `read_file` gives parts of 3000 characters and the brain trims old turns when the history goes over `brain.history_chars` (7000); otherwise Ollama would cut by itself from the start and the personality would be lost. With files the prompt is around 6500 tokens.
+- **Forbidden folders, only below the allowed one:** checking `.ssh`, `appdata`... in the whole path blocked allowed folders that live inside `AppData`. Only the part of the path below the allowed folder is checked.
+- **The model makes up file names:** it passes `ensayo_IA` or "electricity bill". The search goes by words (without "de", "la", "the"...) and treats `_`, `-` and `.` as spaces. The personality has to tell it that it CAN read files, or it answers "I don't have access".
+- **pypdf writes warnings** ("EOF marker not found") that show up in the middle of the console: silenced with `logging.getLogger("pypdf").setLevel(logging.ERROR)`.
+- **Tab in prompt_toolkit:** by default it moves to the next menu option (like ↓), and there was no way to "accept" a folder and go on. `console.py` changes Tab (only with the menu open) to apply the highlighted option and, if it's a folder, open the menu again.
+- **`@` in the text:** it only counts as an attachment at the start or after a space (so `juan@gmail.com` isn't one), and the final punctuation isn't part of the path (`what's in @notes.md?` → `notes.md`). For prompt_toolkit's completion to work with spaces, the path goes in quotes: `@"Desktop/electricity bill.docx"`.
+- **Clipboard with ctypes:** the `argtypes` and `restype` of every Windows function must be declared; otherwise, on 64 bits the pointers are cut to 32 bits and it fails. The memory given with `SetClipboardData` becomes Windows' (it isn't freed), unless it's rejected. If another program has the clipboard open, it retries a few times.
+- **The model and the clipboard:** without a rule in the personality, to "summarise what I've copied" it answered without reading it and made up the text ("What time is it?", taken from the tool descriptions). It also saved translations in the clipboard without showing them: copy only if explicitly asked. And the instruction of what to do with the text works better AFTER the text than before.
+- **Showing a text as it is:** to "what do I have in the clipboard?" the model often gave a summary instead of the text. I tried a `show` parameter so the model could choose between "see" and "do something", but it chose badly. The reliable way: the code always shows what was read in a panel (`show_user()`, like `ask_user()`), and the model only comments. A fixed sentence like "answer only: «This is what you have copied»" doesn't work either: it used it when asked to translate too. And after reading a text, the model forgot the request (described instead of correcting): repeating it at the end of the result (`user_request()`) fixes it.
+- **Saving the history as JSON:** the model's messages are `Message` objects of the `ollama` library (not dictionaries): they're turned into dictionaries with `model_dump(exclude_none=True)`. When loading them, the `ollama` client accepts the dictionaries as they are, `tool_calls` included. It's written first to a `.tmp` and then renamed, so a saved conversation isn't left half-written if something fails.
+- **Ollama closed and `stream=True`:** without stream, the `ollama` library turns the connection failure into a `ConnectionError`; with stream the raw `httpx` error arrives (`ConnectError`, WinError 10061) and Echo gave a generic "Something failed". `brain.py` translates it to `ConnectionError` so the "Is Ollama open?" notice shows up.
+- **Opening Ollama from Echo:** `ollama serve` listens on the port right away, but takes ~15 s to answer (it looks for the graphics card) and another ~14 s to load the model. That's why it's done in a separate thread and you can type meanwhile: the requests wait until it's ready. To know if it's open it isn't asked (with Ollama closed, Windows takes ~4 s to give up on the refused connection): `psutil` checks whether something listens on port 11434. On exit, the model is unloaded first (`keep_alive=0`) and then the process is ended: nothing stays open.
+- **Dates as we say them:** the model passes the day as it is ("viernes 16", "16 de octubre") and the old date parser only understood "lunes", "15/10" or "2026-10-15". The tool answered "Ask the user what day it is" and the model asked in a loop even when told. Now `dates.py` understands those forms in both languages (the number rules; the weekday name is ignored), and if it still doesn't understand the day, the message tells the model to retry with `DD/MM` instead of asking me. But the model sometimes drops the number and sends only "viernes" (3 out of 5 times with "el viernes 16 tengo..."), and that's next Friday (the 9th): `complete_day` looks in my message (`user_request()`) for that weekday with a number after it and uses it.
+- **Editing keys in prompt_toolkit:** it comes with Emacs shortcuts (`Ctrl+A` = start of line, `Ctrl+Z` types a character, `Ctrl+→` goes to the end of the word). `echo/keys.py` swaps them for Windows ones; they go after `console.py`'s in `merge_key_bindings` to win if they match (so `Ctrl+C` with a selection copies). Traps: `Backspace` and `Ctrl+Backspace` arrive as the same key (`c-h`) and only the character changes (`\x08` or `\x7f`), the other way round in Windows Terminal (VT mode) than in the classic console; the VS Code terminal sends `Ctrl+W`. And every shortcut saves an undo point first that empties the redo list: `Ctrl+Z`/`Ctrl+Y` use `save_before=False`.
+- **Deleting when there are several equal ones:** with several matches, the tool didn't delete and asked the model to ask which; with two identical copies there was no way to choose and the model made up excuses ("the system doesn't allow..."). Now: identical copies → it deletes one (with confirmation); `all=true` → deletes them all with a single confirmation that lists them; if they're different, the message reminds the model that `all` exists. And searching "exámenes" didn't find "Examen de física": `matches()` compares by words and tries the singular.
+- **Deleting by date:** to "remove the appointments on 16 October" the model sends `text="16 de octubre"`, which isn't in any title. If the text doesn't fit any name, `delete_event` looks for a date inside (`split_date()`) and filters by that day (and by the remaining words, if they say something). First the name and then the date, so "Examen tema 3" isn't read as the 3rd. Also the model doesn't always set `all=true` with "the appointments": `asks_for_several()` checks if my message is plural. The confirmation always lists what it's going to delete.
+- **Confirmations and an empty Enter:** an extra Enter answered "no" and cancelled what I'd asked for. Now an empty answer asks again; still nothing is done until a "yes".
+- **Outdated data:** to "which country won the last World Cup?" it answered Qatar 2022 from memory and, when corrected, argued. Qwen3 knows up to 2024 and doesn't search what it thinks it knows. Fixes: a rule in the personality (whatever may have changed, search it before answering; if I correct it, search instead of arguing) and a reminder at the end of the system prompt, next to the date. Even searching, "último mundial" without a year returns 2022 pages: `web.py` adds the current year to searches with "último", "actual", "latest", "current"... And DuckDuckGo sometimes raises "No results found" and works the next time: it retries 3 times, and if it fails the model is told the search failed (not that there's nothing).
+- **RAG: what was learnt building it.** Ollama's vectors come normalised, so similarity is the dot product. With my notes, related things score 0.40–0.82 and unrelated ones ("tortilla recipe") < 0.26: threshold 0.35. `qwen3-embedding` searches better if the question is prefixed with `Instruct: ... Query: ` (the documents aren't). Always the same `num_ctx` (2048): if it changes, Ollama reloads the model. It fits in the graphics card together with `qwen3:8b` (2.1 + 6.2 GB) and the chat keeps answering in 0.5 s. A new Ollama client per search took 2.3 s (on Windows, `localhost` tries IPv6 first): the same one is always reused and it drops to 0.09 s. Some PDFs come out with one word per line: if it happens in more than 60 % of the lines, the text is joined. Files repeated in two folders: identical fragments are removed. If the splitting changes, `VERSION` (`PRAGMA user_version`) is raised and everything is reindexed by itself.
+- **The model and the RAG:** with "when are the exams?" or "what's my timetable on Thursday?" it went only to the calendar. If the calendar finds nothing, its answer suggests trying `search_documents`. With the fragments, the prompt reaches ~7300 of 8192 tokens. With the memory (38 tools) it reached ~7700 and there was no room for long answers: the RAG gives 3 fragments instead of 4 (~7400). **To add more tools, descriptions will have to be shortened.**
+- **Memory: what didn't work.** (1) Letting the model save with `remember`: half the time it said "I'll remember it" without calling the tool, and embellished the fact ("an important tournament"). Now, if the message starts with "remember that..." / "recuerda que...", the code saves it in my own words. (2) Putting the memories in a separate `system` message: Qwen3's template in Ollama joins all the `system` ones at the start (it breaks prompt reuse and confused the model). They go at the end of my message, in the copy that's sent. (3) Notes with "answer without searching" or "it's the ONLY thing you know": the model stopped using tools for everything (the weather, from memory). The note only talks about the facts about me. (4) Without a note when there are no memories, to "what do you know about me?" it made up a whole life (age, city...): there's always a note, even if it's "you remember nothing". (5) Similarity isn't enough to know whether a fact corrects another ("my sister/my mother is called Ana" 0.85 > a real correction 0.79): from 0.75 I'm asked. (6) If the code saves by itself, the history is left with turns without tools and the model imitates them (after two "remember that" it answered the weather from memory, 1 in 4): it's written in the history as a call to `remember` with its result.
+- **`suppress(Exception)` hides programming errors:** when changing what `notes()` returns, the brain failed unpacking it, the error was swallowed and the test "worked"... without memory. Always check that what's being tested is really in play.
+- **Name clash:** `Brain` already had `self.context` (the `num_ctx`); naming the notes function the same overwrote it and Ollama got a function as the context size.
+- **Practice data in the RAG:** the labs come with ~1000 `evento_XXXX.txt` files of a few words. They gave no fragments (they didn't spoil the searches), but `/docs` showed 1000 rows and walking them (checking permissions of each) added 0.7 s to every search. `documents.exclude` makes `files.walk()` not even enter those folders (0.11 s) and `/docs` summarises the ones without text. Short files are no longer marked as "scanned PDF" but as "too short".
+- **Google Calendar: why Apps Script and not OAuth.** With Google Cloud and OAuth: the console asked for a card (it was the "free trial"; avoided by going straight to creating a project). Then, an app in "Testing" mode blocks whoever isn't in "Test users" (403 access_denied) and removes the permission every 7 days; publishing it requires a website and a privacy policy. With Google Apps Script (deployed as a web app, "Execute as: me", access "Anyone", protected with a key in the script properties) none of that is needed and the permission doesn't expire. Google answers the POST request with a 302 redirect to another address, where the answer is: `urllib` follows it by itself (it becomes a GET). If the script changes, a new version of the deployment must be published. The request keys (`clave`, `accion`...) and the `CLAVE` script property stay in Spanish so deployed scripts keep working.
+- **Syncing without losing anything:** the calendar is touched at the same time by the tools and the thread that syncs every 5 minutes. An `RLock` keeps the sync from overwriting a just-added event, and the thread tries without waiting (`acquire(blocking=False)`): if someone is waiting for my "yes" to delete, it'll sync later. `calendar.json` is written to a `.tmp` and renamed, so the bar never reads the file half-written. Offline: adding works (uploaded later, without `google_id` = pending); deleting does nothing until it can delete it in Google too.
+- **Opening files is running them:** on Windows, `os.startfile` of a `.py`, `.bat`, `.exe` or `.lnk` runs them. `open_file` only opens folders and types from an allow list (documents, pictures, audio and video; no `.docm`/`.xlsm`, which carry macros).
+- **Cleaning the git history:** `git filter-repo --replace-text` (specific texts in every commit) and `--mailmap` (authors), on every branch and tag at once. The commit ids change and the ones left empty are removed. Before that, a full copy with `git clone --mirror` outside the project. To search for keys in the whole history, pre-commit's own gitleaks works (`~/.cache/pre-commit/.../gitleaks.exe git --log-opts=--all`).
+- **The model promises and doesn't do:** to "tell me what's in BigDataAp" it answered from memory ("it's a file that possibly...") and "I'll use the read_file function, do you want me to?" without calling it. With questions about the content ("according to my notes, what is HDFS?") it does use the RAG and cites the file.
+- **Translating to English (December 2026):** the data JSON keys were renamed (`titulo` → `title`...); each tool's `_load` translates old keys, and `config.py` renames old data files (only if the new one doesn't exist) and translates old config keys when reading. If an old Echo is still running while migrating, it keeps writing the old file (`agenda.json` stayed next to `calendar.json`): close every Echo before updating. In `tools/__init__.py`, `from echo.language import ...` (not `import echo.language as language`): the `echo.tools.language` submodule would shadow the name. In `calendar.py`, a parameter called `time` shadows the module: `from time import monotonic, sleep`.

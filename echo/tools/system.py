@@ -1,46 +1,55 @@
-"""Herramientas del sistema: hora, fecha y estado del ordenador."""
+"""System tools: time, date and the computer's state."""
 
 from datetime import datetime
 
 import psutil
 
-from echo.fechas import DIAS, MESES
-from echo.tools import herramienta
+from echo.dates import month_name, weekday_name
+from echo.language import t
+from echo.tools import tool
 
 
-def fecha_de_hoy() -> str:
-    """Texto con la fecha de hoy, p. ej. "Hoy es viernes, 2 de octubre de 2026".
+def today_text() -> str:
+    """Today's date in Echo's language, e.g. "Hoy es viernes, 2 de octubre de
+    2026" or "Today is Friday, 2 October 2026" (day/month, as in Spain and the UK).
 
-    No es una herramienta: la usan obtener_fecha_hora y el system prompt del cerebro.
+    Not a tool: get_date_time and the brain's system prompt use it.
     """
-    hoy = datetime.now().astimezone()  # hora local, con zona horaria
-    return f"Hoy es {DIAS[hoy.weekday()]}, {hoy.day} de {MESES[hoy.month - 1]} de {hoy.year}"
+    this_day = datetime.now().astimezone()  # local time, with time zone
+    return t(
+        "date.today_is",
+        weekday=weekday_name(this_day),
+        day=this_day.day,
+        month=month_name(this_day.month),
+        year=this_day.year,
+    )
 
 
-@herramienta
-def obtener_fecha_hora() -> str:
-    """Devuelve la fecha y la hora actuales. Úsala siempre que pregunten qué hora es, qué día es hoy o la fecha."""
-    ahora = datetime.now().astimezone()
-    return f"{fecha_de_hoy()}. Son las {ahora:%H:%M}."
+@tool
+def get_date_time() -> str:
+    """Returns the current date and time. Always use it when asked what time it is, what day it is today or the date."""
+    moment = datetime.now().astimezone()
+    return t("system.date_time", date=today_text(), time=f"{moment:%H:%M}")
 
 
-@herramienta
-def estado_ordenador() -> str:
-    """Devuelve el uso de CPU, de memoria RAM y la batería del ordenador. Úsala cuando pregunten cómo va el ordenador, si va cargado o cuánta batería queda."""
-    # Medimos la CPU durante medio segundo para tener un valor fiable.
+@tool
+def computer_status() -> str:
+    """Returns the computer's CPU use, RAM use and battery. Use it when asked how the computer is doing, whether it's busy or how much battery is left."""
+    # The CPU is measured for half a second to get a reliable value.
     cpu = psutil.cpu_percent(interval=0.5)
 
     ram = psutil.virtual_memory()
     gb = 1024**3
-    texto = (
-        f"CPU al {cpu:.0f} %. "
-        f"Memoria RAM: {ram.used / gb:.1f} GB usados de {ram.total / gb:.1f} GB ({ram.percent:.0f} %). "
+    text = t(
+        "system.usage",
+        cpu=f"{cpu:.0f}",
+        used=f"{ram.used / gb:.1f}",
+        total=f"{ram.total / gb:.1f}",
+        percent=f"{ram.percent:.0f}",
     )
 
-    bateria = psutil.sensors_battery()
-    if bateria is None:
-        texto += "Este ordenador no tiene batería."
-    else:
-        enchufado = "enchufado" if bateria.power_plugged else "sin enchufar"
-        texto += f"Batería al {bateria.percent:.0f} %, {enchufado}."
-    return texto
+    battery = psutil.sensors_battery()
+    if battery is None:
+        return f"{text} {t('system.no_battery')}"
+    plugged = t("system.plugged" if battery.power_plugged else "system.unplugged")
+    return f"{text} {t('system.battery', percent=f'{battery.percent:.0f}', plugged=plugged)}"

@@ -1,68 +1,72 @@
 /**
- * Puente entre Echo y Google Calendar (Google Apps Script).
+ * Bridge between Echo and Google Calendar (Google Apps Script).
  *
- * Vive en tu cuenta de Google (script.google.com) y trabaja en tu calendario.
- * Echo le manda peticiones con una clave secreta; sin ella no hace nada.
- * Instalación: README de Echo, sección "Google Calendar".
+ * It lives in your Google account (script.google.com) and works on your calendar.
+ * Echo sends it requests with a secret key; without it, it does nothing.
+ * Setup: Echo's README, "Google Calendar" section.
  *
- * Necesita el servicio avanzado "Google Calendar API" (Servicios → +) y la
- * propiedad del script CLAVE (Configuración del proyecto → Propiedades del script),
- * con la misma clave que GOOGLE_SCRIPT_CLAVE en el .env de Echo.
+ * It needs the advanced service "Google Calendar API" (Services → +) and the
+ * script property CLAVE (Project Settings → Script Properties), with the same
+ * key as GOOGLE_SCRIPT_KEY in Echo's .env.
+ *
+ * The request keys (clave, accion, calendario, listar, crear, borrar) are in
+ * Spanish because the first version of Echo used them: changing them would
+ * break the scripts that are already deployed.
  */
 
 function doPost(e) {
-  var peticion = JSON.parse(e.postData.contents);
-  var clave = PropertiesService.getScriptProperties().getProperty('CLAVE');
-  if (!clave || peticion.clave !== clave) {
-    return responder({error: 'clave incorrecta'});
+  var request = JSON.parse(e.postData.contents);
+  var key = PropertiesService.getScriptProperties().getProperty('CLAVE');
+  if (!key || request.clave !== key) {
+    return reply({error: 'wrong key'});
   }
-  var calendario = peticion.calendario || 'primary';
+  var calendar = request.calendario || 'primary';
   try {
-    if (peticion.accion === 'listar') {
-      return responder({items: listar(calendario, peticion.desde, peticion.hasta)});
+    if (request.accion === 'listar') {
+      return reply({items: list(calendar, request.desde, request.hasta)});
     }
-    if (peticion.accion === 'crear') {
-      var creado = Calendar.Events.insert(peticion.evento, calendario);
-      return responder({id: creado.id});
+    if (request.accion === 'crear') {
+      var created = Calendar.Events.insert(request.evento, calendar);
+      return reply({id: created.id});
     }
-    if (peticion.accion === 'borrar') {
+    if (request.accion === 'borrar') {
       try {
-        Calendar.Events.remove(calendario, peticion.id);
+        Calendar.Events.remove(calendar, request.id);
       } catch (error) {
-        // Si ya no estaba (borrado desde el móvil), no es un error.
+        // If it was already gone (deleted from the phone), it isn't an error.
         if (!/not found|deleted|404|410/i.test(String(error))) throw error;
       }
-      return responder({ok: true});
+      return reply({ok: true});
     }
-    return responder({error: 'acción desconocida: ' + peticion.accion});
+    return reply({error: 'unknown action: ' + request.accion});
   } catch (error) {
-    return responder({error: String(error)});
+    return reply({error: String(error)});
   }
 }
 
-/** Eventos entre dos momentos; los que se repiten, como días sueltos. */
-function listar(calendario, desde, hasta) {
+/** Events between two moments; repeating ones, as single days. */
+function list(calendar, from, to) {
   var items = [];
-  var pagina;
+  var page;
   do {
-    var respuesta = Calendar.Events.list(calendario, {
-      timeMin: desde,
-      timeMax: hasta,
+    var answer = Calendar.Events.list(calendar, {
+      timeMin: from,
+      timeMax: to,
       singleEvents: true,
       orderBy: 'startTime',
       maxResults: 250,
-      pageToken: pagina,
+      pageToken: page,
     });
-    (respuesta.items || []).forEach(function (item) {
-      // Solo lo que usa Echo: nombre, cuándo e identificador.
+    (answer.items || []).forEach(function (item) {
+      // Only what Echo uses: name, when and id.
       items.push({id: item.id, summary: item.summary, start: item.start});
     });
-    pagina = respuesta.nextPageToken;
-  } while (pagina);
+    page = answer.nextPageToken;
+  } while (page);
   return items;
 }
 
-function responder(datos) {
-  return ContentService.createTextOutput(JSON.stringify(datos))
+function reply(data) {
+  return ContentService.createTextOutput(JSON.stringify(data))
     .setMimeType(ContentService.MimeType.JSON);
 }

@@ -1,10 +1,12 @@
 # Instalar Echo desde cero
 
+*[Read in English](INSTALL.md)*
+
 Guía paso a paso para instalar Echo en un ordenador nuevo, aunque nunca hayas
 programado. Se tarda unos 30 minutos, la mayoría esperando descargas.
 
 Echo es un asistente personal que vive en la terminal: le escribes en español y
-hace cosas en tu ordenador (abrir programas, buscar en internet, tu agenda, tus
+hace cosas en tu ordenador (también en inglés) (abrir programas, buscar en internet, tu agenda, tus
 notas, tus apuntes...). La inteligencia artificial funciona **en tu propio
 ordenador**: es gratis y tus datos no salen de él.
 
@@ -59,7 +61,7 @@ Ollama es el programa que hace funcionar la inteligencia artificial en tu ordena
    ```
    - `qwen3:8b` (unos 5 GB) es el "cerebro". Si tu ordenador tiene **menos de
      16 GB de RAM**, descarga mejor `ollama pull qwen3:4b` (unos 2,5 GB) y en el
-     paso 6 pon `modelo: qwen3:4b`.
+     paso 6 pon `model: qwen3:4b`.
    - `qwen3-embedding:0.6b` (unos 640 MB) sirve para buscar dentro de tus documentos.
 3. Pruébalo (sal escribiendo `/bye`):
    ```powershell
@@ -102,15 +104,15 @@ Echo funciona sin configurar nada, pero es mejor decirle tu nombre y tu ciudad
 archivos*) con esto, cambiando los datos por los tuyos:
 
 ```yaml
-usuario:
-  nombre: Ana
+user:
+  name: Ana
 
-ubicacion:
-  ciudad: Madrid
+location:
+  city: Madrid
 
 # Solo si descargaste el modelo pequeño en el paso 3:
-# cerebro:
-#   modelo: qwen3:4b
+# brain:
+#   model: qwen3:4b
 ```
 
 Este archivo es solo tuyo: nunca se sube a git. Todo lo que se puede cambiar está
@@ -119,7 +121,7 @@ de la consola); copia a tu `config.local.yaml` solo lo que quieras cambiar.
 
 Para Spotify o Google Calendar (opcionales) hace falta además un archivo `.env`:
 copia `.env.example` como `.env` y sigue las secciones **Spotify** y **Google
-Calendar** del [README](README.md).
+Calendar** del [README](README.es.md).
 
 ## 7. Abrir Echo por primera vez
 
@@ -132,6 +134,9 @@ Calendar** del [README](README.md).
   siguientes son mucho más rápidas.
 - La primera vez también lee tus documentos para poder buscar en ellos (lo verás
   como `indexando…` en la barra de abajo).
+
+La primera vez te pregunta en qué idioma lo quieres (español o inglés); se
+cambia cuando quieras con `/language`.
 
 Prueba a escribir `/help` para ver los comandos, o pregúntale "¿qué tiempo hace
 mañana?". Para cerrarlo: `/exit`.
@@ -186,10 +191,10 @@ Tu configuración, tus notas, tu agenda y lo que recuerda Echo están en
   directo, Windows lo olvida. Reinicia el Explorador: `Ctrl + Shift + Esc` →
   *Explorador de Windows* → clic derecho → *Reiniciar*.
 - **Se ven símbolos raros:** abre Echo en Windows Terminal, no en la consola antigua.
-- **Echo se cierra al abrirlo:** el error está en `logs/errores.log`, dentro de
+- **Echo se cierra al abrirlo:** el error está en `logs/errors.log`, dentro de
   la carpeta de Echo.
 
-Más problemas y soluciones en la sección *Problemas frecuentes* del [README](README.md).
+Más problemas y soluciones en la sección *Problemas frecuentes* del [README](README.es.md).
 
 ## Para quien quiera programar en Echo
 
@@ -201,4 +206,4 @@ Activa las comprobaciones automáticas antes de tu primer commit:
 
 Revisan cada commit (formato del código, secretos, que no se cuele ningún dato
 personal) y que el mensaje siga [Conventional Commits](https://www.conventionalcommits.org/es/v1.0.0/).
-Cómo añadir una herramienta nueva está en el [README](README.md).
+Cómo añadir una herramienta nueva está en el [README](README.es.md).
