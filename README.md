@@ -88,6 +88,53 @@ Límites del modo desarrollo de Spotify: la cuenta dueña de la app debe ser Pre
 como mucho 5 usuarios. **Privacidad:** las búsquedas y órdenes de Spotify salen a sus
 servidores. Si la música no sale en este ordenador, abre Spotify y repítelo.
 
+### Google Calendar (opcional)
+
+La agenda de Echo se puede sincronizar con tu Google Calendar **en los dos sentidos**:
+lo que apuntas o borras en Echo pasa a Google, y lo que añades desde el móvil o la web
+sale en Echo. Es gratis, sin tarjeta y sin Google Cloud: Echo habla con un pequeño
+programa de **Google Apps Script** que vive en tu cuenta. Se instala una vez (unos 5 minutos)
+y el permiso no caduca.
+
+1. Entra en <https://script.google.com> con tu cuenta de Google y pulsa **Nuevo proyecto**.
+   Llámalo "Echo".
+2. Borra lo que trae y pega el contenido de [`extras/google_calendar.gs`](extras/google_calendar.gs).
+   Guarda (💾).
+3. A la izquierda, en **Servicios → +**, añade **Google Calendar API**.
+4. En **Configuración del proyecto** (⚙) → **Propiedades del script → Añadir propiedad**:
+   nombre `CLAVE` y como valor una clave secreta larga (por ejemplo, la que generes con
+   `python -c "import secrets; print(secrets.token_urlsafe(32))"`).
+5. Arriba a la derecha, **Implementar → Nueva implementación**: tipo **Aplicación web**,
+   *Ejecutar como*: **Yo**; *Quién tiene acceso*: **Cualquier usuario**. Pulsa **Implementar**
+   y da el permiso a tu calendario (si Google avisa de que la app no está verificada:
+   **Configuración avanzada → Ir a Echo**). Copia la **URL de la aplicación web**.
+6. En tu `.env`:
+   ```
+   GOOGLE_SCRIPT_URL=https://script.google.com/macros/s/.../exec
+   GOOGLE_SCRIPT_CLAVE=la-misma-clave-del-paso-4
+   ```
+7. Actívalo en `config.local.yaml` y prueba la conexión:
+   ```yaml
+   google_calendar:
+     activado: true
+   ```
+   ```powershell
+   .venv\Scripts\python.exe -m echo.google_calendar
+   ```
+
+"Cualquier usuario" significa que la dirección se puede llamar sin iniciar sesión, pero el
+script no hace nada sin la clave: guarda la URL y la clave como una contraseña. Si cambias
+el script, vuelve a implementarlo (**Gestionar implementaciones → editar → Nueva versión**)
+para que la URL use la versión nueva.
+
+Cómo funciona: `data/agenda.json` pasa a ser una copia local de tu calendario (de hace
+2 meses a dentro de un año), que Echo pone al día al abrirse, cada 5 minutos y antes de
+cada consulta. Sin internet sigue funcionando con la copia: lo que apuntes se sube en
+cuanto vuelva la conexión, y borrar no se hace hasta que pueda borrarlo también en Google
+(siempre con confirmación). Los eventos con hora se crean de 1 hora. La primera vez se
+suben los eventos que ya tuvieras en Echo y no hayan pasado. **Privacidad:** tus eventos
+se guardan en Google.
+
 ### Programas y navegador
 
 Echo solo abre programas de su lista blanca, que se forma con:
