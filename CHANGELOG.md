@@ -5,6 +5,15 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+### Añadido
+- Abrir archivos y carpetas con su programa de siempre ("ábreme la práctica 6", "abre la carpeta de Big Data"). Solo documentos, imágenes, audio, vídeo y carpetas: nada que se pueda ejecutar.
+- Sincronización de la agenda con Google Calendar en los dos sentidos (opcional, desactivada por defecto), a través de un script de Google Apps Script (`extras/google_calendar.gs`): sin librerías nuevas, sin Google Cloud y sin permisos que caduquen. Funciona sin internet con la copia local.
+- Guía de instalación desde cero para otros ordenadores (`INSTALACION.md`).
+- Licencia MIT.
+
+### Cambiado
+- README al día: estado del proyecto, estructura y cómo añadir una herramienta nueva.
+
 ### Corregido
 - El modelo colaba emojis en las respuestas aunque la personalidad se lo prohíbe: ahora el código los quita antes de enseñarlas y de guardarlas en el historial (deja ✓ ✗, °, € y flechas).
 
