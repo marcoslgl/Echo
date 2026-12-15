@@ -201,12 +201,12 @@ class Cerebro:
     @property
     def nombre(self) -> str:
         """Cómo se llama el usuario (o "el usuario" / "the user", según el idioma)."""
-        return self.nombre_configurado or t("el_usuario")
+        return self.nombre_configurado or t("brain.the_user")
 
     @property
     def system_prompt(self) -> str:
         """La personalidad en el idioma de ahora, con el nombre del usuario."""
-        return PERSONALIDADES[language.actual()].format(nombre=self.nombre)
+        return PERSONALIDADES[language.current()].format(nombre=self.nombre)
 
     def _mensajes_para_el_modelo(self, nota: str | None = None) -> list:
         """La personalidad + los últimos mensajes del historial (+ la nota del
@@ -238,7 +238,7 @@ class Cerebro:
         # Y que lo que sabe de memoria es anterior: lo reciente, a buscarlo.
         # La personalidad, del idioma de AHORA: si lo cambio a mitad de una
         # respuesta (herramienta cambiar_idioma), la siguiente ronda ya va en él.
-        system = f"{self.system_prompt}\n{fecha_de_hoy()}. {t('recordatorio_fecha')}"
+        system = f"{self.system_prompt}\n{fecha_de_hoy()}. {t('brain.date_reminder')}"
         mensajes = [{"role": "system", "content": system}, *recientes]
 
         # La nota va con mi último mensaje, no en la personalidad: Ollama
@@ -252,7 +252,7 @@ class Cerebro:
             mensajes[ultimo] = {
                 "role": "user",
                 "content": f"{mio}\n\n"
-                + t("nota_interna", nombre=self.nombre, nota=nota),
+                + t("brain.internal_note", name=self.nombre, note=nota),
             }
         return mensajes
 

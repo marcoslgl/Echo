@@ -5,7 +5,7 @@ respuesta el modelo ya recibe la personalidad del idioma nuevo.
 """
 
 from echo import language
-from echo.language import t
+from echo.language import language_name, t
 from echo.tools import herramienta
 
 
@@ -16,11 +16,11 @@ def cambiar_idioma(idioma_nuevo: str) -> str:
     Args:
         idioma_nuevo: "español" o "inglés" ("spanish" o "english").
     """
-    codigo = language.leer_idioma(idioma_nuevo)
+    codigo = language.parse_language(idioma_nuevo)
     if codigo is None:
-        return t("idioma_no_entiendo")
-    if codigo == language.actual():
-        return t("idioma_ya", idioma=t(f"nombre_{codigo}"))
-    language.cambiar(codigo)
+        return t("language.unknown")
+    if codigo == language.current():
+        return t("language.already", language=language_name(codigo))
+    language.change(codigo)
     # Ya en el idioma nuevo: la orden para el modelo y el nombre del idioma.
-    return t("idioma_herramienta", idioma=t(f"nombre_{codigo}"))
+    return t("language.tool_result", language=language_name(codigo))

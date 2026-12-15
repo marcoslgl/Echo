@@ -1,8 +1,8 @@
-"""Punto de entrada de Echo: el chat en la terminal.
+"""Echo's entry point: the chat in the terminal.
 
-Lo que escribo empezando por "/" es un comando (lo ejecuta el código al
-momento); lo demás va al cerebro, que responde y usa herramientas.
-Ejecutar con:  python main.py
+Whatever starts with "/" is a command (the code runs it right away); the rest
+goes to the brain, which answers and uses tools.
+Run with:  python main.py
 """
 
 import threading
@@ -15,11 +15,12 @@ from prompt_toolkit.completion import merge_completers
 from echo import documents, language, memory, server
 from echo.attachments import CompletadorArchivos, ErrorAdjunto, expandir
 from echo.brain import Cerebro
-from echo.commands import CompletadorComandos, Contexto, ejecutar_comando
+from echo.commands import CommandCompleter, Context, run_command
 from echo.config import LOGS, load_config
-from echo.console import Consola
+from echo.console import Console
 from echo.dates import ahora
 from echo.direct_commands import toca_resumen
+from echo.language import t
 from echo.notify import notificar
 from echo.tools.calendar import iniciar_sincronizacion, resumen_proximo_evento
 from echo.tools.control import apagar
@@ -27,176 +28,170 @@ from echo.tools.reminders import iniciar_avisos, resumen_pendientes
 from echo.tools.system import fecha_de_hoy
 
 
-def registrar_error(texto: str) -> None:
-    """Guarda el error completo en logs/errores.log (no se sube a git) para
-    poder ver qué pasó aunque la ventana ya no esté."""
-    archivo = LOGS / "errors.log"
-    archivo.parent.mkdir(exist_ok=True)
-    with archivo.open("a", encoding="utf-8") as f:
-        f.write(f"\n=== {ahora():%Y-%m-%d %H:%M:%S} · al escribir: {texto}\n")
+def log_error(text: str) -> None:
+    """Saves the full error in logs/errors.log (not tracked) to see what
+    happened even after the window is gone."""
+    file = LOGS / "errors.log"
+    file.parent.mkdir(exist_ok=True)
+    with file.open("a", encoding="utf-8") as f:
+        f.write(f"\n=== {ahora():%Y-%m-%d %H:%M:%S} · while typing: {text}\n")
         f.write(traceback.format_exc())
 
 
-def saludo(nombre: str) -> str:
-    """'Buenas tardes, Ana.' según la hora."""
-    hora = ahora().hour
-    if 6 <= hora < 14:
-        momento = "Buenos días"
-    elif 14 <= hora < 21:
-        momento = "Buenas tardes"
+def greeting(name: str) -> str:
+    """'Good afternoon, Ana.' depending on the time of day."""
+    hour = ahora().hour
+    if 6 <= hour < 14:
+        moment = t("main.good_morning")
+    elif 14 <= hour < 21:
+        moment = t("main.good_afternoon")
     else:
-        momento = "Buenas noches"
-    return f"{momento}, {nombre}." if nombre else f"{momento}."
+        moment = t("main.good_evening")
+    return f"{moment}, {name}." if name else f"{moment}."
 
 
 def main() -> None:
     config = load_config()
-    modelo = config["brain"]["model"]
+    model = config["brain"]["model"]
 
-    # Cómo va Ollama: "" (listo), "cargando…" o "sin Ollama". Lo cambia el
-    # hilo de preparar() y lo enseña la barra.
-    estado_modelo = {"texto": ""}
+    # How Ollama is doing: "" (ready), loading, indexing or no Ollama (a text
+    # key). The thread in prepare() changes it and the bar shows it.
+    model_state = {"key": ""}
 
-    # La barra de abajo: modelo, avisos pendientes, próximo evento y /help.
-    def barra() -> str:
-        estado = f" ({estado_modelo['texto']})" if estado_modelo["texto"] else ""
+    # The bottom bar: model, pending reminders, next event and /help.
+    def bar() -> str:
+        state = f" ({t(model_state['key'])})" if model_state["key"] else ""
         return (
-            f"{modelo}{estado}  │  ⏰ {resumen_pendientes()}  │  "
+            f"{model}{state}  │  ⏰ {resumen_pendientes()}  │  "
             f"📅 {resumen_proximo_evento()}  │  /help"
         )
 
-    # Tab completa comandos (/...) y rutas de archivos (@...).
-    completador = merge_completers([CompletadorComandos(), CompletadorArchivos()])
-    consola = Consola(config, completador=completador, barra=barra)
-    # La primera vez: elegir español o inglés (se guarda en data/language.txt).
-    if not language.elegido():
-        consola.elegir_idioma()
-    cerebro = Cerebro(
+    # Tab completes commands (/...) and file paths (@...).
+    completer = merge_completers([CommandCompleter(), CompletadorArchivos()])
+    console = Console(config, completer=completer, bar=bar)
+    # The first time: choose Spanish or English (stored in data/language.txt).
+    if not language.chosen():
+        console.choose_language()
+    brain = Cerebro(
         config,
-        al_usar_herramienta=consola.usando_herramienta,
-        confirmar=consola.confirmar,
-        mostrar=consola.contenido,
-        # Lo que recuerdo que viene al caso (y guardar si digo "recuerda que...").
-        notas=lambda texto: memory.nota(texto, cerebro.nombre, consola.confirmar),
+        al_usar_herramienta=console.using_tool,
+        confirmar=console.confirm,
+        mostrar=console.show_text,
+        # What Echo remembers that is relevant (and saving "recuerda que...").
+        notas=lambda text: memory.nota(text, brain.nombre, console.confirm),
     )
-    contexto = Contexto(consola, cerebro, config)
+    context = Context(console, brain, config)
 
-    def avisar(texto: str) -> None:
-        """Un recordatorio que salta: en la consola, con sonido y con una
-        notificación de Windows (por si la ventana está minimizada)."""
-        consola.aviso(texto)
-        notificar("Echo", texto)
+    def alert(text: str) -> None:
+        """A reminder going off: in the console, with a sound and a Windows
+        notification (in case the window is minimized)."""
+        console.alert(text)
+        notificar("Echo", text)
 
-    # Hilo en segundo plano que avisa de recordatorios y temporizadores.
-    # Va antes de la bienvenida para que la barra ya sepa cuántos hay.
-    iniciar_avisos(avisar)
-    # Si la agenda está conectada con Google Calendar: ponerla al día ahora y
-    # cada pocos minutos, en segundo plano (sin internet, sigue con la copia local).
+    # Background thread for reminders and timers. Started before the welcome
+    # so the bar already knows how many there are.
+    iniciar_avisos(alert)
+    # If the calendar is connected to Google Calendar: sync it now and every few
+    # minutes, in the background (without internet, the local copy is used).
     iniciar_sincronizacion()
 
-    nombre = config.get("user", {}).get("name", "")
-    consola.bienvenida(
-        modelo, saludo(nombre), f"{fecha_de_hoy()} · {resumen_pendientes()}"
-    )
+    name = config.get("user", {}).get("name", "")
+    console.welcome(model, greeting(name), f"{fecha_de_hoy()} · {resumen_pendientes()}")
 
-    # Si Ollama está cerrado, lo abrimos (y al salir lo cerramos). Si ya
-    # estaba abierto, ollama_propio se queda en None y no lo tocamos.
+    # If Ollama is closed, open it (and close it on exit). If it was already
+    # open, own_ollama stays None and it's left alone.
     host = config["brain"]["host"]
-    ollama_propio = None
+    own_ollama = None
     if not server.abierto(host):
-        ollama_propio = server.abrir(host)
-        if ollama_propio:
-            consola.info("Ollama estaba cerrado: lo abro yo y lo cerraré al salir.")
+        own_ollama = server.abrir(host)
+        if own_ollama:
+            console.info(t("main.ollama_opened"))
         else:
-            consola.error("Ollama está cerrado y no he podido abrirlo. Ábrelo tú.")
+            console.error(t("main.ollama_cant_open"))
 
-    def preparar() -> None:
-        """En segundo plano, para poder escribir mientras: esperar a que
-        Ollama arranque (si lo hemos abierto), cargar el modelo en la gráfica
-        y poner al día el índice de mis documentos (solo lo nuevo o cambiado)."""
-        estado_modelo["texto"] = "cargando…"
-        if ollama_propio and not server.esperar(host, ollama_propio):
-            estado_modelo["texto"] = "sin Ollama"
-            consola.error("Ollama no ha arrancado. Mira logs/ollama.log.")
+    def prepare() -> None:
+        """In the background, so the user can type meanwhile: wait for Ollama
+        to start (if Echo opened it), load the model on the graphics card and
+        update the documents index (only what's new or changed)."""
+        model_state["key"] = "main.loading"
+        if own_ollama and not server.esperar(host, own_ollama):
+            model_state["key"] = "main.no_ollama"
+            console.error(t("main.ollama_didnt_start"))
             return
         try:
-            cerebro.precargar()
-        except Exception:  # noqa: BLE001 (si falla, se verá al preguntar; no tumba Echo)
-            estado_modelo["texto"] = "sin Ollama"
+            brain.precargar()
+        except Exception:  # noqa: BLE001 (if it fails, it shows when asking; it doesn't bring Echo down)
+            model_state["key"] = "main.no_ollama"
             return
-        estado_modelo["texto"] = "indexando…"
-        # Si falla, no pasa nada: se vuelve a intentar antes de cada búsqueda.
+        model_state["key"] = "main.indexing"
+        # If it fails, no problem: it's tried again before every search.
         with suppress(Exception):
             documents.sincronizar()
-        estado_modelo["texto"] = ""
+        model_state["key"] = ""
 
-    # daemon: si cierro Echo a mitad de la carga, el hilo no lo retiene.
-    threading.Thread(target=preparar, daemon=True).start()
+    # daemon: closing Echo halfway through loading isn't held up by the thread.
+    threading.Thread(target=prepare, daemon=True).start()
 
-    # Por la mañana, la primera vez del día: el resumen del día (/morning).
+    # In the morning, the first time of the day: the daily summary (/morning).
     if toca_resumen(config):
-        ejecutar_comando("/morning", contexto)
+        run_command("/morning", context)
 
     try:
-        conversar(consola, cerebro, contexto)
+        chat(console, brain, context)
     finally:
-        # Liberar la tarjeta gráfica al momento, sin esperar los 5 minutos de
-        # Ollama, y cerrar Ollama si lo abrimos nosotros.
-        cerebro.descargar()
-        server.cerrar(ollama_propio)
-    consola.info("Hasta luego.")
+        # Free the graphics card right away, without waiting Ollama's 5 minutes,
+        # and close Ollama if Echo opened it.
+        brain.descargar()
+        server.cerrar(own_ollama)
+    console.info(t("main.goodbye"))
 
 
-def conversar(consola: Consola, cerebro: Cerebro, contexto: Contexto) -> None:
-    """El bucle del chat: leer lo que escribo y responder, hasta salir."""
+def chat(console: Console, brain: Cerebro, context: Context) -> None:
+    """The chat loop: read what the user types and answer, until exiting."""
     while True:
         try:
-            texto = consola.leer()
+            text = console.read()
         except (KeyboardInterrupt, EOFError):
-            break  # Ctrl+C con la línea vacía o Ctrl+D: salir
+            break  # Ctrl+C on an empty line or Ctrl+D: exit
 
-        if not texto:
+        if not text:
             continue
 
         try:
-            if texto.startswith("/") or texto.lower() in ("salir", "exit"):
-                orden = texto if texto.startswith("/") else "/exit"
-                if ejecutar_comando(orden, contexto):
+            if text.startswith("/") or text.lower() in ("salir", "exit"):
+                order = text if text.startswith("/") else "/exit"
+                if run_command(order, context):
                     break
                 continue
 
-            # Archivos adjuntos con @: se leen y se pegan al mensaje.
+            # Files attached with @: they are read and pasted into the message.
             try:
-                mensaje, adjuntos = expandir(texto)
+                message, attachments = expandir(text)
             except ErrorAdjunto as error:
-                consola.error(str(error))
-                consola.info(
-                    "No he enviado el mensaje. Corrige el @ y vuelve a probar."
-                )
+                console.error(str(error))
+                console.info(t("main.attachment_not_sent"))
                 continue
-            for adjunto in adjuntos:
-                consola.info(f"📎 {adjunto}")
+            for attachment in attachments:
+                console.info(f"📎 {attachment}")
 
-            # La respuesta llega a trozos; la juntamos y se muestra entera
-            # en un panel, ya con formato (markdown, tablas...).
-            with consola.pensando():
-                respuesta = "".join(cerebro.pensar(mensaje))
-            consola.respuesta(respuesta)
+            # The answer arrives in pieces; it's joined and shown whole in a
+            # panel, already formatted (markdown, tables...).
+            with console.thinking():
+                answer = "".join(brain.pensar(message))
+            console.answer(answer)
         except ConnectionError:
-            consola.error(
-                "No puedo hablar con Ollama. ¿Está abierto? Mira el icono junto al reloj."
-            )
+            console.error(t("main.ollama_unreachable"))
         except ResponseError as error:
-            consola.error(f"Ollama ha devuelto un error: {error.error}")
+            console.error(t("main.ollama_error", error=error.error))
         except KeyboardInterrupt:
-            consola.info("Respuesta interrumpida.")
-        except Exception as error:  # noqa: BLE001 (a propósito: un fallo no debe cerrar Echo)
-            # Cualquier otro fallo: avisamos, guardamos el detalle y seguimos.
-            registrar_error(texto)
-            consola.error(f"Algo ha fallado: {error}")
-            consola.info("Echo sigue funcionando. El detalle está en logs/errores.log.")
+            console.info(t("main.interrupted"))
+        except Exception as error:  # noqa: BLE001 (on purpose: a failure must not close Echo)
+            # Any other failure: say so, save the details and carry on.
+            log_error(text)
+            console.error(t("main.failed", error=error))
+            console.info(t("main.still_running"))
 
-        # "Apágate" confirmado: salir después de despedirse.
+        # "Apágate" confirmed: exit after saying goodbye.
         if apagar.is_set():
             break
 
@@ -204,12 +199,10 @@ def conversar(consola: Consola, cerebro: Cerebro, contexto: Contexto) -> None:
 if __name__ == "__main__":
     try:
         main()
-    except Exception:  # noqa: BLE001 (a propósito: que la ventana no se cierre sin explicar nada)
-        # Fallo grave (por ejemplo al arrancar): lo mostramos y esperamos,
-        # porque si Echo se abrió con el acceso directo, la ventana se cerraría
-        # al momento y no se vería el error.
-        registrar_error("(al arrancar o fuera del chat)")
+    except Exception:  # noqa: BLE001 (on purpose: the window must not close without explaining)
+        # Serious failure (e.g. when starting): show it and wait, because if
+        # Echo was opened from the shortcut the window would close at once and
+        # the error would never be seen.
+        log_error("(at startup or outside the chat)")
         traceback.print_exc()
-        input(
-            "\nEcho se ha cerrado por un error (guardado en logs/errores.log). Pulsa Intro."
-        )
+        input("\n" + t("main.crashed"))

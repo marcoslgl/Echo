@@ -1,79 +1,87 @@
-"""Idioma de Echo: español o inglés.
+"""Echo's language: Spanish or English.
 
-- Se elige al abrir Echo por primera vez y se guarda en data/idioma.txt (no se
-  sube a git). Se cambia con /language o diciéndoselo ("cambia el idioma a inglés").
-- t("clave") devuelve el texto de la interfaz en el idioma elegido. Los textos
-  están en echo/textos/es.py y echo/textos/en.py, con las mismas claves.
-- El cambio vale al momento: quien lo necesite (el cerebro, la consola...)
-  pregunta actual() cada vez, en vez de guardárselo al arrancar.
+- Chosen the first time Echo starts and stored in data/language.txt (not
+  tracked). Changed with /language or by asking ("switch to English").
+- t("key") returns a user-facing text in the current language. The texts live
+  in echo/texts/es.py and echo/texts/en.py, with the same keys.
+- A change applies at once: whoever needs the language (the brain, the
+  console...) asks current() every time instead of keeping it from startup.
 """
 
 from echo.config import DATA
 from echo.dates import sin_tildes
 from echo.texts import en, es
 
-ARCHIVO = DATA / "language.txt"
-POR_DEFECTO = "es"
+FILE = DATA / "language.txt"
+DEFAULT = "es"
 
-# Código -> nombre del idioma escrito en ese idioma (para elegirlo).
-IDIOMAS = {"es": "Español", "en": "English"}
-TEXTOS = {"es": es.TEXTOS, "en": en.TEXTOS}
+# Code -> the language's name written in that language (to choose it).
+LANGUAGES = {"es": "Español", "en": "English"}
+TEXTS = {"es": es.TEXTS, "en": en.TEXTS}
 
-# Formas de decir cada idioma, en los dos idiomas (ya sin tildes ni mayúsculas).
-# Los códigos ("es", "en") y los números del menú solo valen si son todo lo que
-# se ha escrito: "es" y "en" también son palabras ("habla en español").
-_NOMBRES = {
-    "es": ("español", "espanol", "castellano", "spanish"),  # sin_tildes no quita la ñ
+# Ways of saying each language, in both languages (no accents, lowercase).
+# The codes ("es", "en") and the menu numbers only count when they are the whole
+# answer: "es" and "en" are also Spanish words ("habla en español").
+_NAMES = {
+    "es": ("español", "espanol", "castellano", "spanish"),  # sin_tildes keeps the ñ
     "en": ("ingles", "english"),
 }
-_SOLOS = {"es": "es", "1": "es", "en": "en", "2": "en"}
+_ALONE = {"es": "es", "1": "es", "en": "en", "2": "en"}
 
-_actual: str | None = None  # se lee del archivo la primera vez que hace falta
-
-
-def elegido() -> bool:
-    """¿Se ha elegido ya el idioma alguna vez? (Si no, se pregunta al abrir.)"""
-    return ARCHIVO.exists()
+_current: str | None = None  # read from the file the first time it's needed
 
 
-def actual() -> str:
-    """Código del idioma de ahora: "es" o "en"."""
-    global _actual
-    if _actual is None:
-        guardado = (
-            ARCHIVO.read_text(encoding="utf-8").strip() if ARCHIVO.exists() else ""
-        )
-        _actual = guardado if guardado in IDIOMAS else POR_DEFECTO
-    return _actual
+def chosen() -> bool:
+    """Has the language ever been chosen? (If not, Echo asks on startup.)"""
+    return FILE.exists()
 
 
-def cambiar(codigo: str) -> None:
-    """Cambia el idioma y lo guarda para las próximas veces."""
-    global _actual
-    if codigo not in IDIOMAS:
-        raise ValueError(f"Idioma desconocido: {codigo}")
-    ARCHIVO.parent.mkdir(exist_ok=True)
-    ARCHIVO.write_text(codigo, encoding="utf-8")
-    _actual = codigo
+def current() -> str:
+    """The current language code: "es" or "en"."""
+    global _current
+    if _current is None:
+        saved = FILE.read_text(encoding="utf-8").strip() if FILE.exists() else ""
+        _current = saved if saved in LANGUAGES else DEFAULT
+    return _current
 
 
-def leer_idioma(texto: str) -> str | None:
-    """ "inglés", "English", "en", "2"... -> "en". None si no lo entiende."""
-    limpio = sin_tildes((texto or "").strip().lower()).strip(" .")
-    if limpio in _SOLOS:
-        return _SOLOS[limpio]
-    palabras = limpio.replace(".", " ").replace(",", " ").split()
-    for codigo, nombres in _NOMBRES.items():
-        if any(p in nombres for p in palabras):
-            return codigo
+def change(code: str) -> None:
+    """Changes the language and stores it for next time."""
+    global _current
+    if code not in LANGUAGES:
+        raise ValueError(f"Unknown language: {code}")
+    FILE.parent.mkdir(exist_ok=True)
+    FILE.write_text(code, encoding="utf-8")
+    _current = code
+
+
+def parse_language(text: str) -> str | None:
+    """ "inglés", "English", "en", "2"... -> "en". None if not understood."""
+    clean = sin_tildes((text or "").strip().lower()).strip(" .")
+    if clean in _ALONE:
+        return _ALONE[clean]
+    words = clean.replace(".", " ").replace(",", " ").split()
+    for code, names in _NAMES.items():
+        if any(w in names for w in words):
+            return code
     return None
 
 
-def t(clave: str, **datos) -> str:
-    """Texto de la interfaz en el idioma de ahora, con sus huecos rellenos.
+def has(key: str) -> bool:
+    """Is there a text with this key (in Spanish, the reference language)?"""
+    return key in TEXTS[DEFAULT]
 
-    t("idioma_cambiado", idioma="English") -> "Language changed to English."
-    Si a un idioma le falta una clave, se usa la del español (nunca se rompe).
+
+def t(key: str, **values) -> str:
+    """A user-facing text in the current language, with its blanks filled in.
+
+    t("language.changed", language="English") -> "Language changed to English."
+    If a language lacks a key, the Spanish one is used (it never breaks).
     """
-    texto = TEXTOS[actual()].get(clave) or TEXTOS[POR_DEFECTO][clave]
-    return texto.format(**datos) if datos else texto
+    text = TEXTS[current()].get(key) or TEXTS[DEFAULT][key]
+    return text.format(**values) if values else text
+
+
+def language_name(code: str | None = None) -> str:
+    """The name of a language (the current one by default), in the current one."""
+    return t(f"language.name_{code or current()}")

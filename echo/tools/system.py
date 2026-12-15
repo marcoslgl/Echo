@@ -24,7 +24,7 @@ def fecha_de_hoy() -> str:
     No es una herramienta: la usan obtener_fecha_hora y el system prompt del cerebro.
     """
     hoy = datetime.now().astimezone()  # hora local, con zona horaria
-    if language.actual() == "en":
+    if language.current() == "en":
         return f"Today is {DAYS[hoy.weekday()]}, {hoy.day} {MONTHS[hoy.month - 1]} {hoy.year}"
     return f"Hoy es {DIAS[hoy.weekday()]}, {hoy.day} de {MESES[hoy.month - 1]} de {hoy.year}"
 

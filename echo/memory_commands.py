@@ -8,24 +8,24 @@ from rich.box import ROUNDED
 from rich.table import Table
 
 from echo import memory
-from echo.commands import Contexto, comando
+from echo.commands import Context, command
 
 
-@comando("/memory", "Lo que Echo recuerda de ti entre conversaciones")
-def _memory(ctx: Contexto, _argumento: str) -> None:
+@command("/memory")
+def _memory(ctx: Context, _argumento: str) -> None:
     recuerdos = memory.todos()
     if not recuerdos:
-        ctx.consola.info(
+        ctx.console.info(
             "Todavía no recuerdo nada de ti. Dime «recuerda que...» y lo guardo."
         )
         return
-    tabla = Table(box=ROUNDED, border_style="tenue", header_style="titulo")
-    tabla.add_column("Recuerdo", style="texto")
-    tabla.add_column("Desde", style="tenue", no_wrap=True)
+    tabla = Table(box=ROUNDED, border_style="muted", header_style="title")
+    tabla.add_column("Recuerdo", style="text")
+    tabla.add_column("Desde", style="muted", no_wrap=True)
     for r in recuerdos:
         tabla.add_row(r.texto, f"{r.fecha:%d/%m/%Y}")
-    ctx.consola.mostrar(tabla)
-    ctx.consola.info(
+    ctx.console.show(tabla)
+    ctx.console.info(
         f"{len(recuerdos)} {'recuerdo' if len(recuerdos) == 1 else 'recuerdos'}. "
         "Para quitar uno: «olvida lo de...» (te pregunto antes)."
     )

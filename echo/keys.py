@@ -1,16 +1,16 @@
-"""Atajos para editar lo que escribo, como en cualquier programa de Windows.
+"""Shortcuts for editing what the user types, like in any Windows program.
 
-prompt_toolkit trae atajos al estilo de Emacs (Ctrl+A = principio de línea,
-Ctrl+Z = escribir un carácter raro...). Aquí se cambian por los de siempre:
+prompt_toolkit comes with Emacs-style shortcuts (Ctrl+A = start of line,
+Ctrl+Z = type an odd character...). Here they become the usual ones:
 
-- →            acepta la sugerencia en gris palabra a palabra
-- Ctrl+→       acepta la sugerencia entera (sin sugerencia: salta a la
-               siguiente palabra). Ctrl+← salta a la palabra anterior.
-- Ctrl+Retroceso / Ctrl+Supr   borran una palabra hacia atrás / delante
-- Shift+flechas (y Ctrl+Shift+flechas) seleccionan: eso ya lo trae prompt_toolkit
-- Ctrl+A selecciona todo; Ctrl+C / Ctrl+X / Ctrl+V copian, cortan y pegan
-  con el portapapeles de Windows
-- Ctrl+Z deshace y Ctrl+Y rehace
+- →            accepts the grey suggestion word by word
+- Ctrl+→       accepts the whole suggestion (without one: jumps to the next
+               word). Ctrl+← jumps to the previous word.
+- Ctrl+Backspace / Ctrl+Delete   delete a word backwards / forwards
+- Shift+arrows (and Ctrl+Shift+arrows) select: prompt_toolkit already does it
+- Ctrl+A selects everything; Ctrl+C / Ctrl+X / Ctrl+V copy, cut and paste
+  with the Windows clipboard
+- Ctrl+Z undoes and Ctrl+Y redoes
 """
 
 import re
@@ -24,8 +24,8 @@ from echo.tools import clipboard
 
 
 @Condition
-def _hay_sugerencia() -> bool:
-    """¿Hay una sugerencia en gris y estoy al final de la línea?"""
+def _has_suggestion() -> bool:
+    """Is there a grey suggestion, with the cursor at the end of the line?"""
     buffer = get_app().current_buffer
     return bool(
         buffer.suggestion
@@ -34,137 +34,136 @@ def _hay_sugerencia() -> bool:
     )
 
 
-def _es_ctrl_retroceso(evento) -> bool:
-    """¿Ha sido Ctrl+Retroceso o solo Retroceso?
+def _is_ctrl_backspace(event) -> bool:
+    """Was it Ctrl+Backspace or just Backspace?
 
-    Las dos llegan como la misma tecla ("c-h") y solo cambia el carácter:
-    \\x7f o \\x08. Pero cuál es cuál depende de cómo lee el teclado prompt_toolkit:
-    en Windows Terminal (modo VT100) Retroceso = \\x7f y Ctrl+Retroceso = \\x08;
-    en la consola clásica, al revés.
+    Both arrive as the same key ("c-h") and only the character changes: \\x7f
+    or \\x08. Which is which depends on how prompt_toolkit reads the keyboard:
+    in Windows Terminal (VT100 mode) Backspace = \\x7f and Ctrl+Backspace =
+    \\x08; in the classic console, the other way round.
     """
-    caracter = evento.key_sequence[0].data
-    lector = getattr(evento.app.input, "console_input_reader", None)
-    consola_clasica = type(lector).__name__ == "ConsoleInputReader"
-    return caracter == ("\x7f" if consola_clasica else "\x08")
+    char = event.key_sequence[0].data
+    reader = getattr(event.app.input, "console_input_reader", None)
+    classic_console = type(reader).__name__ == "ConsoleInputReader"
+    return char == ("\x7f" if classic_console else "\x08")
 
 
-def teclas_de_edicion() -> KeyBindings:
-    teclas = KeyBindings()
+def editing_keys() -> KeyBindings:
+    keys = KeyBindings()
 
-    # ------------------------------------------------ la sugerencia en gris
+    # ------------------------------------------------ the grey suggestion
 
-    @teclas.add("right", filter=_hay_sugerencia)
-    def _(evento):
-        # Solo la siguiente palabra, con el espacio que lleva delante (la
-        # sugerencia de "abre" es " spotify y pon música") o la "/" de detrás.
-        buffer = evento.current_buffer
-        palabra = re.match(r"\s*[^\s/]*/?", buffer.suggestion.text).group()
-        buffer.insert_text(palabra or buffer.suggestion.text)
+    @keys.add("right", filter=_has_suggestion)
+    def _(event):
+        # Only the next word, with the space before it (the suggestion for
+        # "abre" is " spotify y pon música") or the "/" after it.
+        buffer = event.current_buffer
+        word = re.match(r"\s*[^\s/]*/?", buffer.suggestion.text).group()
+        buffer.insert_text(word or buffer.suggestion.text)
 
-    @teclas.add("c-right", filter=_hay_sugerencia)
-    def _(evento):
-        buffer = evento.current_buffer
+    @keys.add("c-right", filter=_has_suggestion)
+    def _(event):
+        buffer = event.current_buffer
         buffer.insert_text(buffer.suggestion.text)
 
-    # ------------------------------------------------ moverse y borrar por palabras
+    # ------------------------------------------------ moving and deleting by words
 
-    @teclas.add("c-right", filter=~_hay_sugerencia)
-    def _(evento):
-        # Como en Windows: al principio de la siguiente palabra (prompt_toolkit
-        # iba al final de la palabra actual).
-        buffer = evento.current_buffer
+    @keys.add("c-right", filter=~_has_suggestion)
+    def _(event):
+        # Like in Windows: to the start of the next word (prompt_toolkit went to
+        # the end of the current one).
+        buffer = event.current_buffer
         buffer.exit_selection()
-        salto = buffer.document.find_next_word_beginning()
-        buffer.cursor_position += salto or len(buffer.document.text_after_cursor)
+        jump = buffer.document.find_next_word_beginning()
+        buffer.cursor_position += jump or len(buffer.document.text_after_cursor)
 
-    @teclas.add("c-left")
-    def _(evento):
-        buffer = evento.current_buffer
+    @keys.add("c-left")
+    def _(event):
+        buffer = event.current_buffer
         buffer.exit_selection()
         buffer.cursor_position += buffer.document.find_previous_word_beginning() or 0
 
-    @teclas.add("c-h")  # Retroceso y Ctrl+Retroceso (ver _es_ctrl_retroceso)
-    def _(evento):
-        buffer = evento.current_buffer
-        if buffer.selection_state:  # con algo seleccionado: se borra eso
+    @keys.add("c-h")  # Backspace and Ctrl+Backspace (see _is_ctrl_backspace)
+    def _(event):
+        buffer = event.current_buffer
+        if buffer.selection_state:  # with something selected: delete that
             buffer.cut_selection()
-        elif _es_ctrl_retroceso(evento):
-            inicio = buffer.document.find_previous_word_beginning() or 0
-            buffer.delete_before_cursor(-inicio)
+        elif _is_ctrl_backspace(event):
+            start = buffer.document.find_previous_word_beginning() or 0
+            buffer.delete_before_cursor(-start)
         else:
             buffer.delete_before_cursor(1)
 
-    @teclas.add("c-w")  # la terminal de VS Code manda Ctrl+W con Ctrl+Retroceso
-    def _(evento):
-        buffer = evento.current_buffer
-        inicio = buffer.document.find_previous_word_beginning() or 0
-        buffer.delete_before_cursor(-inicio)
+    @keys.add("c-w")  # VS Code's terminal sends Ctrl+W for Ctrl+Backspace
+    def _(event):
+        buffer = event.current_buffer
+        start = buffer.document.find_previous_word_beginning() or 0
+        buffer.delete_before_cursor(-start)
 
-    @teclas.add("c-delete")
-    def _(evento):
-        buffer = evento.current_buffer
+    @keys.add("c-delete")
+    def _(event):
+        buffer = event.current_buffer
         if buffer.selection_state:
             buffer.cut_selection()
             return
-        fin = buffer.document.find_next_word_beginning() or len(
+        end = buffer.document.find_next_word_beginning() or len(
             buffer.document.text_after_cursor
         )
-        buffer.delete(fin)
+        buffer.delete(end)
 
-    # ------------------------------------------------ seleccionar, copiar y pegar
+    # ------------------------------------------------ select, copy and paste
 
-    @teclas.add("c-a")
-    def _(evento):
-        buffer = evento.current_buffer
+    @keys.add("c-a")
+    def _(event):
+        buffer = event.current_buffer
         buffer.cursor_position = 0
         buffer.start_selection(SelectionType.CHARACTERS)
-        buffer.selection_state.enter_shift_mode()  # escribir sustituye lo marcado
+        buffer.selection_state.enter_shift_mode()  # typing replaces the selection
         buffer.cursor_position = len(buffer.text)
 
-    # Ctrl+C sin selección sigue siendo "cortar la respuesta / borrar la línea"
-    # (está en consola.py); con algo seleccionado, copia.
-    @teclas.add("c-c", filter=has_selection)
-    def _(evento):
-        buffer = evento.current_buffer
-        _copiar(buffer.copy_selection().text)
+    # Ctrl+C without a selection is still "stop the answer / clear the line"
+    # (in console.py); with something selected, it copies.
+    @keys.add("c-c", filter=has_selection)
+    def _(event):
+        buffer = event.current_buffer
+        _copy(buffer.copy_selection().text)
         buffer.exit_selection()
 
-    @teclas.add("c-x", filter=has_selection, eager=True)
-    def _(evento):
-        _copiar(evento.current_buffer.cut_selection().text)
+    @keys.add("c-x", filter=has_selection, eager=True)
+    def _(event):
+        _copy(event.current_buffer.cut_selection().text)
 
-    @teclas.add(
-        "c-v"
-    )  # en Windows Terminal pega la propia terminal; esto es por si acaso
-    def _(evento):
-        buffer = evento.current_buffer
+    # In Windows Terminal the terminal itself pastes; this is just in case.
+    @keys.add("c-v")
+    def _(event):
+        buffer = event.current_buffer
         if buffer.selection_state:
             buffer.cut_selection()
         try:
-            texto = clipboard.leer()
+            text = clipboard.leer()
         except clipboard.ErrorPortapapeles:
             return
-        # Una sola línea: Intro enviaría el mensaje.
-        buffer.insert_text(" ".join(texto.split("\n")).replace("\r", ""))
+        # A single line: Enter would send the message.
+        buffer.insert_text(" ".join(text.split("\n")).replace("\r", ""))
 
-    # ------------------------------------------------ deshacer
+    # ------------------------------------------------ undo
 
-    # save_before=False: por defecto, antes de cada atajo prompt_toolkit guarda
-    # un punto de deshacer, y eso vacía la lista de "rehacer".
-    @teclas.add("c-z", save_before=lambda _evento: False)
-    def _(evento):
-        evento.current_buffer.undo()
+    # save_before=False: by default prompt_toolkit saves an undo point before
+    # every shortcut, and that empties the "redo" list.
+    @keys.add("c-z", save_before=lambda _event: False)
+    def _(event):
+        event.current_buffer.undo()
 
-    @teclas.add("c-y", save_before=lambda _evento: False)
-    def _(evento):
-        evento.current_buffer.redo()
+    @keys.add("c-y", save_before=lambda _event: False)
+    def _(event):
+        event.current_buffer.redo()
 
-    return teclas
+    return keys
 
 
-def _copiar(texto: str) -> None:
-    if texto:
+def _copy(text: str) -> None:
+    if text:
         try:
-            clipboard.copiar(texto)
+            clipboard.copiar(text)
         except clipboard.ErrorPortapapeles:
-            pass  # si otro programa lo tiene bloqueado, no pasa nada grave
+            pass  # if another program has it locked, nothing serious happens

@@ -1,11 +1,13 @@
-"""Comandos propios de Echo: lo que escribo empezando por "/".
+"""Echo's own commands: whatever the user types starting with "/".
 
-A diferencia de las herramientas, los comandos NO pasan por el modelo: los
-ejecuta el código directamente, así que son instantáneos y siempre exactos.
+Unlike tools, commands do NOT go through the model: the code runs them
+directly, so they are instant and always exact.
 
-Cómo añadir un comando: una función con el decorador @comando, que recibe el
-Contexto (consola, cerebro y configuración) y el texto que va detrás del
-comando ("/theme green" -> "green"). Si devuelve True, Echo se cierra.
+How to add a command: a function with the @command decorator, which receives
+the Context (console, brain and settings) and the text after the command
+("/theme green" -> "green"). If it returns True, Echo closes.
+Its description goes in echo/texts/ as "command.<name>" (and, if it takes an
+argument, how to write it as "command.<name>.usage"), in every language.
 """
 
 import difflib
@@ -14,56 +16,66 @@ from dataclasses import dataclass, field
 
 from prompt_toolkit.completion import Completer, Completion
 from rich.box import ROUNDED
+from rich.markup import escape
 from rich.table import Table
 
 from echo import language
-from echo.console import ATAJOS, TEMAS
+from echo.console import THEMES, shortcuts
 from echo.dates import sin_tildes
-from echo.language import t
+from echo.language import language_name, t
 
 
 @dataclass
-class Contexto:
-    """Lo que necesitan los comandos para trabajar."""
+class Context:
+    """What the commands need to work."""
 
-    consola: object  # echo.console.Consola
-    cerebro: object  # echo.brain.Cerebro
+    console: object  # echo.console.Console
+    brain: object  # echo.brain.Cerebro
     config: dict
-    # La conversación guardada que tengo abierta (/save, /load), si hay alguna,
-    # y cuántos mensajes tenía al guardarla: si hay más, hay algo sin guardar.
-    conversacion: str | None = None
-    titulo: str = ""
-    guardados: int = 0
+    # The saved conversation that is open (/save, /load), if any, and how many
+    # messages it had when saved: if there are more, something is unsaved.
+    conversation: str | None = None
+    title: str = ""
+    saved: int = 0
 
 
 @dataclass
-class Comando:
-    nombre: str  # con la barra: "/help"
-    descripcion: str
-    funcion: Callable[[Contexto, str], bool | None]
-    uso: str = ""  # cómo se escribe el argumento, p. ej. "[nombre]"
-    # Para autocompletar el argumento: una lista, o una función que la devuelve
-    # (por ejemplo los títulos de mis notas, que cambian).
-    opciones: list[str] | Callable[[], list[str]] = field(default_factory=list)
+class Command:
+    name: str  # with the slash: "/help"
+    function: Callable[[Context, str], bool | None]
+    # To autocomplete the argument: a list, or a function that returns it
+    # (e.g. the titles of the notes, which change).
+    options: list[str] | Callable[[], list[str]] = field(default_factory=list)
+
+    @property
+    def description(self) -> str:
+        """In the current language (it can change while Echo is open)."""
+        return t(f"command.{self.name[1:]}")
+
+    @property
+    def usage(self) -> str:
+        """How to write the argument, e.g. "[name]" ("" if it takes none)."""
+        key = f"command.{self.name[1:]}.usage"
+        return t(key) if language.has(key) else ""
 
 
-# Todos los comandos registrados: "/help" -> Comando
-COMANDOS: dict[str, Comando] = {}
+# Every registered command: "/help" -> Command
+COMMANDS: dict[str, Command] = {}
 
 
-def comando(nombre: str, descripcion: str, uso: str = "", opciones=None):
-    """Decorador que registra una función como comando de Echo."""
+def command(name: str, options=None):
+    """Decorator that registers a function as an Echo command."""
 
-    def registrar(funcion):
-        COMANDOS[nombre] = Comando(nombre, descripcion, funcion, uso, opciones or [])
-        return funcion
+    def register(function):
+        COMMANDS[name] = Command(name, function, options or [])
+        return function
 
-    return registrar
+    return register
 
 
-# Los comandos se llamaban en español hasta la v0.3.0. Si escribo uno antiguo
-# (por ejemplo desde el historial con ↑), Echo me dice el nombre nuevo.
-NOMBRES_ANTIGUOS = {
+# Commands had Spanish names up to v0.3.0. If the user types an old one (e.g.
+# from the history with ↑), Echo tells them the new name.
+OLD_NAMES = {
     "/ayuda": "/help",
     "/olvidar": "/forget",
     "/limpiar": "/clear",
@@ -77,195 +89,185 @@ NOMBRES_ANTIGUOS = {
     "/tiempo": "/weather",
 }
 
+# Other names that work the same, without a notice (for Spanish speakers).
+ALIASES = {"/idioma": "/language"}
 
-# Otros nombres que valen igual, sin aviso (para quien lo busque en español).
-ALIAS = {"/idioma": "/language"}
 
-
-def ejecutar_comando(texto: str, contexto: Contexto) -> bool:
-    """Ejecuta "/comando argumentos". Devuelve True si hay que cerrar Echo."""
-    nombre, _, argumento = texto.strip().partition(" ")
-    nombre = ALIAS.get(nombre.lower(), nombre.lower())
-    if nombre in NOMBRES_ANTIGUOS:
-        # Un comando de cuando estaban en español: avisamos y lo ejecutamos igual.
-        nuevo = NOMBRES_ANTIGUOS[nombre]
-        contexto.consola.info(f"{nombre} ahora se llama [acento]{nuevo}[/].")
-        nombre = nuevo
-    cmd = COMANDOS.get(nombre)
+def run_command(text: str, context: Context) -> bool:
+    """Runs "/command arguments". Returns True if Echo has to close."""
+    name, _, argument = text.strip().partition(" ")
+    name = ALIASES.get(name.lower(), name.lower())
+    if name in OLD_NAMES:
+        # A command from when they were in Spanish: say so and run it anyway.
+        new = OLD_NAMES[name]
+        context.console.info(t("command.renamed", old=name, new=new))
+        name = new
+    cmd = COMMANDS.get(name)
     if cmd is None:
-        # ¿Lo ha dejado a medias ("/cal")? Todos los que empiezan así. Si no,
-        # ¿se ha equivocado al escribirlo? El más parecido.
-        parecidos = [c for c in COMANDOS if c.startswith(nombre)] or (
-            difflib.get_close_matches(nombre, COMANDOS, n=1)
+        # Left halfway ("/cal")? Every command starting like that. If not, a
+        # typo? The closest one.
+        similar = [c for c in COMMANDS if c.startswith(name)] or (
+            difflib.get_close_matches(name, COMMANDS, n=1)
         )
-        opciones = " o ".join(f"[acento]{c}[/]" for c in parecidos)
-        pista = f" ¿Querías decir {opciones}?" if parecidos else ""
-        contexto.consola.error(f"No conozco el comando {nombre}.")
-        if pista:
-            contexto.consola.info(pista.strip())
-        contexto.consola.info("Escribe /help para ver todos.")
+        context.console.error(t("command.unknown", name=name))
+        if similar:
+            options = t("command.or").join(f"[accent]{c}[/]" for c in similar)
+            context.console.info(t("command.did_you_mean", options=options))
+        context.console.info(t("command.see_help"))
         return False
-    return bool(cmd.funcion(contexto, argumento.strip()))
+    return bool(cmd.function(context, argument.strip()))
 
 
-class CompletadorComandos(Completer):
-    """Autocompletado con Tab: nombres de comandos y, después, sus opciones."""
+class CommandCompleter(Completer):
+    """Tab autocompletion: command names and, after them, their options."""
 
-    def get_completions(self, documento, _evento):
-        texto = documento.text_before_cursor
-        if not texto.startswith("/"):
-            return  # texto normal para el modelo: nada que completar
-        if " " not in texto:
-            # Completar el nombre del comando, con su descripción al lado.
-            for cmd in COMANDOS.values():
-                if cmd.nombre.startswith(texto.lower()):
+    def get_completions(self, document, _event):
+        text = document.text_before_cursor
+        if not text.startswith("/"):
+            return  # normal text for the model: nothing to complete
+        if " " not in text:
+            # Complete the command name, with its description next to it.
+            for cmd in COMMANDS.values():
+                if cmd.name.startswith(text.lower()):
                     yield Completion(
-                        cmd.nombre,
-                        start_position=-len(texto),
-                        display_meta=cmd.descripcion,
+                        cmd.name,
+                        start_position=-len(text),
+                        display_meta=cmd.description,
                     )
             return
-        # Completar el argumento ("/theme v" -> "violet").
-        nombre, _, argumento = texto.partition(" ")
-        cmd = COMANDOS.get(nombre.lower())
+        # Complete the argument ("/theme v" -> "violet").
+        name, _, argument = text.partition(" ")
+        cmd = COMMANDS.get(name.lower())
         if cmd:
-            opciones = cmd.opciones() if callable(cmd.opciones) else cmd.opciones
-            buscado = sin_tildes(argumento.lower())
-            for opcion in opciones:
-                # Sin importar tildes ni mayúsculas: "proxima" encuentra "próxima".
-                if sin_tildes(opcion.lower()).startswith(buscado):
-                    yield Completion(opcion, start_position=-len(argumento))
+            options = cmd.options() if callable(cmd.options) else cmd.options
+            wanted = sin_tildes(argument.lower())
+            for option in options:
+                # Ignoring accents and case: "proxima" finds "próxima".
+                if sin_tildes(option.lower()).startswith(wanted):
+                    yield Completion(option, start_position=-len(argument))
 
 
-# ---------------------------------------------------------------- los comandos
+def table(**options) -> Table:
+    """A table with Echo's look (the commands use it)."""
+    return Table(box=ROUNDED, border_style="muted", header_style="title", **options)
 
 
-@comando("/help", "Muestra los comandos y atajos")
-def _ayuda(ctx: Contexto, _argumento: str) -> None:
-    tabla = Table(box=ROUNDED, border_style="tenue", header_style="titulo")
-    tabla.add_column("Comando", style="acento", no_wrap=True)
-    tabla.add_column("Qué hace", style="texto")
-    for cmd in COMANDOS.values():
-        uso = f" [tenue]{cmd.uso}[/]" if cmd.uso else ""
-        tabla.add_row(cmd.nombre + uso, cmd.descripcion)
-    ctx.consola.mostrar(tabla)
-
-    atajos = Table(box=ROUNDED, border_style="tenue", header_style="titulo")
-    atajos.add_column("Atajo", style="acento2", no_wrap=True)
-    atajos.add_column("Qué hace", style="texto")
-    for tecla, uso in ATAJOS:
-        atajos.add_row(tecla, uso[0].upper() + uso[1:])
-    ctx.consola.mostrar(atajos)
-    ctx.consola.info("Para todo lo demás, escríbeme normal: «¿qué tengo esta semana?»")
+# ---------------------------------------------------------------- the commands
 
 
-@comando("/forget", "Borra la conversación y empieza de cero")
-def _olvidar(ctx: Contexto, _argumento: str) -> None:
-    ctx.cerebro.olvidar()
-    ctx.conversacion, ctx.titulo, ctx.guardados = None, "", 0
-    ctx.consola.exito("Conversación borrada. Empezamos de cero.")
+@command("/help")
+def _help(ctx: Context, _argument: str) -> None:
+    commands = table()
+    commands.add_column(t("help.command"), style="accent", no_wrap=True)
+    commands.add_column(t("help.what"), style="text")
+    for cmd in COMMANDS.values():
+        # escape: "[name]" would otherwise be read as a color tag and vanish.
+        usage = f" [muted]{escape(cmd.usage)}[/]" if cmd.usage else ""
+        commands.add_row(cmd.name + usage, cmd.description)
+    ctx.console.show(commands)
+
+    keys = table()
+    keys.add_column(t("help.shortcut"), style="accent2", no_wrap=True)
+    keys.add_column(t("help.what"), style="text")
+    for key, use in shortcuts():
+        keys.add_row(key, use[0].upper() + use[1:])
+    ctx.console.show(keys)
+    ctx.console.info(t("help.chat_hint"))
 
 
-@comando("/clear", "Limpia la pantalla (no borra la conversación)")
-def _limpiar(ctx: Contexto, _argumento: str) -> None:
-    ctx.consola.limpiar()
+@command("/forget")
+def _forget(ctx: Context, _argument: str) -> None:
+    ctx.brain.olvidar()
+    ctx.conversation, ctx.title, ctx.saved = None, "", 0
+    ctx.console.success(t("forget.done"))
 
 
-@comando("/tools", "Lista lo que Echo sabe hacer")
-def _herramientas(ctx: Contexto, _argumento: str) -> None:
+@command("/clear")
+def _clear(ctx: Context, _argument: str) -> None:
+    ctx.console.clear()
+
+
+@command("/tools")
+def _tools(ctx: Context, _argument: str) -> None:
     from echo.tools import HERRAMIENTAS
 
-    tabla = Table(box=ROUNDED, border_style="tenue", header_style="titulo")
-    tabla.add_column("Herramienta", style="acento", no_wrap=True)
-    tabla.add_column("Qué hace", style="texto")
-    tabla.add_column("Confirma", justify="center", style="aviso")
-    for nombre, funcion in HERRAMIENTAS.items():
-        # Del docstring, solo la primera frase.
-        descripcion = (funcion.__doc__ or "").strip().split(". ")[0].rstrip(".")
-        confirma = "✓" if hasattr(funcion, "pregunta_confirmacion") else ""
-        tabla.add_row(nombre, descripcion, confirma)
-    ctx.consola.mostrar(tabla)
-    ctx.consola.info(
-        f"{len(HERRAMIENTAS)} herramientas. Algunas piden confirmación por dentro "
-        "(p. ej. forzar el cierre de un programa)."
-    )
+    tools = table()
+    tools.add_column(t("tools.tool"), style="accent", no_wrap=True)
+    tools.add_column(t("help.what"), style="text")
+    tools.add_column(t("tools.confirms"), justify="center", style="warning")
+    for name, function in HERRAMIENTAS.items():
+        # Only the first sentence of the docstring.
+        description = (function.__doc__ or "").strip().split(". ")[0].rstrip(".")
+        confirms = "✓" if hasattr(function, "pregunta_confirmacion") else ""
+        tools.add_row(name, description, confirms)
+    ctx.console.show(tools)
+    ctx.console.info(t("tools.count", count=len(HERRAMIENTAS)))
 
 
-@comando("/model", "Muestra el modelo, su memoria y si está cargado")
-def _modelo(ctx: Contexto, _argumento: str) -> None:
-    cerebro = ctx.cerebro
-    tabla = Table(box=ROUNDED, border_style="tenue", show_header=False)
-    tabla.add_column(style="acento")
-    tabla.add_column(style="texto")
-    tabla.add_row("Modelo", cerebro.modelo)
-    tabla.add_row("Contexto", f"{cerebro.contexto} tokens")
-    tabla.add_row(
-        "Mensajes en memoria", f"{len(cerebro.historial)} de {cerebro.historial_max}"
+@command("/model")
+def _model(ctx: Context, _argument: str) -> None:
+    brain = ctx.brain
+    info = table(show_header=False)
+    info.add_column(style="accent")
+    info.add_column(style="text")
+    info.add_row(t("model.model"), brain.modelo)
+    info.add_row(t("model.context"), t("model.tokens", count=brain.contexto))
+    info.add_row(
+        t("model.messages"),
+        t("model.messages_value", count=len(brain.historial), max=brain.historial_max),
     )
     try:
-        cargados = cerebro.cliente.ps().models
-        mio = next((m for m in cargados if m.model == cerebro.modelo), None)
-        if mio:
-            gpu = mio.size_vram / mio.size * 100 if mio.size else 0
-            tabla.add_row(
-                "Estado", f"cargado · {mio.size / 1e9:.1f} GB · {gpu:.0f} % en GPU"
-            )
+        loaded = brain.cliente.ps().models
+        mine = next((m for m in loaded if m.model == brain.modelo), None)
+        if mine:
+            gpu = mine.size_vram / mine.size * 100 if mine.size else 0
+            state = t("model.loaded", size=mine.size / 1e9, gpu=gpu)
         else:
-            tabla.add_row("Estado", "descargado (se carga con la próxima pregunta)")
-    except Exception:  # noqa: BLE001 (si Ollama no responde, solo no mostramos el estado)
-        tabla.add_row("Estado", "[error]Ollama no responde[/]")
-    ctx.consola.mostrar(tabla)
+            state = t("model.unloaded")
+    except Exception:  # noqa: BLE001 (if Ollama doesn't answer, just don't show the state)
+        state = f"[error]{t('model.no_answer')}[/]"
+    info.add_row(t("model.state"), state)
+    ctx.console.show(info)
 
 
-@comando(
-    "/theme",
-    "Cambia los colores (solo esta sesión)",
-    uso="[nombre]",
-    opciones=list(TEMAS),
-)
-def _tema(ctx: Contexto, argumento: str) -> None:
-    if not argumento:
-        for nombre, colores in TEMAS.items():
-            muestra = " ".join(
-                f"[{colores[c]}]██[/]" for c in ("acento", "acento2", "borde", "aviso")
+@command("/theme", options=list(THEMES))
+def _theme(ctx: Context, argument: str) -> None:
+    if not argument:
+        for name, colors in THEMES.items():
+            sample = " ".join(
+                f"[{colors[c]}]██[/]"
+                for c in ("accent", "accent2", "border", "warning")
             )
-            actual = " [tenue](actual)[/]" if nombre == ctx.consola.tema else ""
-            ctx.consola.mostrar(f"  {muestra}  [texto]{nombre}[/]{actual}")
-        ctx.consola.info(
-            "Usa /theme <nombre>. Para que sea el de siempre: consola.tema en config.local.yaml"
-        )
+            current = (
+                f" [muted]{t('theme.current')}[/]" if name == ctx.console.theme else ""
+            )
+            ctx.console.show(f"  {sample}  [text]{name}[/]{current}")
+        ctx.console.info(t("theme.usage"))
         return
-    if ctx.consola.cambiar_tema(argumento.lower()):
-        ctx.consola.exito(f"Tema {argumento.lower()} aplicado.")
+    if ctx.console.set_theme(argument.lower()):
+        ctx.console.success(t("theme.applied", name=ctx.console.theme))
     else:
-        ctx.consola.error(
-            f"No hay ningún tema «{argumento}». Opciones: {', '.join(TEMAS)}."
-        )
+        ctx.console.error(t("theme.unknown", name=argument, options=", ".join(THEMES)))
 
 
-@comando(
-    "/language",
-    "Cambia el idioma de Echo (español o inglés)",
-    uso="[español|english]",
-    opciones=["español", "english"],
-)
-def _idioma(ctx: Contexto, argumento: str) -> None:
-    if not argumento:
-        ctx.consola.info(t("idioma_uso", idioma=t(f"nombre_{language.actual()}")))
+@command("/language", options=["español", "english"])
+def _language(ctx: Context, argument: str) -> None:
+    if not argument:
+        ctx.console.info(t("language.usage", language=language_name()))
         return
-    codigo = language.leer_idioma(argumento)
-    if codigo is None:
-        ctx.consola.error(t("idioma_no_entiendo"))
-    elif codigo == language.actual():
-        ctx.consola.info(t("idioma_ya", idioma=t(f"nombre_{codigo}")))
+    code = language.parse_language(argument)
+    if code is None:
+        ctx.console.error(t("language.unknown"))
+    elif code == language.current():
+        ctx.console.info(t("language.already", language=language_name(code)))
     else:
-        language.cambiar(codigo)
-        ctx.consola.exito(t("idioma_cambiado", idioma=t(f"nombre_{codigo}")))
+        language.change(code)
+        ctx.console.success(t("language.changed", language=language_name(code)))
 
 
-# Más comandos en otros archivos: al importarlos se registran con @comando.
-# Va aquí abajo porque esos archivos usan el decorador definido arriba, y
-# antes de /exit para que /exit salga el último en /help y al pulsar Tab.
+# More commands in other files: importing them registers them with @command.
+# It goes down here because those files use the decorator defined above, and
+# before /exit so that /exit is the last one in /help and when pressing Tab.
 from echo import (  # noqa: F401
     conversation_commands,
     direct_commands,
@@ -274,6 +276,6 @@ from echo import (  # noqa: F401
 )
 
 
-@comando("/exit", "Cierra Echo")
-def _salir(_ctx: Contexto, _argumento: str) -> bool:
+@command("/exit")
+def _exit(_ctx: Context, _argument: str) -> bool:
     return True
