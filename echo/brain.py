@@ -9,8 +9,8 @@ import httpx  # comes with the ollama library (it uses it to talk to the server)
 from ollama import Client, Message
 
 from echo.language import t
-from echo.tools import HERRAMIENTAS, ejecutar
-from echo.tools.system import fecha_de_hoy
+from echo.tools import for_model, run
+from echo.tools.system import today_text
 
 # How many times in a row the model can ask for tools in a single answer.
 # Stops it from looping, calling tools forever.
@@ -113,11 +113,11 @@ class Brain:
 
         # Today's date, so the model knows what day it lives in (otherwise it
         # thinks it's the year of its training data). Only the date: the exact
-        # time comes from the obtener_fecha_hora tool. And that what it knows
+        # time comes from the get_date_time tool. And that what it knows
         # from memory is older: recent things must be searched for.
         # The personality in the CURRENT language: if it changes halfway through
-        # an answer (cambiar_idioma tool), the next round already uses it.
-        system = f"{self.system_prompt}\n{fecha_de_hoy()}. {t('brain.date_reminder')}"
+        # an answer (change_language tool), the next round already uses it.
+        system = f"{self.system_prompt}\n{today_text()}. {t('brain.date_reminder')}"
         messages = [{"role": "system", "content": system}, *recent]
 
         # The note goes with the user's last message, not in the personality:
@@ -176,7 +176,7 @@ class Brain:
                 pieces = self.client.chat(
                     model=self.model,
                     messages=self._messages_for_the_model(note),
-                    tools=list(HERRAMIENTAS.values()),
+                    tools=for_model(),
                     stream=True,  # receive the answer bit by bit
                     think=False,  # no "thinking out loud": it answers faster
                     # Working memory: if it fills up, Ollama cuts from the start
@@ -208,7 +208,7 @@ class Brain:
                     arguments = dict(call.function.arguments or {})
                     if self.on_tool:
                         self.on_tool(name, arguments)
-                    result = ejecutar(name, arguments, self.confirm, self.show, text)
+                    result = run(name, arguments, self.confirm, self.show, text)
                     self.history.append(
                         {"role": "tool", "content": result, "tool_name": name}
                     )

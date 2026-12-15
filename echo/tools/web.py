@@ -1,4 +1,4 @@
-"""Herramientas para buscar en internet con DuckDuckGo (gratis y sin API key)."""
+"""Tools to search the internet with DuckDuckGo (free and without an API key)."""
 
 import re
 import time
@@ -8,85 +8,90 @@ from ddgs import DDGS
 from ddgs.exceptions import DDGSException
 
 from echo.dates import now
-from echo.tools import herramienta
+from echo.language import current, t
+from echo.tools import tool
 
-# Cuántos resultados le pasamos al modelo. Más resultados = más contexto
-# para resumir, pero también respuestas más lentas.
-MAX_RESULTADOS = 5
+# How many results the model gets. More results = more context to summarise,
+# but also slower answers.
+MAX_RESULTS = 5
 
-# DuckDuckGo falla a veces ("No results found") y a la siguiente funciona.
-REINTENTOS = 3
+# DuckDuckGo sometimes fails ("No results found") and works the next time.
+RETRIES = 3
 
-# "el último mundial", "el presidente actual"...: sin año, la búsqueda devuelve
-# sobre todo páginas antiguas. Les añadimos el año en curso.
-RECIENTE = re.compile(
-    r"\b(ultim[oa]s?|últim[oa]s?|actual(es)?|reciente(s)?)\b", re.IGNORECASE
+# DuckDuckGo region for each language.
+REGIONS = {"es": "es-es", "en": "uk-en"}
+
+# "el último mundial", "the current president"...: without a year, the search
+# returns mostly old pages. The current year is added to them.
+RECENT = re.compile(
+    r"\b(ultim[oa]s?|últim[oa]s?|actual(es)?|reciente(s)?|latest|last|current|recent)\b",
+    re.IGNORECASE,
 )
 
 
-def _buscar(tipo: str, consulta: str) -> list[dict] | None:
-    """Resultados de DuckDuckGo ("text" o "news"), reintentando si falla.
-    None si no ha respondido (no es lo mismo que "no hay nada")."""
-    for intento in range(REINTENTOS):
+def _search(kind: str, query: str) -> list[dict] | None:
+    """DuckDuckGo results ("text" or "news"), retrying if it fails.
+    None if it didn't answer (not the same as "there's nothing")."""
+    for attempt in range(RETRIES):
         try:
-            return getattr(DDGS(), tipo)(
-                consulta, region="es-es", max_results=MAX_RESULTADOS
+            return getattr(DDGS(), kind)(
+                query, region=REGIONS.get(current(), "es-es"), max_results=MAX_RESULTS
             )
         except DDGSException:
-            time.sleep(1 + intento)
+            time.sleep(1 + attempt)
     return None
 
 
-def _con_anio(consulta: str) -> str:
+def _with_year(query: str) -> str:
     """'ganador último mundial' -> 'ganador último mundial 2026'."""
-    if RECIENTE.search(consulta) and not re.search(r"\b20\d\d\b", consulta):
-        return f"{consulta} {now().year}"
-    return consulta
+    if RECENT.search(query) and not re.search(r"\b20\d\d\b", query):
+        return f"{query} {now().year}"
+    return query
 
 
-@herramienta
-def buscar_en_internet(consulta: str) -> str:
-    """Busca en internet y devuelve los primeros resultados. Úsala para datos concretos (quién ganó algo, cuánto mide, cuándo fue...), para todo lo que haya podido cambiar desde 2024 ("el último", "el actual") o cualquier cosa que no sepas con seguridad. Responde con los datos concretos que encuentres; no mandes al usuario a mirar los enlaces.
+@tool
+def web_search(query: str) -> str:
+    """Searches the internet and returns the first results. Use it for specific facts (who won something, how tall something is, when something was...), for anything that may have changed since 2024 ("the latest", "the current") or anything you don't know for sure. Answer with the specific facts you find; don't send the user to look at the links.
 
     Args:
-        consulta: Lo que hay que buscar, con palabras clave claras. Por ejemplo: altura torre Eiffel
+        query: What to search for, with clear keywords. For example: Eiffel tower height
     """
-    consulta = _con_anio(consulta)
-    resultados = _buscar("text", consulta)
-    if resultados is None:
-        return "La búsqueda ha fallado (DuckDuckGo no responde). Díselo al usuario; no respondas de memoria."
-    if not resultados:
-        return f"No he encontrado nada sobre '{consulta}'."
+    query = _with_year(query)
+    results = _search("text", query)
+    if results is None:
+        return t("web.failed")
+    if not results:
+        return t("web.nothing", query=query)
 
-    # Un bloque de texto por resultado, que es lo que leerá el modelo.
-    bloques = [
-        f"{i}. {r.get('title', '')}\n{r.get('body', '')}\nFuente: {r.get('href', '')}"
-        for i, r in enumerate(resultados, start=1)
+    # A block of text per result, which is what the model will read.
+    blocks = [
+        f"{i}. {r.get('title', '')}\n{r.get('body', '')}\n{t('web.source')}: {r.get('href', '')}"
+        for i, r in enumerate(results, start=1)
     ]
-    return "\n\n".join(bloques)
+    return "\n\n".join(blocks)
 
 
-@herramienta
-def buscar_noticias(tema: str) -> str:
-    """Busca noticias recientes sobre un tema (con fecha y medio). Úsala solo para saber la actualidad general de un tema: qué ha pasado hoy o estos días. Para un dato concreto usa buscar_en_internet. Cuenta lo más relevante en dos o tres frases, sin listas.
+@tool
+def search_news(topic: str) -> str:
+    """Searches recent news about a topic (with date and outlet). Use it only to know the general news on a topic: what happened today or these days. For a specific fact use web_search. Tell the most relevant in two or three sentences, without lists.
 
     Args:
-        tema: Tema de las noticias. Por ejemplo: inteligencia artificial
+        topic: The topic of the news. For example: artificial intelligence
     """
-    noticias = _buscar("news", tema)
-    if noticias is None:
-        return "La búsqueda de noticias ha fallado (DuckDuckGo no responde). Díselo al usuario."
-    if not noticias:
-        return f"No he encontrado noticias sobre '{tema}'."
+    news = _search("news", topic)
+    if news is None:
+        return t("web.news_failed")
+    if not news:
+        return t("web.no_news", topic=topic)
 
-    bloques = []
-    for i, n in enumerate(noticias, start=1):
-        # La fecha viene como "2026-09-29T06:29:00+00:00"; la dejamos en "29/09/2026".
+    blocks = []
+    for i, n in enumerate(news, start=1):
+        # The date comes as "2026-09-29T06:29:00+00:00"; it's left as "29/09/2026".
         try:
-            fecha = datetime.fromisoformat(n["date"]).strftime("%d/%m/%Y")
+            day = datetime.fromisoformat(n["date"]).strftime("%d/%m/%Y")
         except (KeyError, ValueError):
-            fecha = "fecha desconocida"
-        bloques.append(
-            f"{i}. {n.get('title', '')} ({n.get('source', '')}, {fecha})\n{n.get('body', '')}"
+            day = t("web.unknown_date")
+        blocks.append(
+            f"{i}. {n.get('title', '')} ({n.get('source', '')}, {day})\n{n.get('body', '')}"
         )
-    return "\n\n".join(bloques)
+    return "\n\n".join(blocks)

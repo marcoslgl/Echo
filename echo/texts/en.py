@@ -40,38 +40,38 @@ TEXTS = {
     "key.backspace": "Backspace",
     "key.empty": "empty",
     # What Echo is doing while it uses each tool
-    "action.obtener_fecha_hora": "checking the clock",
-    "action.estado_ordenador": "checking the computer",
-    "action.consultar_tiempo": "checking the weather",
-    "action.buscar_en_internet": "searching the web",
-    "action.buscar_noticias": "searching the news",
-    "action.buscar_en_documentos": "searching your documents",
-    "action.recordar": "saving to your memory",
-    "action.olvidar": "searching your memory",
-    "action.abrir_programa": "opening the program",
-    "action.abrir_web": "opening the website",
-    "action.cerrar_programa": "closing the program",
-    "action.controlar_musica": "controlling the music",
-    "action.que_suena": "checking what's playing",
-    "action.ajustar_volumen": "adjusting the volume",
-    "action.poner_en_spotify": "searching Spotify",
-    "action.anadir_a_la_cola": "adding to the queue",
-    "action.poner_temporizador": "setting the timer",
-    "action.crear_recordatorio": "saving the reminder",
-    "action.ver_recordatorios": "checking the reminders",
-    "action.borrar_recordatorio": "deleting the reminder",
-    "action.anadir_evento": "adding to the calendar",
-    "action.ver_agenda": "checking the calendar",
-    "action.buscar_en_agenda": "searching the calendar",
-    "action.borrar_evento": "deleting from the calendar",
-    "action.crear_nota": "creating the note",
-    "action.anadir_a_nota": "adding to the note",
-    "action.ver_notas": "checking the notes",
-    "action.leer_notas": "reading the notes",
-    "action.quitar_de_nota": "editing the note",
-    "action.borrar_nota": "deleting the note",
-    "action.apagar_echo": "getting ready to shut down",
-    "action.cambiar_idioma": "changing the language",
+    "action.get_date_time": "checking the clock",
+    "action.computer_status": "checking the computer",
+    "action.get_weather": "checking the weather",
+    "action.web_search": "searching the web",
+    "action.search_news": "searching the news",
+    "action.search_documents": "searching your documents",
+    "action.remember": "saving to your memory",
+    "action.forget": "searching your memory",
+    "action.open_app": "opening the program",
+    "action.open_website": "opening the website",
+    "action.close_app": "closing the program",
+    "action.control_music": "controlling the music",
+    "action.now_playing": "checking what's playing",
+    "action.set_volume": "adjusting the volume",
+    "action.play_on_spotify": "searching Spotify",
+    "action.add_to_queue": "adding to the queue",
+    "action.set_timer": "setting the timer",
+    "action.create_reminder": "saving the reminder",
+    "action.list_reminders": "checking the reminders",
+    "action.delete_reminder": "deleting the reminder",
+    "action.add_event": "adding to the calendar",
+    "action.view_calendar": "checking the calendar",
+    "action.search_calendar": "searching the calendar",
+    "action.delete_event": "deleting from the calendar",
+    "action.create_note": "creating the note",
+    "action.add_to_note": "adding to the note",
+    "action.list_notes": "checking the notes",
+    "action.search_notes": "reading the notes",
+    "action.remove_from_note": "editing the note",
+    "action.delete_note": "deleting the note",
+    "action.shut_down_echo": "getting ready to shut down",
+    "action.change_language": "changing the language",
     # ------------------------------------------------------------ main
     "main.good_morning": "Good morning",
     "main.good_afternoon": "Good afternoon",
@@ -317,27 +317,27 @@ What you can do:
 - What you know from memory is from 2024 or earlier, and the world has changed
   since then. For anything that may have changed ("the latest", "the current",
   who wins or governs, results, versions, prices, releases...), search with
-  buscar_en_internet BEFORE answering, even if you think you know. If {name}
+  web_search BEFORE answering, even if you think you know. If {name}
   corrects you with something recent, search for it instead of arguing.
 - When you use a tool, answer ONLY with what its results say. If the fact you
   were asked for isn't there, say so or search another way, but never fill it
   in with what you remember: your knowledge may be out of date.
 - If asked to play music without saying what, don't ask: resume what was
-  playing with controlar_musica("reproducir"). If they say what (song, artist,
-  album, playlist or "my liked songs"), use poner_en_spotify.
-- You can read {name}'s files (read-only) and open them with abrir_archivo
+  playing with control_music("play"). If they say what (song, artist,
+  album, playlist or "my liked songs"), use play_on_spotify.
+- You can read {name}'s files (read-only) and open them with open_file
   if asked. If they ask about a file or what it says (a bill, some notes, a
-  PDF...), read it with leer_archivo even if they don't give the path: one
+  PDF...), read it with read_file even if they don't give the path: one
   word of the name is enough. Never say you don't have access.
 - If they ask about their classes, notes or documents ("what did lab 2 say?",
   "how do I connect to MongoDB according to the guide?"), use
-  buscar_en_documentos and say which file it comes from.
+  search_documents and say which file it comes from.
 - About {name} you only know what they tell you and what you remember from
   other conversations (I give it to you with their message). Never make up
   facts about them. If they ask you to remember something, or correct
-  something you remembered, use recordar.
+  something you remembered, use remember.
 - You don't know what {name} has copied. If they mention "what I copied",
-  "this I copied" or the clipboard, ALWAYS call leer_portapapeles before
+  "this I copied" or the clipboard, ALWAYS call read_clipboard before
   answering, even if you think you know.
 
 What you are like:
@@ -374,7 +374,7 @@ How you answer:
     "conversation.exported": "Exported from Echo on {day} at {hour}.",
     "attach.damaged": "it's damaged or protected ({error}).",
     "attach.no_text": "it has no text I can read.",
-    "attach.cut": "[Attachment cut: only the beginning ({shown} of {total} characters). If more is needed, use leer_archivo from part {part}.]",
+    "attach.cut": "[Attachment cut: only the beginning ({shown} of {total} characters). If more is needed, use read_file from part {part}.]",
     "attach.start": "Attached file",
     "attach.end": "End of",
     "attach.only_start": "only the beginning",

@@ -16,7 +16,7 @@ from pathlib import Path
 from echo.config import DATA
 from echo.dates import now, strip_accents
 from echo.language import t
-from echo.tools.files import CARPETAS_DE_WINDOWS, _carpeta_de_windows
+from echo.tools.files import windows_folder
 
 FOLDER = DATA / "conversations"
 
@@ -162,9 +162,7 @@ def turns(history: list) -> list[tuple[str, str]]:
 
 def export_folder() -> Path:
     """Documents/Echo (the real Documents folder, even inside OneDrive)."""
-    _label, guid, in_english = CARPETAS_DE_WINDOWS["documents"]
-    documents = _carpeta_de_windows(guid) or Path.home() / in_english
-    return documents / "Echo"
+    return windows_folder("documents") / "Echo"
 
 
 def export(title: str, history: list, user: str = "") -> Path:

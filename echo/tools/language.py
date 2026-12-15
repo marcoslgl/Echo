@@ -1,26 +1,26 @@
-"""Cambiar el idioma de Echo hablando ("cambia el idioma a inglés", "switch to Spanish").
+"""Changing Echo's language by asking ("cambia el idioma a inglés", "switch to Spanish").
 
-Lo mismo que el comando /language. El cambio vale al momento: en esta misma
-respuesta el modelo ya recibe la personalidad del idioma nuevo.
+The same as the /language command. The change applies at once: in this very
+answer the model already gets the new language's personality.
 """
 
 from echo import language
 from echo.language import language_name, t
-from echo.tools import herramienta
+from echo.tools import tool
 
 
-@herramienta
-def cambiar_idioma(idioma_nuevo: str) -> str:
-    """Cambia el idioma en el que habla Echo (español o inglés). Úsala solo si pide cambiar de idioma: "cambia el idioma a inglés", "habla en inglés", "switch to Spanish", "change the language".
+@tool
+def change_language(new_language: str) -> str:
+    """Changes the language Echo speaks (Spanish or English). Use it only if asked to change the language: "switch to Spanish", "speak Spanish", "change the language", "cambia el idioma a español".
 
     Args:
-        idioma_nuevo: "español" o "inglés" ("spanish" o "english").
+        new_language: "english" or "spanish" ("inglés" or "español").
     """
-    codigo = language.parse_language(idioma_nuevo)
-    if codigo is None:
+    code = language.parse_language(new_language)
+    if code is None:
         return t("language.unknown")
-    if codigo == language.current():
-        return t("language.already", language=language_name(codigo))
-    language.change(codigo)
-    # Ya en el idioma nuevo: la orden para el modelo y el nombre del idioma.
-    return t("language.tool_result", language=language_name(codigo))
+    if code == language.current():
+        return t("language.already", language=language_name(code))
+    language.change(code)
+    # Already in the new language: the order for the model and the language's name.
+    return t("language.tool_result", language=language_name(code))

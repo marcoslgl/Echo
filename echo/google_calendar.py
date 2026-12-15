@@ -90,9 +90,9 @@ def _to_event(item: dict) -> dict:
     else:  # all day
         day, hour = start.get("date", ""), ""
     return {
-        "titulo": (item.get("summary") or t("google.untitled")).strip(),
-        "fecha": day,
-        "hora": hour,
+        "title": (item.get("summary") or t("google.untitled")).strip(),
+        "date": day,
+        "time": hour,
         "google_id": item["id"],
     }
 

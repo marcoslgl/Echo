@@ -1,11 +1,11 @@
-"""Calculadora: las cuentas las hace el código, no el modelo.
+"""Calculator: the code does the maths, not the model.
 
-Los modelos de lenguaje calculan "de memoria" y se equivocan, sobre todo con
-decimales y números grandes. Aquí la cuenta la hace Python de forma segura:
-- No se usa eval(), que ejecutaría cualquier código que le pasen.
-- Se usa ast: Python convierte la expresión en un árbol (número, suma,
-  número...) y lo recorremos aceptando SOLO números, operaciones y una lista
-  cerrada de funciones matemáticas. Cualquier otra cosa da error.
+Language models calculate "from memory" and get it wrong, especially with
+decimals and big numbers. Here Python does the maths safely:
+- eval() is not used: it would run any code passed to it.
+- ast is used: Python turns the expression into a tree (number, addition,
+  number...) and it's walked accepting ONLY numbers, operations and a closed
+  list of maths functions. Anything else is an error.
 """
 
 import ast
@@ -13,10 +13,11 @@ import math
 import operator
 import re
 
-from echo.tools import herramienta
+from echo.language import current, t
+from echo.tools import tool
 
-# Operaciones permitidas: el tipo de nodo del árbol -> la función que la hace.
-OPERACIONES = {
+# Allowed operations: the tree's node type -> the function that does it.
+OPERATIONS = {
     ast.Add: operator.add,
     ast.Sub: operator.sub,
     ast.Mult: operator.mul,
@@ -25,10 +26,11 @@ OPERACIONES = {
     ast.Mod: operator.mod,
     ast.Pow: operator.pow,
 }
-SIGNOS = {ast.UAdd: operator.pos, ast.USub: operator.neg}
+SIGNS = {ast.UAdd: operator.pos, ast.USub: operator.neg}
 
-# Las trigonométricas trabajan en grados, que es como se suele preguntar.
-FUNCIONES = {
+# Trigonometric functions work in degrees, which is how people usually ask.
+# Spanish and English names.
+FUNCTIONS = {
     "raiz": math.sqrt,
     "sqrt": math.sqrt,
     "sen": lambda x: math.sin(math.radians(x)),
@@ -42,112 +44,116 @@ FUNCIONES = {
     "round": round,
     "factorial": math.factorial,
 }
-CONSTANTES = {"pi": math.pi, "e": math.e}
+CONSTANTS = {"pi": math.pi, "e": math.e}
 
-# Límites para que una cuenta enorme (9^9^9^9) no deje a Echo colgado.
-MAX_EXPONENTE = 10_000
+# Limits so that a huge calculation (9^9^9^9) doesn't leave Echo hanging.
+MAX_EXPONENT = 10_000
 MAX_FACTORIAL = 1_000
 
 
-class ErrorCalculo(ValueError):
-    """La expresión tiene algo que la calculadora no acepta."""
+class CalculationError(ValueError):
+    """The expression has something the calculator doesn't accept."""
 
 
-def _preparar(expresion: str) -> str:
-    """Pasa lo que escribe una persona a la forma que entiende Python."""
-    texto = expresion.strip().lower().replace("raíz", "raiz")
-    for simbolo, python in (("×", "*"), ("·", "*"), ("÷", "/"), ("^", "**")):
-        texto = texto.replace(simbolo, python)
-    texto = re.sub(r"(?<=\d)\s*x\s*(?=\d)", "*", texto)  # "3 x 4" -> "3*4"
-    texto = re.sub(r"(?<=\d),(?=\d)", ".", texto)  # coma decimal: "3,5" -> "3.5"
-    numero = r"(\d+(?:\.\d+)?)"
-    # Raíz con el símbolo: "√2" -> "raiz(2)" y "√(2+2)" -> "raiz(2+2)".
-    texto = re.sub(r"√\s*" + numero, r"raiz(\1)", texto).replace("√", "raiz")
-    # Porcentajes como en una calculadora:
-    #   "80 + 21%"  -> 80 más su 21 %   -> "80*(1+21/100)"
-    #   "15% de 80" -> el 15 % de 80     -> "(15/100)*80"
-    #   "21%"       -> "(21/100)"
-    texto = re.sub(
-        numero + r"\s*([+-])\s*" + numero + r"\s*%", r"\1*(1\2\3/100)", texto
-    )
-    texto = re.sub(numero + r"\s*%\s*de\s+", r"(\1/100)*", texto)
-    return re.sub(numero + r"\s*%", r"(\1/100)", texto)
+def _prepare(expression: str) -> str:
+    """Turns what a person writes into the form Python understands."""
+    text = expression.strip().lower().replace("raíz", "raiz")
+    for symbol, python in (("×", "*"), ("·", "*"), ("÷", "/"), ("^", "**")):
+        text = text.replace(symbol, python)
+    text = re.sub(r"(?<=\d)\s*x\s*(?=\d)", "*", text)  # "3 x 4" -> "3*4"
+    if current() == "en":
+        text = re.sub(r"(?<=\d),(?=\d{3})", "", text)  # thousands: "1,500" -> "1500"
+    else:
+        text = re.sub(r"(?<=\d),(?=\d)", ".", text)  # decimal comma: "3,5" -> "3.5"
+    number = r"(\d+(?:\.\d+)?)"
+    # Root with the symbol: "√2" -> "raiz(2)" and "√(2+2)" -> "raiz(2+2)".
+    text = re.sub(r"√\s*" + number, r"raiz(\1)", text).replace("√", "raiz")
+    # Percentages like on a calculator:
+    #   "80 + 21%"         -> 80 plus its 21 % -> "80*(1+21/100)"
+    #   "15% de/of 80"     -> 15 % of 80        -> "(15/100)*80"
+    #   "21%"              -> "(21/100)"
+    text = re.sub(number + r"\s*([+-])\s*" + number + r"\s*%", r"\1*(1\2\3/100)", text)
+    text = re.sub(number + r"\s*%\s*(?:de|of)\s+", r"(\1/100)*", text)
+    return re.sub(number + r"\s*%", r"(\1/100)", text)
 
 
-def _evaluar(nodo: ast.AST):
-    """Recorre el árbol de la expresión y calcula su valor."""
-    if isinstance(nodo, ast.Expression):
-        return _evaluar(nodo.body)
-    if isinstance(nodo, ast.Constant) and type(nodo.value) in (int, float):
-        return nodo.value
-    if isinstance(nodo, ast.BinOp) and type(nodo.op) in OPERACIONES:
-        izquierda, derecha = _evaluar(nodo.left), _evaluar(nodo.right)
-        if isinstance(nodo.op, ast.Pow) and abs(derecha) > MAX_EXPONENTE:
-            raise ErrorCalculo("el exponente es demasiado grande")
-        return OPERACIONES[type(nodo.op)](izquierda, derecha)
-    if isinstance(nodo, ast.UnaryOp) and type(nodo.op) in SIGNOS:
-        return SIGNOS[type(nodo.op)](_evaluar(nodo.operand))
-    if isinstance(nodo, ast.Name) and nodo.id in CONSTANTES:
-        return CONSTANTES[nodo.id]
+def _evaluate(node: ast.AST):
+    """Walks the expression's tree and calculates its value."""
+    if isinstance(node, ast.Expression):
+        return _evaluate(node.body)
+    if isinstance(node, ast.Constant) and type(node.value) in (int, float):
+        return node.value
+    if isinstance(node, ast.BinOp) and type(node.op) in OPERATIONS:
+        left, right = _evaluate(node.left), _evaluate(node.right)
+        if isinstance(node.op, ast.Pow) and abs(right) > MAX_EXPONENT:
+            raise CalculationError(t("calculator.big_exponent"))
+        return OPERATIONS[type(node.op)](left, right)
+    if isinstance(node, ast.UnaryOp) and type(node.op) in SIGNS:
+        return SIGNS[type(node.op)](_evaluate(node.operand))
+    if isinstance(node, ast.Name) and node.id in CONSTANTS:
+        return CONSTANTS[node.id]
     if (
-        isinstance(nodo, ast.Call)
-        and isinstance(nodo.func, ast.Name)
-        and nodo.func.id in FUNCIONES
-        and not nodo.keywords
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id in FUNCTIONS
+        and not node.keywords
     ):
-        argumentos = [_evaluar(a) for a in nodo.args]
-        if nodo.func.id == "factorial" and argumentos and argumentos[0] > MAX_FACTORIAL:
-            raise ErrorCalculo("el factorial es demasiado grande")
-        return FUNCIONES[nodo.func.id](*argumentos)
-    raise ErrorCalculo(
-        "solo acepto números, operaciones (+ - * / ^ %) y funciones como raiz(), sen() o log()"
-    )
+        arguments = [_evaluate(a) for a in node.args]
+        if node.func.id == "factorial" and arguments and arguments[0] > MAX_FACTORIAL:
+            raise CalculationError(t("calculator.big_factorial"))
+        return FUNCTIONS[node.func.id](*arguments)
+    raise CalculationError(t("calculator.only"))
 
 
-def evaluar(expresion: str) -> int | float:
-    """Calcula una expresión. Lanza ErrorCalculo, ZeroDivisionError... si no puede."""
-    arbol = ast.parse(
-        _preparar(expresion), mode="eval"
-    )  # SyntaxError si está mal escrita
-    return _evaluar(arbol)
+def evaluate(expression: str) -> int | float:
+    """Calculates an expression. Raises CalculationError, ZeroDivisionError... if it can't."""
+    tree = ast.parse(_prepare(expression), mode="eval")  # SyntaxError if badly written
+    return _evaluate(tree)
 
 
-def formatear(valor: float) -> str:
-    """Resultado legible, con coma decimal: 2.5 -> '2,5'; 4.0 -> '4'."""
-    if isinstance(valor, float):
-        if math.isinf(valor) or math.isnan(valor):
-            raise ErrorCalculo("el resultado es demasiado grande")
-        if valor.is_integer() and abs(valor) < 1e15:
-            valor = int(valor)
-    if isinstance(valor, int):
+def format_number(value: float) -> str:
+    """A readable result: 2.5 -> '2,5' in Spanish ('2.5' in English); 4.0 -> '4'."""
+    if isinstance(value, float):
+        if math.isinf(value) or math.isnan(value):
+            raise CalculationError(t("calculator.too_big"))
+        if value.is_integer() and abs(value) < 1e15:
+            value = int(value)
+    comma = current() != "en"
+    if isinstance(value, int):
         try:
-            cifras = str(abs(valor))
-        except ValueError:  # Python no convierte a texto enteros de más de 4300 cifras
-            raise ErrorCalculo("el resultado es demasiado grande") from None
-        if len(cifras) <= 30:
-            return str(valor)  # exacto, sin redondear
-        # Enorme: notación científica a mano, porque no cabe en un float.
-        signo = "-" if valor < 0 else ""
-        return f"{signo}{cifras[0]},{cifras[1:10]}e+{len(cifras) - 1}"
-    return f"{valor:.10g}".replace(".", ",")  # hasta 10 cifras significativas
+            digits = str(abs(value))
+        except ValueError:  # Python doesn't turn integers of over 4300 digits into text
+            raise CalculationError(t("calculator.too_big")) from None
+        if len(digits) <= 30:
+            return str(value)  # exact, not rounded
+        # Huge: scientific notation by hand, because it doesn't fit in a float.
+        sign = "-" if value < 0 else ""
+        point = "," if comma else "."
+        return f"{sign}{digits[0]}{point}{digits[1:10]}e+{len(digits) - 1}"
+    text = f"{value:.10g}"  # up to 10 significant digits
+    return text.replace(".", ",") if comma else text
 
 
-def calcular_texto(expresion: str) -> str:
-    """'2+2 = 4', o un texto explicando por qué no se puede calcular."""
+def calculate_text(expression: str) -> str:
+    """'2+2 = 4', or a text explaining why it can't be calculated."""
     try:
-        return f"{expresion.strip()} = {formatear(evaluar(expresion))}"
+        return f"{expression.strip()} = {format_number(evaluate(expression))}"
     except ZeroDivisionError:
-        return f"No puedo calcular «{expresion}»: hay una división entre cero."
+        return t("calculator.zero_division", expression=expression)
     except (SyntaxError, ValueError, TypeError, OverflowError) as error:
-        detalle = "está mal escrita" if isinstance(error, SyntaxError) else str(error)
-        return f"No puedo calcular «{expresion}»: {detalle}."
+        detail = (
+            t("calculator.badly_written")
+            if isinstance(error, SyntaxError)
+            else str(error)
+        )
+        return t("calculator.failed", expression=expression, detail=detail)
 
 
-@herramienta
-def calcular(expresion: str) -> str:
-    """Hace una cuenta exacta. Úsala SIEMPRE que haya que calcular algo (sumas, precios, porcentajes, potencias, raíces...): nunca calcules de cabeza. Da el resultado tal cual.
+@tool
+def calculate(expression: str) -> str:
+    """Does an exact calculation. ALWAYS use it when something must be calculated (sums, prices, percentages, powers, roots...): never calculate in your head. Give the result as it is.
 
     Args:
-        expresion: La cuenta, p. ej. "(1200 - 350) * 1.21", "15% de 80", "raiz(144)", "2^10". Funciones: raiz, sen, cos y tan (en grados), log, ln, abs, redondear y factorial. Constantes: pi y e.
+        expression: The calculation, e.g. "(1200 - 350) * 1.21", "15% of 80", "sqrt(144)", "2^10". Functions: sqrt, sin, cos and tan (in degrees), log, ln, abs, round and factorial. Constants: pi and e.
     """
-    return calcular_texto(expresion)
+    return calculate_text(expression)

@@ -40,38 +40,38 @@ TEXTS = {
     "key.backspace": "Retroceso",
     "key.empty": "vacío",
     # What Echo is doing while it uses each tool
-    "action.obtener_fecha_hora": "mirando el reloj",
-    "action.estado_ordenador": "revisando el ordenador",
-    "action.consultar_tiempo": "consultando el tiempo",
-    "action.buscar_en_internet": "buscando en internet",
-    "action.buscar_noticias": "buscando noticias",
-    "action.buscar_en_documentos": "buscando en tus documentos",
-    "action.recordar": "guardando en tu memoria",
-    "action.olvidar": "buscando en tu memoria",
-    "action.abrir_programa": "abriendo el programa",
-    "action.abrir_web": "abriendo la web",
-    "action.cerrar_programa": "cerrando el programa",
-    "action.controlar_musica": "controlando la música",
-    "action.que_suena": "mirando qué suena",
-    "action.ajustar_volumen": "ajustando el volumen",
-    "action.poner_en_spotify": "buscando en Spotify",
-    "action.anadir_a_la_cola": "añadiendo a la cola",
-    "action.poner_temporizador": "poniendo el temporizador",
-    "action.crear_recordatorio": "apuntando el recordatorio",
-    "action.ver_recordatorios": "mirando los recordatorios",
-    "action.borrar_recordatorio": "borrando el recordatorio",
-    "action.anadir_evento": "apuntando en la agenda",
-    "action.ver_agenda": "consultando la agenda",
-    "action.buscar_en_agenda": "buscando en la agenda",
-    "action.borrar_evento": "borrando de la agenda",
-    "action.crear_nota": "creando la nota",
-    "action.anadir_a_nota": "añadiendo a la nota",
-    "action.ver_notas": "mirando las notas",
-    "action.leer_notas": "leyendo las notas",
-    "action.quitar_de_nota": "editando la nota",
-    "action.borrar_nota": "borrando la nota",
-    "action.apagar_echo": "preparándome para apagarme",
-    "action.cambiar_idioma": "cambiando el idioma",
+    "action.get_date_time": "mirando el reloj",
+    "action.computer_status": "revisando el ordenador",
+    "action.get_weather": "consultando el tiempo",
+    "action.web_search": "buscando en internet",
+    "action.search_news": "buscando noticias",
+    "action.search_documents": "buscando en tus documentos",
+    "action.remember": "guardando en tu memoria",
+    "action.forget": "buscando en tu memoria",
+    "action.open_app": "abriendo el programa",
+    "action.open_website": "abriendo la web",
+    "action.close_app": "cerrando el programa",
+    "action.control_music": "controlando la música",
+    "action.now_playing": "mirando qué suena",
+    "action.set_volume": "ajustando el volumen",
+    "action.play_on_spotify": "buscando en Spotify",
+    "action.add_to_queue": "añadiendo a la cola",
+    "action.set_timer": "poniendo el temporizador",
+    "action.create_reminder": "apuntando el recordatorio",
+    "action.list_reminders": "mirando los recordatorios",
+    "action.delete_reminder": "borrando el recordatorio",
+    "action.add_event": "apuntando en la agenda",
+    "action.view_calendar": "consultando la agenda",
+    "action.search_calendar": "buscando en la agenda",
+    "action.delete_event": "borrando de la agenda",
+    "action.create_note": "creando la nota",
+    "action.add_to_note": "añadiendo a la nota",
+    "action.list_notes": "mirando las notas",
+    "action.search_notes": "leyendo las notas",
+    "action.remove_from_note": "editando la nota",
+    "action.delete_note": "borrando la nota",
+    "action.shut_down_echo": "preparándome para apagarme",
+    "action.change_language": "cambiando el idioma",
     # ------------------------------------------------------------ main
     "main.good_morning": "Buenos días",
     "main.good_afternoon": "Buenas tardes",
@@ -317,27 +317,27 @@ Qué puedes hacer:
 - Lo que sabes de memoria es de 2024 o antes, y el mundo ha cambiado desde
   entonces. Para todo lo que haya podido cambiar ("el último", "el actual",
   quién gana o gobierna, resultados, versiones, precios, estrenos...), busca con
-  buscar_en_internet ANTES de responder, aunque creas saberlo. Si {name} te
+  web_search ANTES de responder, aunque creas saberlo. Si {name} te
   corrige con algo reciente, búscalo en vez de discutirle.
 - Cuando uses una herramienta, responde SOLO con lo que digan sus resultados.
   Si el dato que te piden no aparece, dilo o busca de otra forma, pero nunca lo
   completes con lo que tú recuerdes: tus conocimientos pueden estar anticuados.
 - Si piden poner música sin decir cuál, no preguntes: reanuda lo que había
-  con controlar_musica("reproducir"). Si dicen qué (canción, artista, álbum,
-  playlist o "mis me gusta"), usa poner_en_spotify.
+  con control_music("play"). Si dicen qué (canción, artista, álbum,
+  playlist o "mis me gusta"), usa play_on_spotify.
 - Puedes leer los archivos de {name} (solo lectura) y abrírselos con
-  abrir_archivo si te lo pide. Si pregunta por un archivo o lo que pone en él (una factura,
-  unos apuntes, un PDF...), léelo con leer_archivo aunque no te dé la ruta:
+  open_file si te lo pide. Si pregunta por un archivo o lo que pone en él (una factura,
+  unos apuntes, un PDF...), léelo con read_file aunque no te dé la ruta:
   basta con una palabra del nombre. Nunca digas que no tienes acceso.
 - Si pregunta por algo de sus clases, sus apuntes o sus documentos ("¿qué
   decía la práctica 2?", "¿cómo me conecto a MongoDB según la guía?"), usa
-  buscar_en_documentos y di de qué archivo lo sacas.
+  search_documents y di de qué archivo lo sacas.
 - De {name} solo sabes lo que te cuenta y lo que recuerdas de otras
   conversaciones (te lo paso junto a su mensaje). Nunca te inventes
   datos suyos. Si te pide que recuerdes algo, o corrige algo que recordabas,
-  usa recordar.
+  usa remember.
 - Tú no sabes qué ha copiado {name}. Si habla de "lo que he copiado", "esto
-  que he copiado" o del portapapeles, llama SIEMPRE a leer_portapapeles antes de
+  que he copiado" o del portapapeles, llama SIEMPRE a read_clipboard antes de
   responder, aunque creas saberlo.
 
 Cómo eres:
@@ -374,7 +374,7 @@ Cómo respondes:
     "conversation.exported": "Exportada de Echo el {day} a las {hour}.",
     "attach.damaged": "está dañado o protegido ({error}).",
     "attach.no_text": "no tiene texto que pueda leer.",
-    "attach.cut": "[Adjunto cortado: solo el principio ({shown} de {total} caracteres). Si hace falta más, usa leer_archivo desde la parte {part}.]",
+    "attach.cut": "[Adjunto cortado: solo el principio ({shown} de {total} caracteres). Si hace falta más, usa read_file desde la parte {part}.]",
     "attach.start": "Archivo adjunto",
     "attach.end": "Fin de",
     "attach.only_start": "solo el principio",

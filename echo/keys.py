@@ -140,8 +140,8 @@ def editing_keys() -> KeyBindings:
         if buffer.selection_state:
             buffer.cut_selection()
         try:
-            text = clipboard.leer()
-        except clipboard.ErrorPortapapeles:
+            text = clipboard.read()
+        except clipboard.ClipboardError:
             return
         # A single line: Enter would send the message.
         buffer.insert_text(" ".join(text.split("\n")).replace("\r", ""))
@@ -164,6 +164,6 @@ def editing_keys() -> KeyBindings:
 def _copy(text: str) -> None:
     if text:
         try:
-            clipboard.copiar(text)
-        except clipboard.ErrorPortapapeles:
+            clipboard.copy(text)
+        except clipboard.ClipboardError:
             pass  # if another program has it locked, nothing serious happens

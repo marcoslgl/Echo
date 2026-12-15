@@ -1,13 +1,13 @@
-"""Herramienta para cerrar programas.
+"""Tool to close programs.
 
-Primero intenta cerrarlo por las buenas (como pulsar la X), sin preguntar:
-si hay algo sin guardar, el propio programa lo pregunta. Si no se cierra,
-me pregunta si lo fuerza; forzar nunca ocurre sin un sí mío.
+First it tries to close it nicely (like pressing the X), without asking: if
+there's something unsaved, the program itself asks. If it doesn't close, it
+asks the user whether to force it; forcing never happens without a yes.
 
-Solo cierra programas de la misma lista blanca que se pueden abrir.
-El problema es saber qué proceso (.exe) corresponde a cada nombre: por ejemplo
-"visual studio code" es Code.exe y "calculadora" es CalculatorApp.exe. Para
-averiguarlo juntamos varias pistas (ver _procesos_candidatos).
+It only closes programs from the same allow list that can be opened.
+The problem is knowing which process (.exe) belongs to each name: for example
+"visual studio code" is Code.exe and "calculadora" is CalculatorApp.exe. To
+find out, several clues are put together (see _candidate_processes).
 """
 
 import os
@@ -19,12 +19,13 @@ from pathlib import Path
 
 import psutil
 
-from echo.tools import herramienta, preguntar_al_usuario
-from echo.tools.apps import APLICACIONES
+from echo.language import t
+from echo.tools import DESCRIPTION_VALUES, ask_user, tool
+from echo.tools.apps import APPS
 
-# Procesos que nunca se cierran: el Explorador (se iría la barra de tareas),
-# el propio Echo, Ollama, las terminales y procesos del sistema.
-PROTEGIDOS = {
+# Processes that are never closed: the Explorer (the taskbar would go), Echo
+# itself, Ollama, the terminals and system processes.
+PROTECTED = {
     "explorer",
     "python",
     "pythonw",
@@ -38,138 +39,130 @@ PROTEGIDOS = {
     "system",
 }
 
-# Programas de Windows cuyo proceso no se llama igual que su comando.
-PROCESOS_CONOCIDOS = {
+# Names on the allow list that open the Explorer: never closed (see PROTECTED).
+NOT_CLOSABLE = {"explorador de archivos", "file explorer"}
+
+# Windows programs whose process isn't named like their command.
+KNOWN_PROCESSES = {
     "calc": "calculatorapp",
     "ms-settings:": "systemsettings",
 }
 
-# Segundos que esperamos a que un programa se cierre por las buenas.
-ESPERA_CIERRE = 4
+# Seconds to wait for a program to close nicely.
+CLOSE_WAIT = 4
 
 
-def _normalizar(texto: str) -> str:
-    """'GitHub Desktop.exe' -> 'githubdesktopexe'. Así se comparan nombres sin
-    importar mayúsculas, espacios ni puntos."""
-    return re.sub(r"[^a-z0-9]", "", texto.lower())
+def _normalize(text: str) -> str:
+    """'GitHub Desktop.exe' -> 'githubdesktopexe'. That way names are compared
+    regardless of case, spaces and dots."""
+    return re.sub(r"[^a-z0-9]", "", text.lower())
 
 
 @cache
-def _destinos_de_accesos() -> dict[str, str]:
-    """Averigua a qué .exe apunta cada acceso directo (.lnk) de la lista blanca.
+def _shortcut_targets() -> dict[str, str]:
+    """Finds out which .exe each shortcut (.lnk) of the allow list points to.
 
-    Python no sabe leer .lnk por sí solo, así que se lo preguntamos a Windows
-    con una sola llamada a PowerShell. Con @cache solo se hace la primera vez.
-    Devuelve ruta del acceso directo -> nombre del .exe (sin extensión).
+    Python can't read .lnk files by itself, so Windows is asked with a single
+    PowerShell call. With @cache it's only done the first time.
+    Returns path of the shortcut -> name of the .exe (without extension).
     """
-    accesos = [d for d in APLICACIONES.values() if d.lower().endswith(".lnk")]
-    if sys.platform != "win32" or not accesos:
+    shortcuts = [target for target in APPS.values() if target.lower().endswith(".lnk")]
+    if sys.platform != "win32" or not shortcuts:
         return {}
-    # Las comillas simples se escapan duplicándolas dentro de PowerShell.
-    lista = ",".join("'" + ruta.replace("'", "''") + "'" for ruta in accesos)
+    # Single quotes are escaped by doubling them inside PowerShell.
+    listed = ",".join("'" + path.replace("'", "''") + "'" for path in shortcuts)
     script = (
         "$ws = New-Object -ComObject WScript.Shell; "
-        f"foreach ($r in @({lista})) {{ $r + '|' + $ws.CreateShortcut($r).TargetPath }}"
+        f"foreach ($r in @({listed})) {{ $r + '|' + $ws.CreateShortcut($r).TargetPath }}"
     )
-    salida = subprocess.run(
+    output = subprocess.run(
         ["powershell", "-NoProfile", "-Command", script],
         capture_output=True,
         text=True,
         timeout=15,
         check=False,
     ).stdout
-    destinos = {}
-    for linea in salida.splitlines():
-        ruta, _, destino = linea.partition("|")
-        if destino:
-            destinos[ruta] = Path(destino).stem
-    return destinos
+    targets = {}
+    for line in output.splitlines():
+        path, _, target = line.partition("|")
+        if target:
+            targets[path] = Path(target).stem
+    return targets
 
 
-def _procesos_candidatos(nombre: str) -> set[str]:
-    """Nombres de proceso (normalizados) que pueden corresponder a un programa."""
-    destino = APLICACIONES[nombre]
-    candidatos = {_normalizar(nombre)}  # "discord" -> Discord.exe
-
-    if destino.lower().endswith(".lnk"):
-        # Acceso directo: el .exe al que apunta ("Visual Studio Code" -> Code.exe)
-        exe = _destinos_de_accesos().get(destino)
+def _candidate_processes(name: str) -> set[str]:
+    """Process names (normalized) that may belong to a program."""
+    target = APPS[name]
+    candidates = {_normalize(name)}  # "discord" -> Discord.exe
+    if target.lower().endswith(".lnk"):
+        # A shortcut: the .exe it points to ("Visual Studio Code" -> Code.exe)
+        exe = _shortcut_targets().get(target)
         if exe:
-            candidatos.add(_normalizar(exe))
-    elif not destino.lower().endswith(".url"):
-        # Comando o protocolo: "chrome" -> chrome.exe, "steam://open/main" -> steam.exe
-        conocido = PROCESOS_CONOCIDOS.get(destino.lower())
-        base = conocido or destino.split(":")[0]
-        candidatos.add(_normalizar(base))
-
-    return candidatos - PROTEGIDOS
-
-
-def _buscar_procesos(nombre: str) -> list[psutil.Process]:
-    """Procesos abiertos ahora mismo que corresponden al programa."""
-    candidatos = _procesos_candidatos(nombre)
-    propios = {os.getpid(), os.getppid()}  # nunca el propio Echo
-    encontrados = []
-    for proceso in psutil.process_iter(["name"]):
-        nombre_proceso = _normalizar(Path(proceso.info["name"] or "").stem)
-        if nombre_proceso in candidatos and proceso.pid not in propios:
-            encontrados.append(proceso)
-    return encontrados
+            candidates.add(_normalize(exe))
+    elif not target.lower().endswith(".url"):
+        # A command or protocol: "chrome" -> chrome.exe, "steam://open/main" -> steam.exe
+        known = KNOWN_PROCESSES.get(target.lower())
+        base = known or target.split(":")[0]
+        candidates.add(_normalize(base))
+    return candidates - PROTECTED
 
 
-def _taskkill(procesos: list[psutil.Process], forzar: bool) -> list[psutil.Process]:
-    """Pide a Windows que cierre los procesos y devuelve los que siguen abiertos.
+def _find_processes(name: str) -> list[psutil.Process]:
+    """Processes open right now that belong to the program."""
+    candidates = _candidate_processes(name)
+    own = {os.getpid(), os.getppid()}  # never Echo itself
+    found = []
+    for process in psutil.process_iter(["name"]):
+        process_name = _normalize(Path(process.info["name"] or "").stem)
+        if process_name in candidates and process.pid not in own:
+            found.append(process)
+    return found
 
-    Sin /F es como pulsar la X: el programa puede preguntar si guardar.
-    Con /F se cierra en seco y se pierde lo que no esté guardado.
+
+def _taskkill(processes: list[psutil.Process], force: bool) -> list[psutil.Process]:
+    """Asks Windows to close the processes and returns the ones still open.
+
+    Without /F it's like pressing the X: the program may ask whether to save.
+    With /F it closes at once and anything unsaved is lost.
     """
-    for exe in {p.info["name"] for p in procesos}:
-        orden = ["taskkill", "/IM", exe, "/T"] + (["/F"] if forzar else [])
-        subprocess.run(orden, capture_output=True, check=False)
-    # Esperamos un poco y miramos si de verdad se ha cerrado.
-    _, siguen = psutil.wait_procs(procesos, timeout=ESPERA_CIERRE)
-    return siguen
+    for exe in {p.info["name"] for p in processes}:
+        command = ["taskkill", "/IM", exe, "/T"] + (["/F"] if force else [])
+        subprocess.run(command, capture_output=True, check=False)
+    # Wait a little and check whether it really closed.
+    _, still_open = psutil.wait_procs(processes, timeout=CLOSE_WAIT)
+    return still_open
 
 
-@herramienta
-def cerrar_programa(nombre: str) -> str:
-    """Cierra un programa abierto. Solo puede cerrar los de la lista de programas disponibles. Si no se cierra, la herramienta ya pregunta al usuario si forzarlo.
+@tool
+def close_app(name: str) -> str:
+    """Closes an open program. Available programs: {closable_apps}. If it doesn't close, the tool itself asks the user whether to force it.
 
     Args:
-        nombre: Nombre del programa tal y como aparece en la lista de disponibles.
+        name: The program's name as it appears in the list of available ones.
     """
-    clave = nombre.strip().lower()
-    if clave not in APLICACIONES or clave == "explorador de archivos":
-        return f"No tengo '{nombre}' en la lista de programas que puedo cerrar."
+    key = name.strip().lower()
+    if key not in APPS or key in NOT_CLOSABLE:
+        return t("close.unknown", name=name)
 
-    procesos = _buscar_procesos(clave)
-    if not procesos:
-        return f"{nombre} no está abierto (o no he encontrado su proceso)."
+    processes = _find_processes(key)
+    if not processes:
+        return t("close.not_open", name=name)
 
-    # 1º por las buenas, sin preguntar.
-    siguen = _taskkill(procesos, forzar=False)
-    if not siguen:
-        return f"He cerrado {nombre}."
+    # 1st nicely, without asking.
+    still_open = _taskkill(processes, force=False)
+    if not still_open:
+        return t("close.closed", name=name)
 
-    # No se ha cerrado (está preguntando si guardar o se ha escondido junto
-    # al reloj). Forzar solo si yo digo que sí.
-    if not preguntar_al_usuario(
-        f"{nombre} no se ha cerrado. ¿Lo cierro a la fuerza? "
-        "Se perderá lo que no esté guardado"
-    ):
-        return (
-            f"{nombre} sigue abierto y el usuario no quiere forzarlo. "
-            "Puede que esté preguntando si guardar algo. No lo intentes otra vez."
-        )
-    if _taskkill(siguen, forzar=True):
-        return f"Ni a la fuerza he podido cerrar {nombre}."
-    return f"He cerrado {nombre} a la fuerza."
+    # It didn't close (it's asking whether to save, or it hid next to the
+    # clock). Forcing only if the user says yes.
+    if not ask_user(t("close.force_question", name=name)):
+        return t("close.not_forced", name=name)
+    if _taskkill(still_open, force=True):
+        return t("close.failed", name=name)
+    return t("close.forced", name=name)
 
 
-# Igual que en abrir_programa: el modelo necesita ver la lista de nombres.
-cerrar_programa.__doc__ = cerrar_programa.__doc__.replace(
-    "Solo puede cerrar los de la lista de programas disponibles.",
-    "Programas disponibles: "
-    + ", ".join(n for n in APLICACIONES if n != "explorador de archivos")
-    + ".",
+# Like in open_app: the model needs to see the list of names.
+DESCRIPTION_VALUES["closable_apps"] = ", ".join(
+    n for n in APPS if n not in NOT_CLOSABLE
 )

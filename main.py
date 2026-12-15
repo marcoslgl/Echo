@@ -22,10 +22,10 @@ from echo.dates import now
 from echo.direct_commands import summary_due
 from echo.language import t
 from echo.notify import notify
-from echo.tools.calendar import iniciar_sincronizacion, resumen_proximo_evento
-from echo.tools.control import apagar
-from echo.tools.reminders import iniciar_avisos, resumen_pendientes
-from echo.tools.system import fecha_de_hoy
+from echo.tools.calendar import next_event_summary, start_sync
+from echo.tools.control import shut_down
+from echo.tools.reminders import pending_summary, start_alerts
+from echo.tools.system import today_text
 
 
 def log_error(text: str) -> None:
@@ -62,8 +62,8 @@ def main() -> None:
     def bar() -> str:
         state = f" ({t(model_state['key'])})" if model_state["key"] else ""
         return (
-            f"{model}{state}  │  ⏰ {resumen_pendientes()}  │  "
-            f"📅 {resumen_proximo_evento()}  │  /help"
+            f"{model}{state}  │  ⏰ {pending_summary()}  │  "
+            f"📅 {next_event_summary()}  │  /help"
         )
 
     # Tab completes commands (/...) and file paths (@...).
@@ -90,13 +90,13 @@ def main() -> None:
 
     # Background thread for reminders and timers. Started before the welcome
     # so the bar already knows how many there are.
-    iniciar_avisos(alert)
+    start_alerts(alert)
     # If the calendar is connected to Google Calendar: sync it now and every few
     # minutes, in the background (without internet, the local copy is used).
-    iniciar_sincronizacion()
+    start_sync()
 
     name = config.get("user", {}).get("name", "")
-    console.welcome(model, greeting(name), f"{fecha_de_hoy()} · {resumen_pendientes()}")
+    console.welcome(model, greeting(name), f"{today_text()} · {pending_summary()}")
 
     # If Ollama is closed, open it (and close it on exit). If it was already
     # open, own_ollama stays None and it's left alone.
@@ -192,7 +192,7 @@ def chat(console: Console, brain: Brain, context: Context) -> None:
             console.info(t("main.still_running"))
 
         # "Apágate" confirmed: exit after saying goodbye.
-        if apagar.is_set():
+        if shut_down.is_set():
             break
 
 

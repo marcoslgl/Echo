@@ -1,14 +1,17 @@
-"""Archivos: buscar, leer y listar, SOLO lectura y SOLO en carpetas permitidas.
+"""Files: search, read and list, ONLY reading and ONLY in allowed folders.
 
-Seguridad:
-- Echo solo mira dentro de las carpetas de archivos.carpetas (config.yaml).
-  Por defecto: Documentos, Escritorio y Descargas.
-- Nunca entra en su propia carpeta (ahí están .env y data/), ni en carpetas
-  como .ssh o .git, ni lee archivos de secretos (.env, claves...).
-- No puede escribir, mover ni borrar nada: no hay ninguna función para eso.
+Safety:
+- Echo only looks inside the folders of files.folders (config.yaml).
+  By default: Documents, Desktop and Downloads.
+- It never goes into its own folder (where .env and data/ are), nor into
+  folders like .ssh or .git, nor reads secret files (.env, keys...).
+- It can't write, move or delete anything: there's no function for that.
 
-Los archivos largos se leen por partes, porque no caben enteros en la memoria
-de trabajo del modelo.
+Long files are read in parts, because they don't fit whole in the model's
+working memory.
+
+The folders are shown with their name in the current language
+("Escritorio/apuntes.pdf" or "Desktop/apuntes.pdf"), and both are understood.
 """
 
 import ctypes
@@ -22,33 +25,34 @@ from pathlib import Path
 
 from echo.config import ROOT, load_config
 from echo.dates import strip_accents
-from echo.tools import herramienta
+from echo.language import LANGUAGES, TEXTS, t
+from echo.tools import tool
 
-# pypdf escribe avisos ("EOF marker not found"...) que saldrían en medio de la
-# consola. Solo queremos sus errores de verdad, y esos ya los capturamos.
+# pypdf writes warnings ("EOF marker not found"...) that would show up in the
+# middle of the console. Only its real errors matter, and those are caught.
 logging.getLogger("pypdf").setLevel(logging.ERROR)
 
-# Cuántos caracteres se leen de una vez (~900 tokens). El resto, por partes.
-CARACTERES_POR_PARTE = 3000
-MAX_RESULTADOS = 15
-MAX_ARCHIVOS_REVISADOS = 50_000  # para que una búsqueda nunca tarde demasiado
+# How many characters are read at once (~900 tokens). The rest, in parts.
+PART_CHARACTERS = 3000
+MAX_RESULTS = 15
+MAX_FILES_CHECKED = 50_000  # so that a search never takes too long
 
-# Carpetas especiales de Windows: se piden al sistema porque pueden estar en
-# otro sitio (por ejemplo, dentro de OneDrive).
-CARPETAS_DE_WINDOWS = {
-    "escritorio": ("Escritorio", "{B4BFCC3A-DB2C-424C-B029-7FE99A87C641}", "Desktop"),
-    "documentos": ("Documentos", "{FDD39AD0-238F-46AF-ADB4-6C85480369C7}", "Documents"),
-    "descargas": ("Descargas", "{374DE290-123F-4565-9164-39C4925E467B}", "Downloads"),
+# Windows' special folders: code -> (id, usual name). They're asked from the
+# system because they may be somewhere else (for example, inside OneDrive).
+WINDOWS_FOLDERS = {
+    "desktop": ("{B4BFCC3A-DB2C-424C-B029-7FE99A87C641}", "Desktop"),
+    "documents": ("{FDD39AD0-238F-46AF-ADB4-6C85480369C7}", "Documents"),
+    "downloads": ("{374DE290-123F-4565-9164-39C4925E467B}", "Downloads"),
 }
-# English names (the ones in config.yaml); the Spanish ones are still valid.
-CARPETAS_DE_WINDOWS |= {
-    "desktop": CARPETAS_DE_WINDOWS["escritorio"],
-    "documents": CARPETAS_DE_WINDOWS["documentos"],
-    "downloads": CARPETAS_DE_WINDOWS["descargas"],
+# The Spanish names in the settings (up to v0.6) are still valid.
+_SPANISH_CODES = {
+    "escritorio": "desktop",
+    "documentos": "documents",
+    "descargas": "downloads",
 }
 
-# Nunca se entra en estas carpetas ni se leen estos archivos.
-CARPETAS_PROHIBIDAS = {
+# These folders are never entered and these files never read.
+FORBIDDEN_FOLDERS = {
     ".git",
     ".ssh",
     ".venv",
@@ -57,11 +61,11 @@ CARPETAS_PROHIBIDAS = {
     "__pycache__",
     "appdata",
 }
-ARCHIVOS_PROHIBIDOS = {".env", "id_rsa", "id_ed25519", "id_ecdsa"}
-EXTENSIONES_PROHIBIDAS = {".pem", ".key", ".pfx", ".p12", ".kdbx", ".env"}
+FORBIDDEN_FILES = {".env", "id_rsa", "id_ed25519", "id_ecdsa"}
+FORBIDDEN_EXTENSIONS = {".pem", ".key", ".pfx", ".p12", ".kdbx", ".env"}
 
-# Lo que sabe leer como texto.
-EXTENSIONES_TEXTO = {
+# What it can read as text.
+TEXT_EXTENSIONS = {
     ".txt",
     ".md",
     ".csv",
@@ -92,108 +96,127 @@ EXTENSIONES_TEXTO = {
 }
 
 
-# ---------------------------------------------------------------- carpetas permitidas
+# ---------------------------------------------------------------- allowed folders
 
 
-def _carpeta_de_windows(guid: str) -> Path | None:
-    """Ruta real de una carpeta especial (SHGetKnownFolderPath de Windows)."""
+def _known_folder(guid: str) -> Path | None:
+    """The real path of a special folder (Windows' SHGetKnownFolderPath)."""
     try:
         guid_bytes = (ctypes.c_byte * 16).from_buffer_copy(uuid.UUID(guid).bytes_le)
-        ruta = ctypes.c_wchar_p()
+        path = ctypes.c_wchar_p()
         if ctypes.windll.shell32.SHGetKnownFolderPath(
-            guid_bytes, 0, None, ctypes.byref(ruta)
+            guid_bytes, 0, None, ctypes.byref(path)
         ):
             return None
-        resultado = Path(ruta.value)
-        ctypes.windll.ole32.CoTaskMemFree(ruta)
-        return resultado
-    except (AttributeError, OSError, ValueError):  # no es Windows
+        result = Path(path.value)
+        ctypes.windll.ole32.CoTaskMemFree(path)
+        return result
+    except (AttributeError, OSError, ValueError):  # not Windows
         return None
 
 
-def _carpetas_permitidas() -> dict[str, Path]:
-    """{"Escritorio": Path(...), ...} según archivos.carpetas de la configuración."""
-    nombres = load_config().get("files", {}).get("folders") or []
-    carpetas = {}
-    for nombre in nombres:
-        clave = strip_accents(str(nombre).strip().lower())
-        if clave in CARPETAS_DE_WINDOWS:
-            etiqueta, guid, en_ingles = CARPETAS_DE_WINDOWS[clave]
-            ruta = _carpeta_de_windows(guid) or Path.home() / en_ingles
-        else:  # una ruta escrita a mano (en config.local.yaml)
-            ruta = Path(os.path.expanduser(str(nombre)))
-            etiqueta = ruta.name
-        if ruta.is_dir():
-            carpetas[etiqueta] = ruta.resolve()
-    return carpetas
+def windows_folder(code: str) -> Path:
+    """The user's Desktop, Documents or Downloads folder ("desktop", "documents"...)."""
+    guid, usual_name = WINDOWS_FOLDERS[code]
+    return _known_folder(guid) or Path.home() / usual_name
 
 
-PERMITIDAS = _carpetas_permitidas()
+def _allowed_folders() -> dict[str, Path]:
+    """{"desktop": Path(...), ...} from files.folders in the settings. The key is
+    the code of a special folder, or the name of a folder written by hand."""
+    names = load_config().get("files", {}).get("folders") or []
+    folders = {}
+    for name in names:
+        key = strip_accents(str(name).strip().lower())
+        key = _SPANISH_CODES.get(key, key)
+        if key in WINDOWS_FOLDERS:
+            path = windows_folder(key)
+        else:  # a path written by hand (in config.local.yaml)
+            path = Path(os.path.expanduser(str(name)))
+            key = path.name
+        if path.is_dir():
+            folders[key] = path.resolve()
+    return folders
 
 
-def _dentro_de(ruta: Path, carpeta: Path) -> bool:
-    return ruta == carpeta or carpeta in ruta.parents
+FOLDERS = _allowed_folders()
 
 
-def permitido(ruta: Path) -> bool:
-    """¿Puede Echo mirar esta ruta?"""
-    ruta = ruta.resolve()  # resuelve "..", accesos directos de carpeta, etc.
-    base = next((c for c in PERMITIDAS.values() if _dentro_de(ruta, c)), None)
+def _label(key: str, code: str | None = None) -> str:
+    """The name shown for an allowed folder: "Escritorio" or "Desktop"."""
+    if key not in WINDOWS_FOLDERS:
+        return key
+    text_key = f"files.folder_{key}"
+    return TEXTS[code][text_key] if code else t(text_key)
+
+
+def labels() -> dict[str, Path]:
+    """The allowed folders with their name in the current language: {"Escritorio": Path}."""
+    return {_label(key): path for key, path in FOLDERS.items()}
+
+
+def _inside(path: Path, folder: Path) -> bool:
+    return path == folder or folder in path.parents
+
+
+def allowed(path: Path) -> bool:
+    """May Echo look at this path?"""
+    path = path.resolve()  # resolves "..", folder shortcuts, etc.
+    base = next((f for f in FOLDERS.values() if _inside(path, f)), None)
     if base is None:
-        return False  # fuera de las carpetas permitidas
-    if _dentro_de(ruta, ROOT.resolve()):
-        return False  # la carpeta de Echo: secretos y datos personales
-    # Solo se mira lo que hay por debajo de la carpeta permitida (si no, una
-    # carpeta permitida que viviera dentro de "AppData" quedaría bloqueada).
-    if any(
-        parte.lower() in CARPETAS_PROHIBIDAS for parte in ruta.relative_to(base).parts
-    ):
+        return False  # outside the allowed folders
+    if _inside(path, ROOT.resolve()):
+        return False  # Echo's folder: secrets and personal data
+    # Only what's below the allowed folder is checked (otherwise an allowed
+    # folder that lived inside "AppData" would be blocked).
+    if any(part.lower() in FORBIDDEN_FOLDERS for part in path.relative_to(base).parts):
         return False
-    nombre = ruta.name.lower()
+    name = path.name.lower()
     return not (
-        nombre in ARCHIVOS_PROHIBIDOS
-        or ruta.suffix.lower() in EXTENSIONES_PROHIBIDAS
-        or nombre.startswith(".env")
+        name in FORBIDDEN_FILES
+        or path.suffix.lower() in FORBIDDEN_EXTENSIONS
+        or name.startswith(".env")
     )
 
 
-def mostrar(ruta: Path) -> str:
-    """'Escritorio/apuntes/tema1.pdf' (sin revelar C:/Users/...)."""
-    ruta = ruta.resolve()
-    for etiqueta, carpeta in PERMITIDAS.items():
-        if _dentro_de(ruta, carpeta):
-            relativa = ruta.relative_to(carpeta).as_posix()
-            return etiqueta if relativa == "." else f"{etiqueta}/{relativa}"
-    return ruta.name
+def show(path: Path) -> str:
+    """'Escritorio/apuntes/tema1.pdf' (without revealing C:/Users/...)."""
+    path = path.resolve()
+    for key, folder in FOLDERS.items():
+        if _inside(path, folder):
+            relative = path.relative_to(folder).as_posix()
+            label = _label(key)
+            return label if relative == "." else f"{label}/{relative}"
+    return path.name
 
 
-def recorrer(carpeta: Path, carpetas: bool = False, excluir: frozenset = frozenset()):
-    """Todos los archivos permitidos de una carpeta y sus subcarpetas (o, con
-    carpetas=True, las subcarpetas). Para en MAX_ARCHIVOS_REVISADOS.
-
-    excluir: nombres de carpetas (en minúsculas) en las que ni se entra.
+def walk(folder: Path, folders: bool = False, exclude: frozenset = frozenset()):
+    """Every allowed file of a folder and its subfolders (or, with folders=True,
+    the subfolders). Stops at MAX_FILES_CHECKED.
+    exclude: names of folders (lowercase) that aren't even entered.
     """
-    revisados = 0
-    for raiz, subcarpetas, archivos in os.walk(carpeta):
-        # Quitar de la lista las carpetas que no hay que visitar (os.walk lo respeta).
-        subcarpetas[:] = [
+    checked = 0
+    for root, subfolders, names in os.walk(folder):
+        # Remove from the list the folders not to visit (os.walk respects it).
+        subfolders[:] = [
             s
-            for s in subcarpetas
+            for s in subfolders
             if not s.startswith(".")
-            and s.lower() not in excluir
-            and permitido(Path(raiz) / s)
+            and s.lower() not in exclude
+            and allowed(Path(root) / s)
         ]
-        for nombre in subcarpetas if carpetas else archivos:
-            revisados += 1
-            if revisados > MAX_ARCHIVOS_REVISADOS:
+        for name in subfolders if folders else names:
+            checked += 1
+            if checked > MAX_FILES_CHECKED:
                 return
-            ruta = Path(raiz) / nombre
-            if permitido(ruta):
-                yield ruta
+            path = Path(root) / name
+            if allowed(path):
+                yield path
 
 
-# Palabras que no cuentan al buscar: "la factura de la luz" busca "factura" y "luz".
-PALABRAS_VACIAS = {
+# Words that don't count when searching: "la factura de la luz" searches
+# "factura" and "luz"; "the electricity bill" searches "electricity" and "bill".
+STOP_WORDS = {
     "el",
     "la",
     "los",
@@ -210,225 +233,240 @@ PALABRAS_VACIAS = {
     "fichero",
     "documento",
     "carpeta",
+    "the",
+    "a",
+    "an",
+    "of",
+    "my",
+    "and",
+    "in",
+    "file",
+    "document",
+    "folder",
 }
 
 
-def _coincide(ruta: Path, buscado: str) -> int:
-    """0 si no se parece; 2 si el nombre es exactamente lo buscado; 1 si
-    contiene todas sus palabras ("factura de la luz" -> "factura luz.docx")."""
-    nombre, solo_nombre = _palabras(ruta.name), _palabras(ruta.stem)
-    buscado = _palabras(buscado)
-    if buscado in (nombre, solo_nombre):
+def _words(text: str) -> str:
+    """To compare names: without accents or case, and _ - . as spaces
+    ("Ensayo_IA.txt" and "ensayo ia txt" become equal)."""
+    return " ".join(re.split(r"[\s_\-.]+", strip_accents(text.lower()))).strip()
+
+
+def _match(path: Path, wanted: str) -> int:
+    """0 if it doesn't look alike; 2 if the name is exactly what's wanted; 1 if
+    it has all its words ("factura de la luz" -> "factura luz.docx")."""
+    name, only_name = _words(path.name), _words(path.stem)
+    wanted = _words(wanted)
+    if wanted in (name, only_name):
         return 2
-    palabras = [p for p in buscado.split() if p not in PALABRAS_VACIAS]
-    return 1 if palabras and all(p in nombre for p in palabras) else 0
+    words = [w for w in wanted.split() if w not in STOP_WORDS]
+    return 1 if words and all(w in name for w in words) else 0
 
 
-def _palabras(texto: str) -> str:
-    """Para comparar nombres: sin tildes ni mayúsculas, y _ - . como espacios
-    ("Ensayo_IA.txt" y "ensayo ia txt" quedan iguales)."""
-    return " ".join(re.split(r"[\s_\-.]+", strip_accents(texto.lower()))).strip()
-
-
-def _buscar(buscado: str, carpetas: bool = False) -> list[Path]:
-    """Archivos (o carpetas) que se parecen a lo buscado, los exactos primero."""
-    encontrados = [
-        (puntos, ruta)
-        for carpeta in PERMITIDAS.values()
-        for ruta in recorrer(carpeta, carpetas)
-        if (puntos := _coincide(ruta, buscado))
+def _find(wanted: str, folders: bool = False) -> list[Path]:
+    """Files (or folders) that look like what's wanted, the exact ones first."""
+    found = [
+        (points, path)
+        for folder in FOLDERS.values()
+        for path in walk(folder, folders)
+        if (points := _match(path, wanted))
     ]
-    exactos = [r for p, r in encontrados if p == 2]
-    return exactos or [r for _, r in encontrados]
+    exact = [p for points, p in found if points == 2]
+    return exact or [p for _, p in found]
 
 
-# ---------------------------------------------------------------- encontrar un archivo
+# ---------------------------------------------------------------- finding a file
 
 
-def resolver(texto: str, carpeta_valida: bool = False) -> Path | str:
-    """De lo que escribe el usuario o el modelo a una ruta permitida.
+def _every_label() -> dict[str, Path]:
+    """Every name of the allowed folders, in every language (without accents)."""
+    every = {}
+    for key, path in FOLDERS.items():
+        for code in LANGUAGES:
+            every[strip_accents(_label(key, code).lower())] = path
+        every[strip_accents(key.lower())] = path
+    return every
 
-    Acepta "Escritorio/apuntes.txt", "apuntes" o "los apuntes de física" (lo
-    busca) o una ruta completa. Devuelve la ruta, o un texto con el problema.
+
+def resolve(text: str, folder: bool = False) -> Path | str:
+    """From what the user or the model writes to an allowed path.
+
+    Accepts "Escritorio/apuntes.txt" (or "Desktop/apuntes.txt"), "apuntes" or
+    "los apuntes de física" (it searches for it) or a full path. Returns the
+    path, or a text with the problem.
     """
-    texto = texto.strip().strip('"').lstrip("@").replace("\\", "/").strip("/")
-    if not texto:
-        return "Falta qué archivo."
-    primera, _, resto = texto.partition("/")
-    etiquetas = {strip_accents(e.lower()): c for e, c in PERMITIDAS.items()}
-    que = "carpeta" if carpeta_valida else "archivo"
+    text = text.strip().strip('"').lstrip("@").replace("\\", "/").strip("/")
+    if not text:
+        return t("files.missing")
 
-    if strip_accents(primera.lower()) in etiquetas:
-        ruta = etiquetas[strip_accents(primera.lower())] / resto
-    elif Path(texto).is_absolute():
-        ruta = Path(texto)
+    first, _, rest = text.partition("/")
+    every = _every_label()
+    what = t("files.a_folder" if folder else "files.a_file")
+    folders_text = ", ".join(labels())
+    if strip_accents(first.lower()) in every:
+        path = every[strip_accents(first.lower())] / rest
+    elif Path(text).is_absolute():
+        path = Path(text)
     else:
-        # Solo un nombre o unas palabras: lo buscamos en las carpetas permitidas.
-        encontrados = _buscar(texto, carpetas=carpeta_valida)
-        if not encontrados:
-            return f"No encuentro ningún {que} que se llame '{texto}' en {', '.join(PERMITIDAS)}."
-        if len(encontrados) > 1:
-            lista = "; ".join(mostrar(r) for r in encontrados[:5])
-            return f"Hay varios: {lista}. Pregunta al usuario cuál."
-        ruta = encontrados[0]
+        # Only a name or some words: searched in the allowed folders.
+        found = _find(text, folders=folder)
+        if not found:
+            return t("files.not_found", what=what, text=text, folders=folders_text)
+        if len(found) > 1:
+            listed = "; ".join(show(p) for p in found[:5])
+            return t("files.several", list=listed)
+        path = found[0]
 
-    if not permitido(ruta):
-        return f"No tengo permiso para mirar '{texto}'. Solo puedo leer en: {', '.join(PERMITIDAS)}."
-    if not ruta.exists():
-        return f"No existe '{mostrar(ruta)}'."
-    if carpeta_valida != ruta.is_dir():
-        return f"'{mostrar(ruta)}' es una {'carpeta' if ruta.is_dir() else 'archivo'}."
-    return ruta
-
-
-# ---------------------------------------------------------------- leer
+    if not allowed(path):
+        return t("files.not_allowed", text=text, folders=folders_text)
+    if not path.exists():
+        return t("files.does_not_exist", file=show(path))
+    if folder != path.is_dir():
+        is_what = t("files.is_folder" if path.is_dir() else "files.is_file")
+        return f"'{show(path)}' {is_what}."
+    return path
 
 
-def leer_texto(ruta: Path) -> str:
-    """Todo el texto de un archivo (texto, PDF o Word). ValueError si no sabe leerlo."""
-    extension = ruta.suffix.lower()
+# ---------------------------------------------------------------- reading
+
+
+def read_text(path: Path) -> str:
+    """All the text of a file (text, PDF or Word). ValueError if it can't read it."""
+    extension = path.suffix.lower()
     if extension == ".pdf":
-        from pypdf import PdfReader  # se importa aquí: solo hace falta con PDF
+        from pypdf import PdfReader  # imported here: only needed with PDFs
 
-        paginas = PdfReader(ruta).pages
+        pages = PdfReader(path).pages
+        page = t("files.page")
         return "\n\n".join(
-            f"[Página {i}]\n{pagina.extract_text() or ''}"
-            for i, pagina in enumerate(paginas, 1)
+            f"[{page} {i}]\n{p.extract_text() or ''}" for i, p in enumerate(pages, 1)
         )
     if extension == ".docx":
         from docx import Document
 
-        documento = Document(ruta)
-        lineas = [p.text for p in documento.paragraphs]
-        for tabla in documento.tables:
-            lineas += [" | ".join(c.text for c in fila.cells) for fila in tabla.rows]
-        return "\n".join(lineas)
-    if extension in EXTENSIONES_TEXTO or not extension:
-        datos = ruta.read_bytes()
-        for codificacion in (
-            "utf-8-sig",
-            "cp1252",
-        ):  # cp1252: textos antiguos de Windows
+        document = Document(path)
+        lines = [p.text for p in document.paragraphs]
+        for table in document.tables:
+            lines += [" | ".join(c.text for c in row.cells) for row in table.rows]
+        return "\n".join(lines)
+    if extension in TEXT_EXTENSIONS or not extension:
+        data = path.read_bytes()
+        for encoding in ("utf-8-sig", "cp1252"):  # cp1252: old Windows texts
             try:
-                return datos.decode(codificacion)
+                return data.decode(encoding)
             except UnicodeDecodeError:
                 continue
-        return datos.decode("utf-8", errors="replace")
-    raise ValueError(
-        f"no sé leer archivos {extension} (sí: texto, código, PDF y Word .docx)"
-    )
+        return data.decode("utf-8", errors="replace")
+    raise ValueError(t("files.unknown_type", extension=extension))
 
 
-def tamano(bytes_: int) -> str:
-    for unidad in ("B", "KB", "MB", "GB"):
-        if bytes_ < 1024 or unidad == "GB":
-            return (
-                f"{bytes_:.0f} {unidad}"
-                if unidad == "B"
-                else f"{bytes_:.1f} {unidad}".replace(".", ",")
-            )
-        bytes_ /= 1024
+def size_text(size: int) -> str:
+    """1234567 -> '1,2 MB' ('1.2 MB' in English)."""
+    for unit in ("B", "KB", "MB", "GB"):
+        if size < 1024 or unit == "GB":
+            if unit == "B":
+                return f"{size:.0f} {unit}"
+            text = f"{size:.1f} {unit}"
+            return text if t("files.decimal_point") == "." else text.replace(".", ",")
+        size /= 1024
     return ""
 
 
-def _describir(ruta: Path, solo_nombre: bool = False) -> str:
+def _describe(path: Path, only_name: bool = False) -> str:
     """'Escritorio/apuntes.pdf (1,2 MB, cambiado el 03/10/2026)'."""
-    datos = ruta.stat()
-    fecha = datetime.fromtimestamp(datos.st_mtime).astimezone()  # hora local
-    nombre = ruta.name if solo_nombre else mostrar(ruta)
-    return f"{nombre} ({tamano(datos.st_size)}, cambiado el {fecha:%d/%m/%Y})"
+    data = path.stat()
+    changed = datetime.fromtimestamp(data.st_mtime).astimezone()  # local time
+    name = path.name if only_name else show(path)
+    return t(
+        "files.description",
+        name=name,
+        size=size_text(data.st_size),
+        date=f"{changed:%d/%m/%Y}",
+    )
 
 
-# ---------------------------------------------------------------- herramientas
+# ---------------------------------------------------------------- tools
 
 
-@herramienta
-def buscar_archivos(texto: str) -> str:
-    """Busca archivos del usuario por su nombre (en Documentos, Escritorio y Descargas). Úsala para "¿dónde tengo los apuntes de física?", "busca mis PDF de...".
-
-    Args:
-        texto: Parte del nombre del archivo, p. ej. "fisica", "factura" o ".pdf".
-    """
-    if not (texto or "").strip():
-        return "Falta qué buscar."
-    encontrados = _buscar(texto)
-    if not encontrados:
-        return f"No hay ningún archivo con '{texto}' en {', '.join(PERMITIDAS)}."
-    # los más recientes primero
-    encontrados.sort(key=lambda r: r.stat().st_mtime, reverse=True)
-    lineas = [_describir(r) for r in encontrados[:MAX_RESULTADOS]]
-    if len(encontrados) > MAX_RESULTADOS:
-        lineas.append(f"... y {len(encontrados) - MAX_RESULTADOS} más.")
-    return "\n".join(lineas)
-
-
-@herramienta
-def leer_archivo(ruta: str, parte: int = 1) -> str:
-    """Lee un archivo del usuario (texto, código, PDF o Word) para resumirlo o responder sobre él. Solo lectura. Los largos van por partes.
+@tool
+def find_files(text: str) -> str:
+    """Finds the user's files by their name (in Documents, Desktop and Downloads). Use it for "where are my physics notes?", "find my PDFs about...".
 
     Args:
-        ruta: La ruta que da buscar_archivos ("Escritorio/apuntes.txt") o, si no la sabes, una palabra del nombre ("factura"): la herramienta lo busca.
-        parte: Qué parte leer (1 la primera). Pide la siguiente solo si hace falta.
+        text: Part of the file's name, e.g. "physics", "invoice" or ".pdf".
     """
-    archivo = resolver(ruta)
-    if isinstance(archivo, str):
-        return archivo
+    if not (text or "").strip():
+        return t("files.missing_search")
+    found = _find(text)
+    if not found:
+        return t("files.no_file_with", text=text, folders=", ".join(labels()))
+    # the most recent first
+    found.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+    lines = [_describe(p) for p in found[:MAX_RESULTS]]
+    if len(found) > MAX_RESULTS:
+        lines.append(t("files.more", count=len(found) - MAX_RESULTS))
+    return "\n".join(lines)
+
+
+@tool
+def read_file(path: str, part: int = 1) -> str:
+    """Reads a file of the user (text, code, PDF or Word) to summarise it or answer about it. Read only. Long ones come in parts.
+
+    Args:
+        path: The path find_files gives ("Desktop/notes.txt") or, if you don't know it, a word of its name ("invoice"): the tool searches for it.
+        part: Which part to read (1 the first). Ask for the next one only if needed.
+    """
+    file = resolve(path)
+    if isinstance(file, str):
+        return file
     try:
-        texto = leer_texto(archivo)
+        text = read_text(file)
     except ValueError as error:
-        return f"No puedo leer {mostrar(archivo)}: {error}."
-    except Exception as error:  # noqa: BLE001 (PDF roto, Word dañado...: lo contamos)
-        return f"No puedo leer {mostrar(archivo)}: está dañado o protegido ({error})."
-    if not texto.strip():
-        return (
-            f"{mostrar(archivo)} no tiene texto que pueda leer (¿es un PDF escaneado?)."
-        )
+        return t("files.cannot_read", file=show(file), error=error)
+    except Exception as error:  # noqa: BLE001 (broken PDF, damaged Word...: reported)
+        return t("files.damaged", file=show(file), error=error)
+    if not text.strip():
+        return t("files.no_text", file=show(file))
 
-    total = max(1, math.ceil(len(texto) / CARACTERES_POR_PARTE))
+    total = max(1, math.ceil(len(text) / PART_CHARACTERS))
     try:
-        parte = min(max(1, int(parte)), total)
+        part = min(max(1, int(part)), total)
     except (TypeError, ValueError):
-        parte = 1
-    trozo = texto[(parte - 1) * CARACTERES_POR_PARTE : parte * CARACTERES_POR_PARTE]
-    cabecera = f"{mostrar(archivo)} (parte {parte} de {total}):\n"
-    if parte < total:
-        # No caben todas las partes a la vez en la memoria del modelo: que lo
-        # diga en vez de resumir medio archivo como si fuera entero.
-        pie = (
-            f"\n[Esto es solo la parte {parte} de {total}. Si resumes, di que es "
-            f"solo el principio. Lee la parte {parte + 1} solo si el usuario la pide.]"
-        )
+        part = 1
+    piece = text[(part - 1) * PART_CHARACTERS : part * PART_CHARACTERS]
+    header = t("files.part_header", file=show(file), part=part, total=total) + "\n"
+    if part < total:
+        # Not every part fits at once in the model's memory: it must say so
+        # instead of summarising half a file as if it were whole.
+        footer = "\n" + t("files.part_footer", part=part, total=total, next=part + 1)
     else:
-        pie = "\n[Fin del archivo.]"
-    return cabecera + trozo + pie
+        footer = "\n" + t("files.end")
+    return header + piece + footer
 
 
-@herramienta
-def ver_carpeta(carpeta: str = "") -> str:
-    """Lista lo que hay en una carpeta del usuario. Sin carpeta, dice qué carpetas puede mirar Echo.
+@tool
+def list_folder(folder: str = "") -> str:
+    """Lists what's in a folder of the user. Without a folder, says which folders Echo can look at.
 
     Args:
-        carpeta: P. ej. "Descargas" o "Documentos/clase". Vacío ("") para ver las disponibles.
+        folder: E.g. "Downloads" or "Documents/class". Empty ("") to see the available ones.
     """
-    if not (carpeta or "").strip():
-        return "Puedo mirar en: " + ", ".join(PERMITIDAS) + "."
-    ruta = resolver(carpeta, carpeta_valida=True)
-    if isinstance(ruta, str):
-        return ruta
-    elementos = [
-        e for e in ruta.iterdir() if not e.name.startswith(".") and permitido(e)
-    ]
-    carpetas = sorted(
-        (e for e in elementos if e.is_dir()), key=lambda e: e.name.lower()
+    if not (folder or "").strip():
+        return t("files.can_look", folders=", ".join(labels()))
+    path = resolve(folder, folder=True)
+    if isinstance(path, str):
+        return path
+
+    entries = [e for e in path.iterdir() if not e.name.startswith(".") and allowed(e)]
+    subfolders = sorted(
+        (e for e in entries if e.is_dir()), key=lambda e: e.name.lower()
     )
-    archivos = sorted(
-        (e for e in elementos if e.is_file()), key=lambda e: e.name.lower()
-    )
-    lineas = [f"[carpeta] {c.name}" for c in carpetas] + [
-        _describir(a, solo_nombre=True) for a in archivos
+    names = sorted((e for e in entries if e.is_file()), key=lambda e: e.name.lower())
+    lines = [f"[{t('files.folder')}] {f.name}" for f in subfolders] + [
+        _describe(f, only_name=True) for f in names
     ]
-    if not lineas:
-        return f"{mostrar(ruta)} está vacía."
-    if len(lineas) > 50:
-        lineas = [*lineas[:50], f"... y {len(lineas) - 50} más."]
-    return f"{mostrar(ruta)}:\n" + "\n".join(lineas)
+    if not lines:
+        return t("files.empty", folder=show(path))
+    if len(lines) > 50:
+        lines = [*lines[:50], t("files.more", count=len(lines) - 50)]
+    return f"{show(path)}:\n" + "\n".join(lines)

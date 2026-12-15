@@ -1,21 +1,21 @@
-"""Agenda: eventos con fecha (exámenes, citas médicas...) para consultarlos.
+"""Calendar: events with a date (exams, doctor's appointments...) to check them.
 
-Diferencia con los recordatorios: un recordatorio AVISA a una hora y desaparece;
-la agenda GUARDA eventos para preguntar por ellos ("¿qué tengo esta semana?").
+The difference with reminders: a reminder ALERTS at a time and disappears;
+the calendar KEEPS events to ask about them ("what do I have this week?").
 
-- Se guarda en data/agenda.json (no se sube a git).
-- El modelo nunca ve la agenda entera: solo lo que consulta con las herramientas.
-- Al añadir un evento con hora, Echo pregunta si quiero un aviso antes.
-- Si está conectada con Google Calendar (echo/google_calendar.py), agenda.json
-  es una copia local: lo que apunto o borro va también a Google, y lo de Google
-  se descarga al abrir Echo, cada 5 minutos y antes de cada consulta.
+- Stored in data/calendar.json (never committed).
+- The model never sees the whole calendar: only what it checks with the tools.
+- When adding an event with a time, Echo asks whether to alert before.
+- If it's connected to Google Calendar (echo/google_calendar.py), calendar.json
+  is a local copy: what's added or deleted also goes to Google, and Google's
+  events are downloaded on opening Echo, every 5 minutes and before every check.
 """
 
 import json
 import threading
-import time
 from contextlib import suppress
 from datetime import date, datetime, timedelta
+from time import monotonic, sleep
 
 from echo import google_calendar as google
 from echo.config import DATA, load_config
@@ -31,464 +31,486 @@ from echo.dates import (
     today,
     weekday_name,
 )
-from echo.language import t
+from echo.language import current, t
 from echo.tools import (
-    CANCELADA,
-    coincide,
-    es_si,
-    herramienta,
-    peticion_del_usuario,
-    pide_varios,
-    preguntar_al_usuario,
+    ask_user,
+    asks_for_several,
+    cancelled,
+    is_yes,
+    matches,
+    tool,
+    user_request,
 )
-from echo.tools.reminders import programar_aviso
+from echo.tools.reminders import schedule_alert
 
-ARCHIVO = DATA / "calendar.json"
+FILE = DATA / "calendar.json"
 
-# Cuánto antes avisar de un evento con hora (si digo que sí). Se cambia en la config.
-MINUTOS_AVISO = load_config().get("calendar", {}).get("reminder_minutes_before", 60)
-
-
-# ---------------------------------------------------------------- guardar y cargar
-# Cada evento: {"id": 1, "titulo": "Examen de física", "fecha": "2026-10-15", "hora": "09:00"}
-# "hora" es "" si es de día completo. Con Google Calendar, además "google_id":
-# el identificador del evento en Google (sin él, aún no se ha subido).
-
-# Solo uno a la vez cambia la agenda: la sincronización va en otro hilo, y sin
-# esto podría pisar un evento recién apuntado.
-_candado = threading.RLock()
+# How long before an event with a time to alert (if the user says yes). Changed in the settings.
+ALERT_MINUTES = load_config().get("calendar", {}).get("reminder_minutes_before", 60)
 
 
-def _cargar() -> list[dict]:
-    if ARCHIVO.exists():
-        return json.loads(ARCHIVO.read_text(encoding="utf-8"))
-    return []
+# ---------------------------------------------------------------- saving and loading
+
+# Each event: {"id": 1, "title": "Physics exam", "date": "2026-10-15", "time": "09:00"}
+# "time" is "" if it's all day. With Google Calendar, also "google_id": the
+# event's id in Google (without it, it hasn't been uploaded yet).
+
+# The Spanish keys used up to v0.6: they're renamed when the file is read.
+_OLD_KEYS = {"titulo": "title", "fecha": "date", "hora": "time"}
+
+# Only one at a time changes the calendar: the sync runs in another thread,
+# and without this it could overwrite an event that was just added.
+_lock = threading.RLock()
 
 
-def _guardar(eventos: list[dict]) -> None:
-    # Primero a un archivo temporal y luego se cambia por el bueno: quien lea
-    # a la vez (la barra de la consola) nunca ve el archivo a medio escribir.
-    ARCHIVO.parent.mkdir(exist_ok=True)
-    temporal = ARCHIVO.with_suffix(".tmp")
-    temporal.write_text(
-        json.dumps(eventos, ensure_ascii=False, indent=2), encoding="utf-8"
+def _load() -> list[dict]:
+    if not FILE.exists():
+        return []
+    events = json.loads(FILE.read_text(encoding="utf-8"))
+    return [{_OLD_KEYS.get(k, k): v for k, v in e.items()} for e in events]
+
+
+def _save(events: list[dict]) -> None:
+    # First to a temporary file and then swapped for the real one: whoever
+    # reads at the same time (the console's bar) never sees a half-written file.
+    FILE.parent.mkdir(exist_ok=True)
+    temporary = FILE.with_suffix(".tmp")
+    temporary.write_text(
+        json.dumps(events, ensure_ascii=False, indent=2), encoding="utf-8"
     )
-    temporal.replace(ARCHIVO)
+    temporary.replace(FILE)
 
 
 # ---------------------------------------------------------------- Google Calendar
 
-DIAS_ATRAS = 60  # lo que se sincroniza: de hace 2 meses...
-DIAS_ADELANTE = 365  # ...a dentro de un año
-CADA_MINUTOS = 5  # cada cuánto se pone al día en segundo plano
-_ultima_sincronizacion = 0.0  # time.monotonic() de la última que salió bien
+DAYS_BACK = 60  # what's synced: from 2 months ago...
+DAYS_AHEAD = 365  # ...to a year from now
+EVERY_MINUTES = 5  # how often it syncs in the background
+
+_last_sync = 0.0  # monotonic() of the last one that worked
 
 
-def sincronizar(si_hace_mas_de: float = 0) -> None:
-    """Pone la copia local al día con Google Calendar, en los dos sentidos.
+def sync(if_older_than: float = 0) -> None:
+    """Brings the local copy up to date with Google Calendar, both ways.
 
-    1. Sube lo apuntado sin conexión (eventos sin google_id que no han pasado).
-    2. Descarga lo de Google y sustituye lo que había en esas fechas: así entra
-       lo añadido desde el móvil y sale lo borrado allí.
-    Sin conexión no hace nada: la agenda sigue con la última copia.
-    'si_hace_mas_de': segundos; si la última fue más reciente, no repite.
+    1. Uploads what was added offline (events without google_id that haven't passed).
+    2. Downloads Google's events and replaces what there was on those dates:
+       so what was added from the phone comes in and what was deleted there goes.
+    Offline it does nothing: the calendar keeps the last copy.
+    'if_older_than': seconds; if the last one was more recent, it doesn't repeat.
     """
-    global _ultima_sincronizacion
+    global _last_sync
     if not google.enabled():
         return
-    if time.monotonic() - _ultima_sincronizacion < si_hace_mas_de:
+    if monotonic() - _last_sync < if_older_than:
         return
-    # Si otro está cambiando la agenda (o esperando un "sí"), ya se hará luego.
-    if not _candado.acquire(blocking=False):
+    # If someone else is changing the calendar (or waiting for a "yes"), later.
+    if not _lock.acquire(blocking=False):
         return
     try:
-        eventos = _cargar()
-        for evento in eventos:
-            if not evento.get("google_id") and _fecha(evento) >= today():
-                evento["google_id"] = google.create(
-                    evento["titulo"], evento["fecha"], evento["hora"]
+        events = _load()
+        for event in events:
+            if not event.get("google_id") and _date(event) >= today():
+                event["google_id"] = google.create(
+                    event["title"], event["date"], event["time"]
                 )
-                _guardar(eventos)  # uno a uno: si se corta, no se sube dos veces
+                _save(events)  # one by one: if it's cut, nothing is uploaded twice
 
-        desde = today() - timedelta(days=DIAS_ATRAS)
-        hasta = today() + timedelta(days=DIAS_ADELANTE)
-        de_google = google.download(desde, hasta)
-        # Se quedan los de fuera de esas fechas y los antiguos que nunca se subieron.
-        quedan = [
-            e
-            for e in eventos
-            if not desde <= _fecha(e) <= hasta or not e.get("google_id")
+        start = today() - timedelta(days=DAYS_BACK)
+        end = today() + timedelta(days=DAYS_AHEAD)
+        from_google = google.download(start, end)
+        # The ones outside those dates stay, and the old ones never uploaded.
+        kept = [
+            e for e in events if not start <= _date(e) <= end or not e.get("google_id")
         ]
-        siguiente = max((e["id"] for e in quedan), default=0)
-        for numero, evento in enumerate(de_google, siguiente + 1):
-            evento["id"] = numero
-        _guardar(quedan + de_google)
-        _ultima_sincronizacion = time.monotonic()
+        next_id = max((e["id"] for e in kept), default=0)
+        for number, event in enumerate(from_google, next_id + 1):
+            event["id"] = number
+        _save(kept + from_google)
+        _last_sync = monotonic()
     except google.Offline:
-        pass  # sin internet: se reintenta más tarde
+        pass  # without internet: retried later
     finally:
-        _candado.release()
+        _lock.release()
 
 
-def iniciar_sincronizacion() -> None:
-    """Hilo en segundo plano: sincroniza al abrir Echo y cada CADA_MINUTOS."""
+def start_sync() -> None:
+    """A background thread: syncs on opening Echo and every EVERY_MINUTES."""
     if not google.enabled():
         return
 
-    def bucle() -> None:
+    def loop() -> None:
         while True:
-            # Un fallo raro no debe parar el hilo: se reintenta en la siguiente vuelta.
+            # A rare failure mustn't stop the thread: it's retried next time round.
             with suppress(Exception):
-                sincronizar()
-            time.sleep(CADA_MINUTOS * 60)
+                sync()
+            sleep(EVERY_MINUTES * 60)
 
-    # daemon: al cerrar Echo, el hilo se cierra con él.
-    threading.Thread(target=bucle, daemon=True).start()
+    # daemon: when Echo closes, the thread closes with it.
+    threading.Thread(target=loop, daemon=True).start()
 
 
-def _borrar_de_google(eventos: list[dict]) -> str | None:
-    """Borra de Google los que estén allí. Devuelve el problema, o None si va bien."""
-    for evento in eventos:
-        if evento.get("google_id") and google.enabled():
+def _delete_from_google(events: list[dict]) -> str | None:
+    """Deletes from Google the ones that are there. Returns the problem, or None if all went well."""
+    for event in events:
+        if event.get("google_id") and google.enabled():
             try:
-                google.delete(evento["google_id"])
+                google.delete(event["google_id"])
             except google.Offline as error:
-                # Lo que sí se haya borrado allí desaparece en la próxima sincronización.
-                return (
-                    f"No he podido borrarlo de Google Calendar ({error}). Sigue en la "
-                    "agenda: díselo al usuario para que lo intente cuando haya conexión."
-                )
+                # Whatever was deleted there disappears in the next sync.
+                return t("calendar_tool.google_delete_failed", error=error)
     return None
 
 
-def _fecha(evento: dict) -> date:
-    return date.fromisoformat(evento["fecha"])
+def _date(event: dict) -> date:
+    return date.fromisoformat(event["date"])
 
 
-def _orden(evento: dict) -> tuple:
-    """Para ordenar: por fecha y, dentro del día, primero los de día completo."""
-    return (evento["fecha"], evento["hora"] or "00:00")
+def _order(event: dict) -> tuple:
+    """To sort: by date and, within the day, all-day events first."""
+    return (event["date"], event["time"] or "00:00")
 
 
-def _describir(evento: dict) -> str:
+def _describe(event: dict) -> str:
     """'Examen de física, el jueves 15 de octubre a las 09:00'."""
-    cuando = day_name(_fecha(evento))
-    if evento["hora"]:
-        cuando = t("date.at", day=cuando, time=evento["hora"])
-    return f"{evento['titulo']}, {cuando}"
+    when = day_name(_date(event))
+    if event["time"]:
+        when = t("date.at", day=when, time=event["time"])
+    return f"{event['title']}, {when}"
 
 
-def resumen_proximo_evento() -> str:
-    """Resumen corto para la barra de la consola: 'Trabajo de IA, lunes 16:00'."""
-    momento = now()
-    hora_actual = f"{momento:%H:%M}"
-    # Los que aún no han pasado (los de hoy con hora, solo si esa hora no ha llegado).
-    futuros = [
+def next_event_summary() -> str:
+    """A short summary for the console's bar: 'AI assignment, Monday 16:00'."""
+    moment = now()
+    current_time = f"{moment:%H:%M}"
+    # The ones that haven't passed (today's with a time, only if that time hasn't come).
+    upcoming = [
         e
-        for e in _cargar()
-        if _fecha(e) > momento.date()
-        or (_fecha(e) == momento.date() and (not e["hora"] or e["hora"] >= hora_actual))
+        for e in _load()
+        if _date(e) > moment.date()
+        or (_date(e) == moment.date() and (not e["time"] or e["time"] >= current_time))
     ]
-    if not futuros:
+    if not upcoming:
         return t("bar.calendar_free")
-    evento = min(futuros, key=_orden)
-    dias = (_fecha(evento) - momento.date()).days
-    if dias == 0:
-        cuando = t("date.today")
-    elif dias == 1:
-        cuando = t("date.tomorrow")
-    elif dias < 7:
-        cuando = weekday_name(_fecha(evento))
+    event = min(upcoming, key=_order)
+    days = (_date(event) - moment.date()).days
+    if days == 0:
+        when = t("date.today")
+    elif days == 1:
+        when = t("date.tomorrow")
+    elif days < 7:
+        when = weekday_name(_date(event))
     else:
-        cuando = f"{_fecha(evento):%d/%m}"
-    if evento["hora"]:
-        cuando += f" {evento['hora']}"
-    return f"{evento['titulo']}, {cuando}"
+        when = f"{_date(event):%d/%m}"
+    if event["time"]:
+        when += f" {event['time']}"
+    return f"{event['title']}, {when}"
 
 
-def _listar(eventos: list[dict], vacio: str) -> str:
-    if not eventos:
-        return vacio
-    return "\n".join(_describir(e) + "." for e in sorted(eventos, key=_orden))
+def _list(events: list[dict]) -> str:
+    return "\n".join(_describe(e) + "." for e in sorted(events, key=_order))
 
 
-# ---------------------------------------------------------------- periodos
+# ---------------------------------------------------------------- periods
 
-# Periodos que entiende la agenda (para autocompletar /calendar con Tab).
-PERIODOS = [
-    "hoy",
-    "mañana",
-    "esta semana",
-    "próxima semana",
+# Periods the calendar understands, in each language (to complete /calendar with Tab).
+PERIODS = {
+    "es": [
+        "hoy",
+        "mañana",
+        "esta semana",
+        "próxima semana",
+        "fin de semana",
+        "este mes",
+        "próximo mes",
+    ],
+    "en": [
+        "today",
+        "tomorrow",
+        "this week",
+        "next week",
+        "weekend",
+        "this month",
+        "next month",
+    ],
+}
+
+# How many days are checked when asking about the calendar without a period.
+DEFAULT_DAYS = 7
+
+# Ways of saying "no specific period" (already without accents or case).
+NO_PERIOD = (
+    "",
+    "proximos dias",
+    "lo proximo",
+    "proximamente",
+    "en general",
+    "next days",
+    "upcoming",
+    "coming days",
+    "soon",
+    "in general",
+)
+THIS_WEEK = ("esta semana", "semana", "this week", "week")
+NEXT_WEEK = ("proxima semana", "semana que viene", "next week")
+WEEKEND = (
     "fin de semana",
-    "este mes",
-    "próximo mes",
-]
+    "este fin de semana",
+    "weekend",
+    "this weekend",
+    "the weekend",
+)
+THIS_MONTH = ("este mes", "mes", "this month", "month")
+NEXT_MONTH = ("proximo mes", "mes que viene", "next month")
 
 
-# Cuántos días se miran si pregunto por la agenda sin decir un periodo.
-DIAS_POR_DEFECTO = 7
-# Formas de decir "sin periodo concreto" (ya sin tildes ni mayúsculas).
-SIN_PERIODO = ("", "proximos dias", "lo proximo", "proximamente", "en general")
+def periods() -> list[str]:
+    """The periods in the current language."""
+    return PERIODS[current()]
 
 
-def _calcular_periodo(periodo: str) -> tuple[date, date] | None:
-    """'esta semana' -> (hoy, domingo). Devuelve (desde, hasta), ambos incluidos."""
-    texto = strip_accents((periodo or "").strip().lower()).replace("_", " ")
-    dia_de_hoy = today()
-    lunes = dia_de_hoy - timedelta(days=dia_de_hoy.weekday())
-    primero_de_mes = dia_de_hoy.replace(day=1)
-    primero_del_siguiente = (primero_de_mes + timedelta(days=32)).replace(day=1)
+def _period_dates(period: str) -> tuple[date, date] | None:
+    """'esta semana' -> (today, Sunday). Returns (start, end), both included."""
+    text = strip_accents((period or "").strip().lower()).replace("_", " ")
+    this_day = today()
+    monday = this_day - timedelta(days=this_day.weekday())
+    first_of_month = this_day.replace(day=1)
+    first_of_next = (first_of_month + timedelta(days=32)).replace(day=1)
 
-    if texto in SIN_PERIODO:
-        # Sin periodo concreto: lo que viene en los próximos 7 días.
-        return dia_de_hoy, dia_de_hoy + timedelta(days=DIAS_POR_DEFECTO - 1)
-    if texto in ("esta semana", "semana"):
-        return dia_de_hoy, lunes + timedelta(days=6)
-    if texto in ("proxima semana", "semana que viene"):
-        return lunes + timedelta(days=7), lunes + timedelta(days=13)
-    if texto in ("fin de semana", "este fin de semana"):
-        sabado = lunes + timedelta(days=5)
-        return max(sabado, dia_de_hoy), lunes + timedelta(days=6)
-    if texto in ("este mes", "mes"):
-        return dia_de_hoy, primero_del_siguiente - timedelta(days=1)
-    if texto in ("proximo mes", "mes que viene"):
-        despues = (primero_del_siguiente + timedelta(days=32)).replace(day=1)
-        return primero_del_siguiente, despues - timedelta(days=1)
-    # Un día suelto: "hoy", "mañana", "lunes", "15/10"...
-    dia = parse_day(periodo)
-    return (dia, dia) if dia else None
+    if text in NO_PERIOD:
+        # No specific period: what's coming in the next 7 days.
+        return this_day, this_day + timedelta(days=DEFAULT_DAYS - 1)
+    if text in THIS_WEEK:
+        return this_day, monday + timedelta(days=6)
+    if text in NEXT_WEEK:
+        return monday + timedelta(days=7), monday + timedelta(days=13)
+    if text in WEEKEND:
+        saturday = monday + timedelta(days=5)
+        return max(saturday, this_day), monday + timedelta(days=6)
+    if text in THIS_MONTH:
+        return this_day, first_of_next - timedelta(days=1)
+    if text in NEXT_MONTH:
+        after = (first_of_next + timedelta(days=32)).replace(day=1)
+        return first_of_next, after - timedelta(days=1)
+    # A single day: "hoy", "mañana", "lunes", "15/10"...
+    day = parse_day(period)
+    return (day, day) if day else None
 
 
-def eventos_del_periodo(periodo: str = "") -> tuple[list[dict], date, date] | None:
-    """Eventos de un periodo, ordenados, con las fechas que abarca.
+def events_in_period(period: str = "") -> tuple[list[dict], date, date] | None:
+    """The events of a period, sorted, with the dates it covers.
 
-    Devuelve None si no entiende el periodo. La usa el comando /calendar.
+    Returns None if it doesn't understand the period. The /calendar command uses it.
     """
-    rango = _calcular_periodo(periodo)
-    if rango is None:
+    dates = _period_dates(period)
+    if dates is None:
         return None
-    desde, hasta = rango
-    eventos = [e for e in _cargar() if desde <= _fecha(e) <= hasta]
-    return sorted(eventos, key=_orden), desde, hasta
+    start, end = dates
+    events = [e for e in _load() if start <= _date(e) <= end]
+    return sorted(events, key=_order), start, end
 
 
-def describir_evento(evento: dict) -> str:
+def describe_event(event: dict) -> str:
     """'Examen de física, el jueves 15 de octubre a las 09:00'."""
-    return _describir(evento)
+    return _describe(event)
 
 
-def siguiente_evento_despues(fecha: date) -> dict | None:
-    """El primer evento después de una fecha (para decir "lo siguiente")."""
-    despues = sorted((e for e in _cargar() if _fecha(e) > fecha), key=_orden)
-    return despues[0] if despues else None
+def next_event_after(day: date) -> dict | None:
+    """The first event after a date (to say "the next one")."""
+    after = sorted((e for e in _load() if _date(e) > day), key=_order)
+    return after[0] if after else None
 
 
-# ---------------------------------------------------------------- herramientas
+# ---------------------------------------------------------------- tools
 
 
-@herramienta
-def anadir_evento(titulo: str, dia: str = "", hora: str = "") -> str:
-    """Apunta un evento en la agenda (examen, cita médica, cumpleaños...). Úsala cuando digan "apunta", "tengo un examen el...", "añade a la agenda"...
+@tool
+def add_event(title: str, day: str = "", time: str = "") -> str:
+    """Adds an event to the calendar (exam, doctor's appointment, birthday...). Use it when they say "write down", "I have an exam on...", "add to the calendar"...
 
     Args:
-        titulo: Qué es, por ejemplo "Examen de física" o "Cita con el dentista".
-        dia: Tal cual lo dicen: "mañana", "pasado mañana", un día de la semana ("lunes") o una fecha ("2026-10-15" o "15/10").
-        hora: Hora en formato 24 h "HH:MM", por ejemplo "09:00", SOLO si la dicen. Si no dicen hora, vacío (""): nunca te la inventes.
+        title: What it is, for example "Physics exam" or "Dentist appointment".
+        day: As they say it: "tomorrow", "the day after tomorrow", a weekday ("monday") or a date ("2026-10-15" or "15/10", day/month).
+        time: The time in 24 h "HH:MM" format, for example "09:00", ONLY if they say it. If they don't say a time, empty (""): never make it up.
     """
-    titulo = (titulo or "").strip()
-    if not titulo:
-        return "Falta qué evento es."
-    if not (dia or "").strip():
-        return "Falta el día. Pregunta al usuario qué día es."
+    title = (title or "").strip()
+    if not title:
+        return t("calendar_tool.missing_title")
+    if not (day or "").strip():
+        return t("calendar_tool.missing_day")
+    # The model sometimes puts "00:00" when no time was given: nobody has an
+    # exam at midnight, so it's treated as "no time".
+    if (time or "").strip() in ("00:00", "0:00"):
+        time = ""
 
-    # El modelo a veces pone "00:00" cuando no le he dicho hora: nadie tiene
-    # un examen a medianoche, así que lo tratamos como "sin hora".
-    if (hora or "").strip() in ("00:00", "0:00"):
-        hora = ""
-    hora_del_dia = None
-    if (hora or "").strip():
-        hora_del_dia = parse_time(hora)
-        if hora_del_dia is None:
-            return "Hora no válida (formato HH:MM). Pregunta al usuario a qué hora es."
-    fecha = parse_day(complete_day(dia, peticion_del_usuario()), hora_del_dia)
-    if fecha is None:
-        return (
-            f"No entiendo el día '{dia}'. Si el usuario ya ha dicho la fecha, vuelve a "
-            "llamar a la herramienta con el día en formato DD/MM (p. ej. '16/10'). "
-            "Pregúntale solo si de verdad no ha dicho qué día."
-        )
+    time_of_day = None
+    if (time or "").strip():
+        time_of_day = parse_time(time)
+        if time_of_day is None:
+            return t("calendar_tool.bad_time")
+    day_date = parse_day(complete_day(day, user_request()), time_of_day)
+    if day_date is None:
+        return t("tools.day_not_understood", day=day)
 
-    with _candado:
-        eventos = _cargar()
-        evento = {
-            "id": max((e["id"] for e in eventos), default=0) + 1,
-            "titulo": titulo,
-            "fecha": fecha.isoformat(),
-            "hora": f"{hora_del_dia:%H:%M}" if hora_del_dia else "",
+    with _lock:
+        events = _load()
+        event = {
+            "id": max((e["id"] for e in events), default=0) + 1,
+            "title": title,
+            "date": day_date.isoformat(),
+            "time": f"{time_of_day:%H:%M}" if time_of_day else "",
         }
-        en_google = ""
+        result = "calendar_tool.added"
         if google.enabled():
             try:
-                evento["google_id"] = google.create(
-                    titulo, evento["fecha"], evento["hora"]
-                )
-                en_google = " y en Google Calendar"
+                event["google_id"] = google.create(title, event["date"], event["time"])
+                result = "calendar_tool.added_google"
             except google.Offline:
-                # Se queda sin google_id: la sincronización lo subirá luego.
-                en_google = (
-                    " (sin conexión con Google Calendar: lo subiré en cuanto pueda)"
-                )
-        eventos.append(evento)
-        _guardar(eventos)
-    resultado = f"Apuntado en la agenda{en_google}: {_describir(evento)}."
+                # It stays without google_id: the sync will upload it later.
+                result = "calendar_tool.added_offline"
+        events.append(event)
+        _save(events)
 
-    # Si tiene hora y aún da tiempo, ofrecer un aviso antes (lo pregunta el código).
-    if hora_del_dia:
-        momento = datetime.combine(fecha, hora_del_dia).astimezone()
-        aviso = momento - timedelta(minutes=MINUTOS_AVISO)
-        if aviso > datetime.now().astimezone() and preguntar_al_usuario(
-            f"¿Quieres que te avise {MINUTOS_AVISO} minutos antes?"
+    answer = t(result, event=_describe(event))
+    # If it has a time and there's still time, offer an alert before (the code asks).
+    if time_of_day:
+        moment = datetime.combine(day_date, time_of_day).astimezone()
+        alert = moment - timedelta(minutes=ALERT_MINUTES)
+        if alert > datetime.now().astimezone() and ask_user(
+            t("calendar_tool.alert_question", minutes=ALERT_MINUTES)
         ):
-            programar_aviso(f"{titulo} a las {hora_del_dia:%H:%M}", aviso)
-            resultado += f" También he puesto un aviso {describe_moment(aviso)}."
-    return resultado
+            schedule_alert(
+                t("calendar_tool.alert_text", title=title, time=f"{time_of_day:%H:%M}"),
+                alert,
+            )
+            answer += " " + t("calendar_tool.alert_set", when=describe_moment(alert))
+    return answer
 
 
-@herramienta
-def ver_agenda(periodo: str = "") -> str:
-    """Dice qué eventos hay en la agenda en un periodo. Úsala para "¿qué tengo en la agenda?", "¿qué tengo hoy?", "¿qué tengo esta semana?", "¿tengo algo el lunes?"...
+@tool
+def view_calendar(period: str = "") -> str:
+    """Says which events there are in the calendar in a period. Use it for "what's on my calendar?", "what do I have today?", "what do I have this week?", "do I have anything on Monday?"...
 
     Args:
-        periodo: "próximos días" si el usuario no dice ningún periodo (p. ej. "¿qué tengo en la agenda?", "¿qué tengo pendiente?"): mira los próximos 7 días. Si lo dice: "hoy", "mañana", "esta semana", "próxima semana", "fin de semana", "este mes", "próximo mes" o un día ("lunes", "15/10"). Usa "hoy" solo si dice "hoy".
+        period: "next days" if the user doesn't say any period (e.g. "what's on my calendar?", "what do I have coming up?"): it checks the next 7 days. If they say one: "today", "tomorrow", "this week", "next week", "weekend", "this month", "next month" or a day ("monday", "15/10"). Use "today" only if they say "today".
     """
-    rango = _calcular_periodo(complete_day(periodo, peticion_del_usuario()))
-    if rango is None:
-        return f"No entiendo el periodo '{periodo}'."
-    desde, hasta = rango
-    sincronizar(si_hace_mas_de=60)  # por si he añadido algo desde el móvil
-    todos = _cargar()
-    eventos = [e for e in todos if desde <= _fecha(e) <= hasta]
-    if eventos:
-        return _listar(eventos, "")
-    # Nada en ese periodo: decimos cuál es lo siguiente, para no dejarlo en "nada".
-    despues = sorted((e for e in todos if _fecha(e) > hasta), key=_orden)
-    if strip_accents((periodo or "").strip().lower()) in SIN_PERIODO:
-        vacio = f"No hay nada en la agenda en los próximos {DIAS_POR_DEFECTO} días."
+    dates = _period_dates(complete_day(period, user_request()))
+    if dates is None:
+        return t("calendar_tool.bad_period", period=period)
+    start, end = dates
+
+    sync(if_older_than=60)  # in case something was added from the phone
+    every = _load()
+    events = [e for e in every if start <= _date(e) <= end]
+    if events:
+        return _list(events)
+
+    # Nothing in that period: it says what's next, so as not to leave it at "nothing".
+    after = sorted((e for e in every if _date(e) > end), key=_order)
+    if strip_accents((period or "").strip().lower()) in NO_PERIOD:
+        empty = t("calendar_tool.nothing_next_days", days=DEFAULT_DAYS)
     else:
-        vacio = "No hay nada en la agenda en ese periodo."
-    if despues:
-        vacio += f" Lo siguiente: {_describir(despues[0])}."
-    # "¿Qué horario tengo el jueves?" suele ser el horario de clase, que está
-    # en sus documentos, no en la agenda.
-    return vacio + (
-        " Si preguntaba por su horario de clases, búscalo también con "
-        "buscar_en_documentos."
-    )
+        empty = t("calendar_tool.nothing_in_period")
+    if after:
+        empty += " " + t("calendar_tool.next", event=_describe(after[0]))
+    # "What timetable do I have on Thursday?" is usually the class timetable,
+    # which is in their documents, not in the calendar.
+    return f"{empty} {t('calendar_tool.try_documents')}"
 
 
-@herramienta
-def buscar_en_agenda(texto: str) -> str:
-    """Busca eventos de la agenda por su nombre. Úsala para "¿cuándo es el examen de física?", "¿cuándo tenía el dentista?"...
+@tool
+def search_calendar(text: str) -> str:
+    """Searches calendar events by their name. Use it for "when is the physics exam?", "when was the dentist?"...
 
     Args:
-        texto: Palabra o palabras a buscar, por ejemplo "física" o "dentista".
+        text: The word or words to search for, for example "physics" or "dentist".
     """
-    buscado = strip_accents((texto or "").strip().lower())
-    if not buscado:
-        return "Falta qué buscar."
-    sincronizar(si_hace_mas_de=60)
-    eventos = [e for e in _cargar() if coincide(buscado, e["titulo"])]
-    # Primero los que aún no han pasado.
-    futuros = [e for e in eventos if _fecha(e) >= today()]
-    pasados = [e for e in eventos if _fecha(e) < today()]
-    if not eventos:
-        # Fechas de exámenes, entregas... a menudo están en un horario o una
-        # guía de clase, no en la agenda.
-        return (
-            f"No hay nada en la agenda con '{texto}'. Si puede estar en sus "
-            "documentos (un horario, una guía de clase...), búscalo con "
-            "buscar_en_documentos antes de responder."
-        )
-    texto_resultado = _listar(futuros, "")
-    if pasados:
-        texto_resultado += "\nYa pasados:\n" + _listar(pasados, "")
-    return texto_resultado.strip()
+    wanted = strip_accents((text or "").strip().lower())
+    if not wanted:
+        return t("calendar_tool.missing_search")
+    sync(if_older_than=60)
+    events = [e for e in _load() if matches(wanted, e["title"])]
+    if not events:
+        # Dates of exams, deadlines... are often in a timetable or a class
+        # guide, not in the calendar.
+        return t("calendar_tool.not_found_search", text=text)
+    # First the ones that haven't passed.
+    upcoming = [e for e in events if _date(e) >= today()]
+    past = [e for e in events if _date(e) < today()]
+    result = _list(upcoming)
+    if past:
+        result += f"\n{t('calendar_tool.past')}:\n" + _list(past)
+    return result.strip()
 
 
-@herramienta
-def borrar_evento(texto: str, todos: bool = False) -> str:
-    """Borra uno o varios eventos de la agenda, buscándolos por su nombre. Llámala directamente, sin preguntar tú antes: la propia herramienta pide confirmación al usuario.
+@tool
+def delete_event(text: str, all: bool = False) -> str:
+    """Deletes one or several calendar events, finding them by their name. Call it directly, without asking first: the tool itself asks the user for confirmation.
 
     Args:
-        texto: Palabras del evento tal y como las dice el usuario, por ejemplo "dentista", "examen de física" o "citas del 16".
-        todos: true si quiere borrar TODOS los que coinciden ("borra las dos", "borra todos los exámenes"); si no, false.
+        text: Words of the event as the user says them, for example "dentist", "physics exam" or "appointments on the 16th".
+        all: true if they want to delete ALL the matching ones ("delete both", "delete all the exams"); otherwise false.
     """
-    # Con el candado de principio a fin: mientras espero el "sí" del usuario,
-    # la sincronización no puede cambiar la lista que le he enseñado.
-    with _candado:
-        sincronizar(si_hace_mas_de=60)
-        return _borrar_evento(texto, todos)
+    # With the lock from start to end: while waiting for the user's "yes", the
+    # sync can't change the list they were shown.
+    with _lock:
+        sync(if_older_than=60)
+        return _delete_event(text, is_yes(all) or asks_for_several())
 
 
-def _borrar_evento(texto: str, todos: bool) -> str:
-    buscado = strip_accents((texto or "").strip().lower())
-    if not buscado:
-        return "Falta qué evento borrar."
-    eventos = _cargar()
-    coincidencias = [e for e in eventos if coincide(buscado, e["titulo"])]
-    if not coincidencias:
-        # ¿Lo busca por el día? ("citas del 16", "todo lo del 16 de octubre").
-        # Solo si el nombre no encaja: así "Examen tema 3" no se lee como el día 3.
-        fecha, resto = split_date(buscado)
-        if fecha is not None:
-            coincidencias = [
+def _delete_event(text: str, several: bool) -> str:
+    wanted = strip_accents((text or "").strip().lower())
+    if not wanted:
+        return t("calendar_tool.missing_delete")
+    events = _load()
+    found = [e for e in events if matches(wanted, e["title"])]
+    if not found:
+        # Is it looked for by day? ("citas del 16", "everything on 16 October").
+        # Only if the name doesn't match: so "Exam topic 3" isn't read as the 3rd.
+        day, rest = split_date(wanted)
+        if day is not None:
+            found = [
                 e
-                for e in eventos
-                if _fecha(e) == fecha
-                and coincide(resto, e["titulo"], si_no_hay_palabras=True)
+                for e in events
+                if _date(e) == day and matches(rest, e["title"], if_no_words=True)
             ]
-    if not coincidencias:
-        return f"No hay ningún evento con '{texto}' en la agenda."
-    coincidencias.sort(key=_orden)
+    if not found:
+        return t("calendar_tool.not_found", text=text)
+    found.sort(key=_order)
 
-    if len(coincidencias) > 1 and (es_si(todos) or pide_varios()):  # todos a la vez
-        lista = "; ".join(_describir(e) for e in coincidencias)
-        if not preguntar_al_usuario(
-            f"¿Borro estos {len(coincidencias)} eventos de la agenda: {lista}?"
+    if len(found) > 1 and several:  # all at once
+        listed = "; ".join(_describe(e) for e in found)
+        if not ask_user(
+            t("calendar_tool.delete_several_question", count=len(found), list=listed)
         ):
-            return CANCELADA
-        if problema := _borrar_de_google(coincidencias):
-            return problema
-        _guardar([e for e in eventos if e not in coincidencias])
-        return f"Borrados {len(coincidencias)} eventos de la agenda: {lista}."
+            return cancelled()
+        if problem := _delete_from_google(found):
+            return problem
+        _save([e for e in events if e not in found])
+        return t("calendar_tool.deleted_several", count=len(found), list=listed)
 
-    if len(coincidencias) > 1:
-        # Copias idénticas (apuntado dos veces): no hay "cuál" que elegir, se
-        # borra una y se quedan las demás.
-        if len({_describir(e) for e in coincidencias}) == 1:
-            evento = coincidencias[-1]
-            if not preguntar_al_usuario(
-                f"Hay {len(coincidencias)} copias iguales de '{_describir(evento)}'. "
-                "¿Borro una y dejo las demás?"
+    if len(found) > 1:
+        # Identical copies (added twice): there's no "which one" to choose, one
+        # is deleted and the rest stay.
+        if len({_describe(e) for e in found}) == 1:
+            event = found[-1]
+            if not ask_user(
+                t("tools.copies_question", count=len(found), item=_describe(event))
             ):
-                return CANCELADA
-            if problema := _borrar_de_google([evento]):
-                return problema
-            eventos.remove(evento)
-            _guardar(eventos)
-            return f"Borrada una copia repetida de: {_describir(evento)}."
-        opciones = "; ".join(_describir(e) for e in coincidencias)
-        return (
-            f"Hay varios eventos con '{texto}': {opciones}. Pregunta al usuario cuál "
-            "quiere borrar, o vuelve a llamarla con todos=true si quiere borrarlos todos."
-        )
+                return cancelled()
+            if problem := _delete_from_google([event]):
+                return problem
+            events.remove(event)
+            _save(events)
+            return t("tools.copy_deleted", item=_describe(event))
+        options = "; ".join(_describe(e) for e in found)
+        return t("calendar_tool.several", text=text, options=options)
 
-    evento = coincidencias[0]
-    if not preguntar_al_usuario(f"¿Borro de la agenda '{_describir(evento)}'?"):
-        return CANCELADA
-    if problema := _borrar_de_google([evento]):
-        return problema
-    eventos.remove(evento)
-    _guardar(eventos)
-    return f"Borrado de la agenda: {evento['titulo']}."
+    event = found[0]
+    if not ask_user(t("calendar_tool.delete_question", event=_describe(event))):
+        return cancelled()
+    if problem := _delete_from_google([event]):
+        return problem
+    events.remove(event)
+    _save(events)
+    return t("calendar_tool.deleted", title=event["title"])

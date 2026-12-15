@@ -3,20 +3,22 @@
 - Chosen the first time Echo starts and stored in data/language.txt (not
   tracked). Changed with /language or by asking ("switch to English").
 - t("key") returns a user-facing text in the current language. The texts live
-  in echo/texts/es.py and echo/texts/en.py, with the same keys.
+  in echo/texts/ (es.py and en.py for the interface, tools_es.py and
+  tools_en.py for the tools), with the same keys in both languages.
 - A change applies at once: whoever needs the language (the brain, the
   console...) asks current() every time instead of keeping it from startup.
 """
 
 from echo.config import DATA
-from echo.texts import en, es
+from echo.texts import en, es, tools_en, tools_es
 
 FILE = DATA / "language.txt"
 DEFAULT = "es"
 
 # Code -> the language's name written in that language (to choose it).
 LANGUAGES = {"es": "Español", "en": "English"}
-TEXTS = {"es": es.TEXTS, "en": en.TEXTS}
+# The interface's texts and the tools' texts (kept apart: there are many).
+TEXTS = {"es": {**es.TEXTS, **tools_es.TEXTS}, "en": {**en.TEXTS, **tools_en.TEXTS}}
 
 # Ways of saying each language, in both languages (no accents, lowercase).
 # The codes ("es", "en") and the menu numbers only count when they are the whole

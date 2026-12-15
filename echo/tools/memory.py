@@ -1,50 +1,52 @@
-"""Recordar datos sobre mí entre sesiones, y olvidarlos. El motor está en echo/memory.py."""
+"""Remembering facts about the user between sessions, and forgetting them.
+The engine is in echo/memory.py."""
 
 from echo import memory
-from echo.tools import CANCELADA, es_si, herramienta, pide_varios, preguntar_al_usuario
+from echo.language import t
+from echo.tools import ask_user, asks_for_several, cancelled, is_yes, tool
 
-# Por debajo de esto, el recuerdo no tiene que ver con lo que quiero olvidar.
-UMBRAL_OLVIDAR = 0.45
-
-
-@herramienta
-def recordar(dato: str) -> str:
-    """Guarda para siempre un dato sobre el usuario, para usarlo en otras conversaciones. Úsala cuando lo pida ("recuerda que...", "acuérdate de que...", "que no se te olvide que...") y cuando corrija algo que ya recordabas. Para citas o tareas con fecha usa la agenda o los recordatorios, no esto.
-
-    Args:
-        dato: El dato con lo que ha dicho, sin añadir nada, por ejemplo "Prefiere las respuestas cortas" o "Su club entrena los martes".
-    """
-    dato = (dato or "").strip()
-    if not dato:
-        return "Falta qué hay que recordar."
-    try:
-        # Si se parece a algo que ya recordaba, save() me pregunta si lo cambia.
-        return memory.save(dato, preguntar_al_usuario)
-    except Exception as error:  # noqa: BLE001 (Ollama cerrado...: se cuenta, no se rompe)
-        return f"No he podido guardarlo: {error}"
+# Below this, the memory has nothing to do with what the user wants forgotten.
+FORGET_THRESHOLD = 0.45
 
 
-@herramienta
-def olvidar(texto: str, todos: bool = False) -> str:
-    """Borra de la memoria uno o varios datos que se guardaron con recordar. Úsala cuando diga "olvida que...", "olvida lo de...". Llámala directamente, sin preguntar tú antes: la propia herramienta pide confirmación al usuario.
+@tool
+def remember(fact: str) -> str:
+    """Saves a fact about the user forever, to use it in other conversations. Use it when they ask for it ("remember that...", "don't forget that...") and when they correct something you remembered. For appointments or tasks with a date use the calendar or the reminders, not this.
 
     Args:
-        texto: De qué trata lo que hay que olvidar, por ejemplo "pádel".
-        todos: true si quiere olvidar varios ("olvida todo lo del pádel"); si no, false.
+        fact: The fact with their words, adding nothing, for example "Prefers short answers" or "Their club trains on Tuesdays".
+    """
+    fact = (fact or "").strip()
+    if not fact:
+        return t("memory_tool.missing")
+    try:
+        # If it looks like something already remembered, save() asks whether to replace it.
+        return memory.save(fact, ask_user)
+    except Exception as error:  # noqa: BLE001 (Ollama closed...: reported, not broken)
+        return t("memory_tool.save_failed", error=error)
+
+
+@tool
+def forget(text: str, all: bool = False) -> str:
+    """Deletes from memory one or several facts saved with remember. Use it when they say "forget that...", "forget about...". Call it directly, without asking first: the tool itself asks the user for confirmation.
+
+    Args:
+        text: What the thing to forget is about, for example "padel".
+        all: true if they want several forgotten ("forget everything about padel"); otherwise false.
     """
     try:
-        encontrados = [
-            r for nota, r in memory.search(texto, count=5) if nota >= UMBRAL_OLVIDAR
+        found = [
+            m for score, m in memory.search(text, count=5) if score >= FORGET_THRESHOLD
         ]
     except Exception as error:  # noqa: BLE001
-        return f"No he podido mirar la memoria: {error}"
-    if not encontrados:
-        return f"No recuerdo nada sobre '{texto}'."
-    if not (es_si(todos) or pide_varios()):
-        encontrados = encontrados[:1]  # el que más se parece
+        return t("memory_tool.search_failed", error=error)
+    if not found:
+        return t("memory_tool.nothing", text=text)
+    if not (is_yes(all) or asks_for_several()):
+        found = found[:1]  # the most similar one
 
-    lista = "; ".join(f"«{r.text}»" for r in encontrados)
-    if not preguntar_al_usuario(f"¿Olvido {lista}?"):
-        return CANCELADA
-    memory.delete([r.id for r in encontrados])
-    return f"Olvidado: {lista}."
+    listed = "; ".join(f"«{m.text}»" for m in found)
+    if not ask_user(t("memory_tool.question", list=listed)):
+        return cancelled()
+    memory.delete([m.id for m in found])
+    return t("memory_tool.forgotten", list=listed)

@@ -189,19 +189,19 @@ def _clear(ctx: Context, _argument: str) -> None:
 
 @command("/tools")
 def _tools(ctx: Context, _argument: str) -> None:
-    from echo.tools import HERRAMIENTAS
+    from echo.tools import TOOLS, description
 
     tools = table()
     tools.add_column(t("tools.tool"), style="accent", no_wrap=True)
     tools.add_column(t("help.what"), style="text")
     tools.add_column(t("tools.confirms"), justify="center", style="warning")
-    for name, function in HERRAMIENTAS.items():
-        # Only the first sentence of the docstring.
-        description = (function.__doc__ or "").strip().split(". ")[0].rstrip(".")
-        confirms = "✓" if hasattr(function, "pregunta_confirmacion") else ""
-        tools.add_row(name, description, confirms)
+    for name, function in TOOLS.items():
+        # Only the first sentence of the description, in the current language.
+        first = description(name).strip().split(". ")[0].rstrip(".")
+        confirms = "✓" if hasattr(function, "confirmation_question") else ""
+        tools.add_row(name, first, confirms)
     ctx.console.show(tools)
-    ctx.console.info(t("tools.count", count=len(HERRAMIENTAS)))
+    ctx.console.info(t("tools.count", count=len(TOOLS)))
 
 
 @command("/model")

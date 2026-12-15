@@ -186,8 +186,8 @@ def documents_on_disk() -> dict[Path, tuple[float, int]]:
         for name in load_config().get("documents", {}).get("exclude") or []
     )
     found = {}
-    for folder in files.PERMITIDAS.values():
-        for path in files.recorrer(folder, excluir=exclude):
+    for folder in files.FOLDERS.values():
+        for path in files.walk(folder, exclude=exclude):
             if path.suffix.lower() not in EXTENSIONS:
                 continue
             try:
@@ -226,7 +226,7 @@ def sync(report=None) -> dict[str, int]:
                 continue  # the same as last time: nothing to do
             summary["changed" if path in stored else "new"] += 1
             if report:
-                report(files.mostrar(path))
+                report(files.show(path))
             error = _index(connection, path)
             if error:
                 summary["errors"] += 1
@@ -243,7 +243,7 @@ def _index(connection: sqlite3.Connection, path: Path) -> str | None:
     """Splits a file and stores its vectors. Returns the error, if any."""
     connection.execute("DELETE FROM chunks WHERE path = ?", (str(path),))
     try:
-        text = files.leer_texto(path)
+        text = files.read_text(path)
     except Exception as error:  # noqa: BLE001 (broken PDF, protected...: noted, and on we go)
         return f"{UNREADABLE}{error}"
     chunks = split_into_chunks(text)
@@ -287,7 +287,7 @@ def search(question: str, count: int = 3) -> list[Fragment]:
         if text in seen:
             continue  # the same file copied in two folders: once is enough
         seen.add(text)
-        chosen.append(Fragment(files.mostrar(Path(path)), text, score))
+        chosen.append(Fragment(files.show(Path(path)), text, score))
     return chosen
 
 
@@ -297,4 +297,4 @@ def indexed() -> list[tuple[str, int, str | None]]:
         rows = connection.execute(
             "SELECT path, chunks, error FROM files ORDER BY path"
         ).fetchall()
-    return [(files.mostrar(Path(p)), c, e) for p, c, e in rows]
+    return [(files.show(Path(p)), c, e) for p, c, e in rows]

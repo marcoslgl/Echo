@@ -1,10 +1,10 @@
-"""Abrir un archivo o una carpeta con su programa de siempre (el PDF en el
-lector de PDF, la carpeta en el Explorador...).
+"""Opening a file or a folder with its usual program (the PDF in the PDF
+reader, the folder in the Explorer...).
 
-Seguridad: abrir un archivo con el programa predeterminado de Windows puede
-EJECUTARLO (.py, .bat, .exe, .lnk, documentos con macros...). Por eso solo se
-abren carpetas y los tipos de esta lista blanca, y solo dentro de las carpetas
-que Echo puede leer (las mismas reglas que leer_archivo).
+Safety: opening a file with Windows' default program can RUN it (.py, .bat,
+.exe, .lnk, documents with macros...). That's why only folders and the types
+on this allow list are opened, and only inside the folders Echo can read (the
+same rules as read_file).
 """
 
 import os
@@ -12,13 +12,14 @@ import subprocess
 import sys
 from pathlib import Path
 
-from echo.tools import herramienta
-from echo.tools.files import mostrar, resolver
+from echo.language import t
+from echo.tools import tool
+from echo.tools.files import resolve, show
 
-# Lo único que se abre: documentos, imágenes, audio y vídeo. Nada que se
-# ejecute ni que pueda llevar macros (.docm, .xlsm...).
-EXTENSIONES_ABRIBLES = {
-    # documentos
+# The only things opened: documents, images, audio and video. Nothing that runs
+# or that can carry macros (.docm, .xlsm...).
+OPENABLE_EXTENSIONS = {
+    # documents
     ".pdf",
     ".docx",
     ".doc",
@@ -33,7 +34,7 @@ EXTENSIONES_ABRIBLES = {
     ".odp",
     ".txt",
     ".md",
-    # imágenes
+    # images
     ".png",
     ".jpg",
     ".jpeg",
@@ -41,7 +42,7 @@ EXTENSIONES_ABRIBLES = {
     ".bmp",
     ".webp",
     ".svg",
-    # audio y vídeo
+    # audio and video
     ".mp3",
     ".wav",
     ".ogg",
@@ -53,41 +54,40 @@ EXTENSIONES_ABRIBLES = {
 }
 
 
-def _abrir_con_el_sistema(ruta: Path) -> None:
-    """Lo mismo que hacer doble clic en el archivo o la carpeta."""
+def _open_with_system(path: Path) -> None:
+    """The same as double-clicking the file or the folder."""
     if sys.platform == "win32":
-        os.startfile(ruta)
+        os.startfile(path)
     elif sys.platform == "darwin":
-        subprocess.Popen(["open", str(ruta)])
+        subprocess.Popen(["open", str(path)])
     else:
-        subprocess.Popen(["xdg-open", str(ruta)])
+        subprocess.Popen(["xdg-open", str(path)])
 
 
-@herramienta
-def abrir_archivo(archivo: str) -> str:
-    """Abre un archivo o una carpeta del usuario en su programa (PDF, Word, imagen, carpeta...) para que lo vea él. Úsala solo si pide abrirlo; para saber qué pone, usa leer_archivo.
+@tool
+def open_file(file: str) -> str:
+    """Opens a file or folder of the user in its program (PDF, Word, image, folder...) for them to see it. Use it only if they ask to open it; to know what it says, use read_file.
 
     Args:
-        archivo: ruta como "Escritorio/apuntes/tema1.pdf" o unas palabras de su nombre.
+        file: A path like "Desktop/notes/topic1.pdf" or some words from its name.
     """
-    # Primero como archivo; si no, como carpeta ("abre la carpeta de Big Data").
-    ruta = resolver(archivo)
-    if isinstance(ruta, str):
-        carpeta = resolver(archivo, carpeta_valida=True)
-        if isinstance(carpeta, Path):
-            ruta = carpeta
-    if isinstance(ruta, str):
-        return ruta  # el problema (no existe, hay varios, sin permiso...)
+    # First as a file; if not, as a folder ("open the Big Data folder").
+    path = resolve(file)
+    if isinstance(path, str):
+        folder = resolve(file, folder=True)
+        if isinstance(folder, Path):
+            path = folder
+    if isinstance(path, str):
+        return path  # the problem (doesn't exist, several, no permission...)
 
-    if ruta.is_file() and ruta.suffix.lower() not in EXTENSIONES_ABRIBLES:
-        return (
-            f"No abro archivos '{ruta.suffix or 'sin extensión'}' por seguridad "
-            "(podrían ejecutarse). Solo documentos, imágenes, audio, vídeo y carpetas."
+    if path.is_file() and path.suffix.lower() not in OPENABLE_EXTENSIONS:
+        return t(
+            "open_file.refused", extension=path.suffix or t("open_file.no_extension")
         )
     try:
-        _abrir_con_el_sistema(ruta)
+        _open_with_system(path)
     except OSError as error:
-        return f"No he podido abrir '{mostrar(ruta)}': {error}"
-    if ruta.is_dir():
-        return f"Abierta la carpeta '{mostrar(ruta)}'."
-    return f"Abierto '{mostrar(ruta)}'."
+        return t("open_file.failed", file=show(path), error=error)
+    if path.is_dir():
+        return t("open_file.folder_opened", file=show(path))
+    return t("open_file.opened", file=show(path))

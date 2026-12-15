@@ -1,34 +1,36 @@
-"""Portapapeles de Windows: leer lo que he copiado y copiar texto.
+"""Windows clipboard: reading what the user copied and copying text.
 
-Sin librerías extra: se usa la API de Windows directamente con ctypes.
-- Leer: abrir el portapapeles, pedir el texto (formato CF_UNICODETEXT) y cerrar.
-- Copiar: reservar memoria global, copiar ahí el texto y dársela al
-  portapapeles (a partir de ahí es suya: Windows la libera).
+No extra libraries: Windows' API is used directly with ctypes.
+- Reading: open the clipboard, ask for the text (CF_UNICODETEXT format) and close.
+- Copying: reserve global memory, copy the text there and give it to the
+  clipboard (from then on it's the clipboard's: Windows frees it).
 
-Echo solo mira el portapapeles cuando se lo pido; nunca lo vigila.
+Echo only looks at the clipboard when asked; it never watches it.
 """
 
 import ctypes
 import time
 from ctypes import wintypes
 
-from echo.tools import herramienta, mostrar_al_usuario, peticion_del_usuario
+from echo.language import t
+from echo.tools import show_user, tool, user_request
 
-CF_UNICODETEXT = 13  # texto Unicode
+CF_UNICODETEXT = 13  # Unicode text
 GMEM_MOVEABLE = 0x0002
-# Como mucho se le pasa al modelo este texto (unos 1700 tokens), igual que un adjunto.
-MAX_CARACTERES = 6000
-# En pantalla, como mucho estas líneas de lo copiado.
-MAX_LINEAS = 30
+
+# At most this much text goes to the model (about 1700 tokens), like an attachment.
+MAX_CHARACTERS = 6000
+# On screen, at most these lines of what was copied.
+MAX_LINES = 30
 
 try:
     _user32 = ctypes.WinDLL("user32", use_last_error=True)
     _kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-except (AttributeError, OSError):  # no es Windows
+except (AttributeError, OSError):  # not Windows
     _user32 = _kernel32 = None
 else:
-    # Decirle a ctypes qué recibe y qué devuelve cada función. Sin esto, en
-    # Windows de 64 bits los "punteros" se cortarían a 32 bits y fallaría.
+    # Tell ctypes what each function receives and returns. Without this, on
+    # 64-bit Windows the "pointers" would be cut to 32 bits and it would fail.
     _user32.OpenClipboard.argtypes = [wintypes.HWND]
     _user32.OpenClipboard.restype = wintypes.BOOL
     _user32.CloseClipboard.restype = wintypes.BOOL
@@ -47,123 +49,115 @@ else:
     _kernel32.GlobalFree.argtypes = [wintypes.HGLOBAL]
 
 
-class ErrorPortapapeles(Exception):
-    """No se ha podido usar el portapapeles."""
+class ClipboardError(Exception):
+    """The clipboard couldn't be used."""
 
 
-def _abrir() -> None:
-    """Abre el portapapeles. Si otro programa lo tiene abierto, reintenta un poco."""
+def _open() -> None:
+    """Opens the clipboard. If another program has it open, it retries a little."""
     if _user32 is None:
-        raise ErrorPortapapeles("el portapapeles solo funciona en Windows")
+        raise ClipboardError(t("clipboard.only_windows"))
     for _ in range(10):
         if _user32.OpenClipboard(None):
             return
         time.sleep(0.05)
-    raise ErrorPortapapeles(
-        "otro programa está usando el portapapeles; prueba otra vez"
-    )
+    raise ClipboardError(t("clipboard.busy"))
 
 
-def leer() -> str:
-    """El texto copiado ahora mismo ("" si lo copiado no es texto)."""
-    _abrir()
+def read() -> str:
+    """The text copied right now ("" if what's copied isn't text)."""
+    _open()
     try:
         if not _user32.IsClipboardFormatAvailable(CF_UNICODETEXT):
-            return ""  # una imagen, archivos...
-        memoria = _user32.GetClipboardData(CF_UNICODETEXT)
-        if not memoria:
+            return ""  # an image, files...
+        memory = _user32.GetClipboardData(CF_UNICODETEXT)
+        if not memory:
             return ""
-        puntero = _kernel32.GlobalLock(memoria)
+        pointer = _kernel32.GlobalLock(memory)
         try:
-            return ctypes.wstring_at(puntero)
+            return ctypes.wstring_at(pointer)
         finally:
-            _kernel32.GlobalUnlock(memoria)
+            _kernel32.GlobalUnlock(memory)
     finally:
         _user32.CloseClipboard()
 
 
-def copiar(texto: str) -> None:
-    """Pone un texto en el portapapeles (como si lo hubiera copiado yo)."""
-    datos = texto.encode("utf-16-le") + b"\x00\x00"  # texto de Windows + final
+def copy(text: str) -> None:
+    """Puts a text in the clipboard (as if the user had copied it)."""
+    data = text.encode("utf-16-le") + b"\x00\x00"  # Windows text + end
     if _kernel32 is None:
-        raise ErrorPortapapeles("el portapapeles solo funciona en Windows")
-    memoria = _kernel32.GlobalAlloc(GMEM_MOVEABLE, len(datos))
-    if not memoria:
-        raise ErrorPortapapeles("no hay memoria para copiar")
-    puntero = _kernel32.GlobalLock(memoria)
-    ctypes.memmove(puntero, datos, len(datos))
-    _kernel32.GlobalUnlock(memoria)
+        raise ClipboardError(t("clipboard.only_windows"))
+    memory = _kernel32.GlobalAlloc(GMEM_MOVEABLE, len(data))
+    if not memory:
+        raise ClipboardError(t("clipboard.no_memory"))
+    pointer = _kernel32.GlobalLock(memory)
+    ctypes.memmove(pointer, data, len(data))
+    _kernel32.GlobalUnlock(memory)
 
-    _abrir()
+    _open()
     try:
         _user32.EmptyClipboard()
-        if not _user32.SetClipboardData(CF_UNICODETEXT, memoria):
-            _kernel32.GlobalFree(memoria)  # no la ha aceptado: es nuestra, la liberamos
-            raise ErrorPortapapeles("Windows no ha aceptado el texto")
+        if not _user32.SetClipboardData(CF_UNICODETEXT, memory):
+            _kernel32.GlobalFree(memory)  # not accepted: it's ours, so it's freed
+            raise ClipboardError(t("clipboard.refused"))
     finally:
         _user32.CloseClipboard()
 
 
-@herramienta
-def leer_portapapeles() -> str:
-    """Lee el texto que el usuario ha copiado (Ctrl+C). Úsala SIEMPRE que hable de "lo que he copiado", "esto que he copiado" o "el portapapeles" (verlo, resumirlo, traducirlo, corregirlo...): no pidas que te lo pegue."""
+@tool
+def read_clipboard() -> str:
+    """Reads the text the user copied (Ctrl+C). ALWAYS use it when they talk about "what I copied", "this I copied" or "the clipboard" (seeing it, summarising it, translating it, correcting it...): don't ask them to paste it."""
     try:
-        texto = leer()
-    except ErrorPortapapeles as error:
-        return f"No puedo leer el portapapeles: {error}."
-    if not texto.strip():
-        return "El portapapeles está vacío o lo copiado no es texto (una imagen, archivos...)."
+        text = read()
+    except ClipboardError as error:
+        return t("clipboard.cannot_read", error=error)
+    if not text.strip():
+        return t("clipboard.empty")
 
-    corto = texto[:MAX_CARACTERES]
-    aviso = ""
-    if len(texto) > MAX_CARACTERES:
-        aviso = f"Solo el principio: {MAX_CARACTERES} de {len(texto)} caracteres; dilo si resumes.\n"
+    short = text[:MAX_CHARACTERS]
+    notice = ""
+    if len(text) > MAX_CHARACTERS:
+        notice = t("clipboard.only_start", shown=MAX_CHARACTERS, total=len(text)) + "\n"
 
-    # Lo leído se enseña siempre en pantalla, tal cual, y lo pinta el código.
-    # Así "¿qué tengo copiado?" sale literal aunque el modelo se líe (antes a
-    # menudo lo resumía en vez de enseñarlo), y en "resúmelo" veo el original.
-    titulo = f"📋 Portapapeles · {len(texto)} caracteres"
-    if mostrar_al_usuario(titulo, _recortar_lineas(corto)):
-        return (
-            f"Texto copiado:\n{aviso}<<<\n{corto}\n>>>\n"
-            f"Lo que ha pedido el usuario: «{peticion_del_usuario()}»\n"
-            "Hazlo ahora con este texto (resumir, traducir, corregir, explicar...) "
-            "y da el resultado completo en el chat. El original ya le ha salido en "
-            "pantalla: si solo preguntaba qué tiene copiado, no lo escribas otra "
-            "vez, dile en una frase de qué trata."
+    # What was read is always shown on screen, as it is, drawn by the code.
+    # That way "what have I copied?" comes out literally even if the model gets
+    # confused (it often summarised it instead of showing it), and with
+    # "summarise it" the user sees the original.
+    title = t("clipboard.title", count=len(text))
+    if show_user(title, _trim_lines(short)):
+        return f"{t('clipboard.copied_text')}:\n{notice}<<<\n{short}\n>>>\n" + t(
+            "clipboard.after_shown", request=user_request()
         )
-
-    # Sin pantalla (no debería pasar en el chat): el modelo da el texto.
-    # La indicación va DESPUÉS del texto: el modelo hace más caso a lo último que lee.
-    return (
-        f"Texto copiado:\n{aviso}<<<\n{corto}\n>>>\n"
-        "Ahora haz con este texto exactamente lo que ha pedido el usuario (resumir, "
-        "traducir, corregir...) y da solo el resultado, sin repetir antes el texto. "
-        "Si solo pregunta qué ha copiado, enséñaselo."
+    # Without a screen (shouldn't happen in the chat): the model gives the text.
+    # The instruction goes AFTER the text: the model pays more attention to what it reads last.
+    return f"{t('clipboard.copied_text')}:\n{notice}<<<\n{short}\n>>>\n" + t(
+        "clipboard.after_text"
     )
 
 
-def _recortar_lineas(texto: str) -> str:
-    """Para la pantalla: como mucho MAX_LINEAS, para no llenarla con un artículo."""
-    lineas = texto.splitlines()
-    if len(lineas) <= MAX_LINEAS:
-        return texto
+def _trim_lines(text: str) -> str:
+    """For the screen: at most MAX_LINES, so as not to fill it with an article."""
+    lines = text.splitlines()
+    if len(lines) <= MAX_LINES:
+        return text
     return (
-        "\n".join(lineas[:MAX_LINEAS]) + f"\n… ({len(lineas) - MAX_LINEAS} líneas más)"
+        "\n".join(lines[:MAX_LINES])
+        + "\n"
+        + t("clipboard.more_lines", count=len(lines) - MAX_LINES)
     )
 
 
-@herramienta
-def copiar_al_portapapeles(texto: str) -> str:
-    """Copia un texto al portapapeles (sustituye lo que el usuario tuviera copiado). Úsala SOLO si lo pide expresamente: "cópiame eso", "cópialo", "copia el resumen". Para traducir, resumir o corregir, responde en el chat y NO copies.
+@tool
+def copy_to_clipboard(text: str) -> str:
+    """Copies a text to the clipboard (it replaces what the user had copied). Use it ONLY if they ask for it explicitly: "copy that", "copy it", "copy the summary". To translate, summarise or correct, answer in the chat and DON'T copy.
 
     Args:
-        texto: El texto exacto que hay que copiar.
+        text: The exact text to copy.
     """
-    if not (texto or "").strip():
-        return "No hay nada que copiar."
+    if not (text or "").strip():
+        return t("clipboard.nothing_to_copy")
     try:
-        copiar(texto)
-    except ErrorPortapapeles as error:
-        return f"No he podido copiar: {error}."
-    return f"Copiado al portapapeles ({len(texto)} caracteres). Ya puede pegarlo con Ctrl+V."
+        copy(text)
+    except ClipboardError as error:
+        return t("clipboard.cannot_copy", error=error)
+    return t("clipboard.copied", count=len(text))

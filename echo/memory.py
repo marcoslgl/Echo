@@ -8,7 +8,7 @@
   remembering to search.
 - If the message starts with "recuerda que..." / "remember that...", note()
   saves it itself, with the user's words: the model sometimes said "I'll
-  remember" without saving anything, or embellished the fact. The recordar
+  remember" without saving anything, or embellished the fact. The remember
   tool is there for other ways of asking.
 - If the new fact looks like one it already remembered, it asks the user
   whether to replace it: similarity alone isn't enough ("mi hermana se llama
@@ -184,14 +184,14 @@ def note(
 
     - The note: what Echo remembers about the user that is relevant.
     - What was done: if the user said "recuerda que...", it's saved right here
-      and returned as the tool the model would have used ("recordar",
-      {"dato": ...}, result), so the brain writes it into the history that way.
+      and returned as the tool the model would have used ("remember",
+      {"fact": ...}, result), so the brain writes it into the history that way.
       Otherwise None.
     """
     done = None
     fact = asks_to_remember(message)
     if fact:
-        done = ("recordar", {"dato": fact}, save(fact, confirm))
+        done = ("remember", {"fact": fact}, save(fact, confirm))
 
     # It only talks about facts about the user: with "answer with this without
     # searching" or "it's the ONLY thing you know", the model stopped using

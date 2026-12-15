@@ -45,7 +45,7 @@ def expand(text: str) -> tuple[str, list[str]]:
 
     paths = []
     for reference in references:
-        path = files.resolver(reference)
+        path = files.resolve(reference)
         if isinstance(path, str):  # a text: the reason it can't be used
             raise AttachmentError(f"@{reference}: {path}")
         paths.append(path)
@@ -53,9 +53,9 @@ def expand(text: str) -> tuple[str, list[str]]:
     per_file = MAX_CHARACTERS // len(paths)  # the room is shared
     blocks, descriptions = [], []
     for path in paths:
-        name = files.mostrar(path)
+        name = files.show(path)
         try:
-            content = files.leer_texto(path)
+            content = files.read_text(path)
         except ValueError as error:
             raise AttachmentError(f"@{name}: {error}.") from None
         except Exception as error:  # noqa: BLE001 (broken PDF...: said without closing Echo)
@@ -67,7 +67,7 @@ def expand(text: str) -> tuple[str, list[str]]:
 
         notice = ""
         if len(content) > per_file:
-            part = per_file // files.CARACTERES_POR_PARTE + 1
+            part = per_file // files.PART_CHARACTERS + 1
             notice = "\n" + t(
                 "attach.cut", shown=per_file, total=len(content), part=part
             )
@@ -77,12 +77,12 @@ def expand(text: str) -> tuple[str, list[str]]:
             f"--- {t('attach.end')} {name} ---"
         )
         descriptions.append(
-            f"{name} · {files.tamano(path.stat().st_size)}"
+            f"{name} · {files.size_text(path.stat().st_size)}"
             + (f" · {t('attach.only_start')}" if notice else "")
         )
 
     # In the message, every @reference becomes the file's name.
-    message = PATTERN.sub(lambda m: files.mostrar(paths.pop(0)), text)
+    message = PATTERN.sub(lambda m: files.show(paths.pop(0)), text)
     return message + "\n\n" + "\n\n".join(blocks), descriptions
 
 
@@ -106,7 +106,7 @@ class FileCompleter(Completer):
         folder, _, prefix = typed.rpartition("/")
 
         if not folder:  # no folder yet: the allowed ones
-            for label in files.PERMITIDAS:
+            for label in files.labels():
                 if _normalize(label).startswith(_normalize(prefix)):
                     yield Completion(
                         f"{label}/",
@@ -115,7 +115,7 @@ class FileCompleter(Completer):
                     )
             return
 
-        base = files.resolver(folder, carpeta_valida=True)
+        base = files.resolve(folder, folder=True)
         if isinstance(base, str):
             return  # it doesn't exist or isn't allowed
         try:
@@ -125,7 +125,7 @@ class FileCompleter(Completer):
         except OSError:
             return
         for entry in entries[:300]:
-            if entry.name.startswith(".") or not files.permitido(entry):
+            if entry.name.startswith(".") or not files.allowed(entry):
                 continue
             if not _normalize(entry.name).startswith(_normalize(prefix)):
                 continue
@@ -143,5 +143,5 @@ class FileCompleter(Completer):
                 display=entry.name + ("/" if is_folder else ""),
                 display_meta=t("attach.folder")
                 if is_folder
-                else files.tamano(entry.stat().st_size),
+                else files.size_text(entry.stat().st_size),
             )
