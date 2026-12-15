@@ -97,7 +97,7 @@ def _compare(vector: list[float]) -> list[tuple[float, Memory]]:
         rows = connection.execute("SELECT id, text, date, vector FROM memories")
         result = [
             (
-                documents.parecido(vector, blob),
+                documents.similarity(vector, blob),
                 Memory(i, text, datetime.fromisoformat(d)),
             )
             for i, text, d, blob in rows
@@ -108,7 +108,7 @@ def _compare(vector: list[float]) -> list[tuple[float, Memory]]:
 def _similar(question: str) -> list[tuple[float, Memory]]:
     """The memories from most to least similar to a question of the user's. The
     question carries the instruction that helps Qwen3-Embedding search."""
-    return _compare(documents.vectores([documents.INDICACION + question])[0])
+    return _compare(documents.embed([documents.QUERY_INSTRUCTION + question])[0])
 
 
 def save(text: str, confirm: Callable[[str], bool] | None = None) -> str:
@@ -119,7 +119,7 @@ def save(text: str, confirm: Callable[[str], bool] | None = None) -> str:
     replace it; without a way to ask, both are kept.
     """
     text = " ".join(text.split()).strip(" .")
-    vector = documents.vectores([text])[0]
+    vector = documents.embed([text])[0]
     similar = _compare(vector)
     score, previous = similar[0] if similar else (0.0, None)
     date = now().isoformat(timespec="seconds")
@@ -134,12 +134,12 @@ def save(text: str, confirm: Callable[[str], bool] | None = None) -> str:
         ):
             connection.execute(
                 "UPDATE memories SET text = ?, date = ?, vector = ? WHERE id = ?",
-                (text, date, documents.a_bytes(vector), previous.id),
+                (text, date, documents.to_bytes(vector), previous.id),
             )
             return t("memory.replaced", old=previous.text, new=text)
         connection.execute(
             "INSERT INTO memories (text, date, vector) VALUES (?, ?, ?)",
-            (text, date, documents.a_bytes(vector)),
+            (text, date, documents.to_bytes(vector)),
         )
         return t("memory.saved", new=text)
 

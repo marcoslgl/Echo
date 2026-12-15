@@ -18,27 +18,29 @@ from echo.language import t
 MAX_LISTED = 5
 
 # Why a document has no fragments, as stored in the index -> its text key.
-_ERRORS = {documents.SIN_TEXTO: "docs.no_text", documents.MUY_CORTO: "docs.too_short"}
+_ERRORS = {documents.NO_TEXT: "docs.no_text", documents.TOO_SHORT: "docs.too_short"}
 
 
 def _reindex(ctx: Context) -> None:
     with ctx.console.thinking(t("docs.checking")):
         try:
-            summary = documents.sincronizar(avisar=ctx.console.progress)
+            summary = documents.sync(
+                report=lambda path: ctx.console.progress(t("docs.indexing", file=path))
+            )
         except Exception as error:  # noqa: BLE001 (Ollama closed...: say so and carry on)
             ctx.console.error(t("docs.failed", error=error))
             return
     changes = [
         t(f"docs.{what}", count=n)
         for what, n in summary.items()
-        if n and what != "errores"
+        if n and what != "errors"
     ]
     if changes:
         ctx.console.success(t("docs.updated", changes=", ".join(changes)))
     else:
         ctx.console.success(t("docs.up_to_date"))
-    if summary["errores"]:
-        ctx.console.info(t("docs.unreadable", count=summary["errores"]))
+    if summary["errors"]:
+        ctx.console.info(t("docs.unreadable", count=summary["errors"]))
 
 
 @command("/docs", options=["reindex"])
@@ -50,7 +52,7 @@ def _docs(ctx: Context, argument: str) -> None:
         ctx.console.error(t("docs.unknown", argument=argument))
         return
 
-    rows = documents.indexados()
+    rows = documents.indexed()
     if not rows:
         ctx.console.info(t("docs.empty"))
         return
@@ -64,7 +66,14 @@ def _docs(ctx: Context, argument: str) -> None:
     tbl.add_column(t("docs.document"), style="text")
     tbl.add_column(t("docs.fragments"), justify="right", style="muted")
     for path, chunks, error in listed:
-        reason = t(_ERRORS[error]) if error in _ERRORS else error
+        if error in _ERRORS:
+            reason = t(_ERRORS[error])
+        elif error and error.startswith(documents.UNREADABLE):
+            reason = t(
+                "docs.unreadable_file", error=error.removeprefix(documents.UNREADABLE)
+            )
+        else:
+            reason = error
         tbl.add_row(path, f"[error]{reason}[/]" if error else str(chunks))
     ctx.console.show(tbl)
 

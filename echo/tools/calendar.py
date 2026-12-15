@@ -94,7 +94,7 @@ def sincronizar(si_hace_mas_de: float = 0) -> None:
     'si_hace_mas_de': segundos; si la última fue más reciente, no repite.
     """
     global _ultima_sincronizacion
-    if not google.activo():
+    if not google.enabled():
         return
     if time.monotonic() - _ultima_sincronizacion < si_hace_mas_de:
         return
@@ -105,14 +105,14 @@ def sincronizar(si_hace_mas_de: float = 0) -> None:
         eventos = _cargar()
         for evento in eventos:
             if not evento.get("google_id") and _fecha(evento) >= today():
-                evento["google_id"] = google.crear(
+                evento["google_id"] = google.create(
                     evento["titulo"], evento["fecha"], evento["hora"]
                 )
                 _guardar(eventos)  # uno a uno: si se corta, no se sube dos veces
 
         desde = today() - timedelta(days=DIAS_ATRAS)
         hasta = today() + timedelta(days=DIAS_ADELANTE)
-        de_google = google.descargar(desde, hasta)
+        de_google = google.download(desde, hasta)
         # Se quedan los de fuera de esas fechas y los antiguos que nunca se subieron.
         quedan = [
             e
@@ -124,7 +124,7 @@ def sincronizar(si_hace_mas_de: float = 0) -> None:
             evento["id"] = numero
         _guardar(quedan + de_google)
         _ultima_sincronizacion = time.monotonic()
-    except google.SinConexion:
+    except google.Offline:
         pass  # sin internet: se reintenta más tarde
     finally:
         _candado.release()
@@ -132,7 +132,7 @@ def sincronizar(si_hace_mas_de: float = 0) -> None:
 
 def iniciar_sincronizacion() -> None:
     """Hilo en segundo plano: sincroniza al abrir Echo y cada CADA_MINUTOS."""
-    if not google.activo():
+    if not google.enabled():
         return
 
     def bucle() -> None:
@@ -149,10 +149,10 @@ def iniciar_sincronizacion() -> None:
 def _borrar_de_google(eventos: list[dict]) -> str | None:
     """Borra de Google los que estén allí. Devuelve el problema, o None si va bien."""
     for evento in eventos:
-        if evento.get("google_id") and google.activo():
+        if evento.get("google_id") and google.enabled():
             try:
-                google.borrar(evento["google_id"])
-            except google.SinConexion as error:
+                google.delete(evento["google_id"])
+            except google.Offline as error:
                 # Lo que sí se haya borrado allí desaparece en la próxima sincronización.
                 return (
                     f"No he podido borrarlo de Google Calendar ({error}). Sigue en la "
@@ -328,13 +328,13 @@ def anadir_evento(titulo: str, dia: str = "", hora: str = "") -> str:
             "hora": f"{hora_del_dia:%H:%M}" if hora_del_dia else "",
         }
         en_google = ""
-        if google.activo():
+        if google.enabled():
             try:
-                evento["google_id"] = google.crear(
+                evento["google_id"] = google.create(
                     titulo, evento["fecha"], evento["hora"]
                 )
                 en_google = " y en Google Calendar"
-            except google.SinConexion:
+            except google.Offline:
                 # Se queda sin google_id: la sincronización lo subirá luego.
                 en_google = (
                     " (sin conexión con Google Calendar: lo subiré en cuanto pueda)"

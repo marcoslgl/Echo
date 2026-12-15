@@ -1,18 +1,18 @@
-"""RAG: buscar dentro de mis documentos (apuntes, PDFs, Word...).
+"""RAG: searching inside the user's documents (notes, PDFs, Word...).
 
-Cómo funciona:
-1. Indexar: cada documento de las carpetas permitidas (las mismas que
-   puede leer Echo) se trocea en fragmentos de unos 1000 caracteres, y de
-   cada fragmento se calcula su "embedding": una lista de 1024 números que
-   resume de qué habla. Se guarda todo en data/documentos.sqlite.
-2. Buscar: se calcula el embedding de la pregunta y se comparan los
-   números. Los fragmentos que hablan de lo mismo tienen números parecidos
-   aunque no usen las mismas palabras ("entropía" encuentra "desorden").
-3. Al día: se guarda la fecha de modificación y el tamaño de cada archivo.
-   Antes de buscar se comparan y solo se vuelve a indexar lo nuevo o lo
-   cambiado; lo borrado se quita.
+How it works:
+1. Index: every document in the allowed folders (the same ones Echo can read)
+   is split into chunks of about 1000 characters, and for each chunk its
+   "embedding" is calculated: a list of 1024 numbers that sums up what it's
+   about. Everything is stored in data/documents.sqlite.
+2. Search: the question's embedding is calculated and the numbers compared.
+   Chunks about the same thing have similar numbers even without the same
+   words ("entropía" finds "desorden").
+3. Up to date: each file's modification date and size are stored. Before
+   searching they are compared, and only what's new or changed is indexed
+   again; what was deleted is removed.
 
-Los embeddings los calcula Ollama con qwen3-embedding:0.6b (local y gratis).
+The embeddings are calculated by Ollama with qwen3-embedding:0.6b (local and free).
 """
 
 import re
@@ -28,246 +28,273 @@ from ollama import Client
 from echo.config import DATA, load_config
 from echo.tools import files
 
-BASE = DATA / "documents.sqlite"
-MODELO = "qwen3-embedding:0.6b"
-EXTENSIONES = {".pdf", ".docx", ".txt", ".md"}
-MAX_TAMANO = 30 * 1024 * 1024  # 30 MB: más es raro que sea un apunte
-TROZO = 1000  # caracteres por fragmento
-SOLAPE = 150  # caracteres que se repiten entre fragmentos, para no cortar ideas
-POR_LOTE = 16  # fragmentos que se mandan juntos a Ollama
-# Por debajo de este parecido, el fragmento no tiene que ver con la pregunta
-# (probado: "receta de tortilla" daba 0,25 con mis apuntes; "mi horario", 0,42).
-UMBRAL = 0.35
-# Si cambia cómo se trocea, se sube este número y todo se vuelve a indexar.
+DATABASE = DATA / "documents.sqlite"
+MODEL = "qwen3-embedding:0.6b"
+EXTENSIONS = {".pdf", ".docx", ".txt", ".md"}
+MAX_SIZE = 30 * 1024 * 1024  # 30 MB: anything bigger is unlikely to be notes
+CHUNK = 1000  # characters per chunk
+OVERLAP = 150  # characters repeated between chunks, so ideas aren't cut
+PER_BATCH = 16  # chunks sent to Ollama together
+# Below this similarity, the chunk has nothing to do with the question
+# (tested: "receta de tortilla" gave 0.25 with the notes; "mi horario", 0.42).
+THRESHOLD = 0.35
+# If the way documents are split changes, raise this and everything is indexed again.
 VERSION = 3
-# Por qué un documento no tiene fragmentos (en /docs se resumen, no se listan).
-SIN_TEXTO = "sin texto (si es un PDF, puede que sea escaneado)"
-MUY_CORTO = "demasiado corto"
-# Siempre el mismo num_ctx: si cambia, Ollama vuelve a cargar el modelo.
-OPCIONES = {"num_ctx": 2048}
-# Qwen3-Embedding busca mejor si la pregunta (no los documentos) lleva esta indicación.
-INDICACION = (
+# Why a document has no chunks (in /docs they are summed up, not listed).
+NO_TEXT = "no_text"  # if it's a PDF, it may be scanned
+TOO_SHORT = "too_short"
+UNREADABLE = "unreadable: "  # followed by the error
+# Always the same num_ctx: if it changes, Ollama loads the model again.
+OPTIONS = {"num_ctx": 2048}
+# Qwen3-Embedding searches better if the question (not the documents) has this.
+QUERY_INSTRUCTION = (
     "Instruct: Given a question, retrieve passages from the user's documents "
     "that answer it\nQuery: "
 )
 
-# Solo un hilo indexando a la vez (al abrir Echo y antes de buscar).
-_candado = threading.Lock()
+# Only one thread indexing at a time (when Echo opens and before searching).
+_lock = threading.Lock()
 
 
 @dataclass
-class Fragmento:
-    ruta: str  # como la ve el usuario: "Escritorio/ModelosIA/tema2.pdf"
-    texto: str
-    parecido: float  # de -1 a 1: cuanto más alto, más habla de lo mismo
+class Fragment:
+    path: str  # as the user sees it: "Escritorio/ModelosIA/tema2.pdf"
+    text: str
+    score: float  # from -1 to 1: the higher, the more it's about the same thing
 
 
 @cache
-def _cliente() -> Client:
-    """Siempre el mismo cliente: abrir una conexión nueva a "localhost" en
-    Windows tarda ~2 s (prueba antes IPv6, donde Ollama no escucha)."""
+def _client() -> Client:
+    """Always the same client: opening a new connection to "localhost" on
+    Windows takes ~2 s (it tries IPv6 first, where Ollama doesn't listen)."""
     return Client(host=load_config()["brain"]["host"])
 
 
-def _conectar() -> sqlite3.Connection:
-    BASE.parent.mkdir(exist_ok=True)
-    conexion = sqlite3.connect(BASE)
-    conexion.executescript(
+def _migrate_spanish_tables(connection: sqlite3.Connection) -> None:
+    """Up to v0.7 the tables and errors were in Spanish: renamed in place, so
+    the index doesn't have to be rebuilt."""
+    tables = {row[0] for row in connection.execute("SELECT name FROM sqlite_master")}
+    if "archivos" not in tables or "files" in tables:
+        return
+    connection.executescript(
         """
-        CREATE TABLE IF NOT EXISTS archivos (
-            ruta TEXT PRIMARY KEY,   -- ruta completa en el disco
-            mtime REAL,              -- fecha de modificación
-            tamano INTEGER,
-            trozos INTEGER,
-            error TEXT               -- por qué no se ha podido leer (o NULL)
-        );
-        CREATE TABLE IF NOT EXISTS trozos (
-            ruta TEXT,
-            numero INTEGER,
-            texto TEXT,
-            vector BLOB              -- los 1024 números, en binario
-        );
-        CREATE INDEX IF NOT EXISTS trozos_ruta ON trozos(ruta);
+        DROP INDEX IF EXISTS trozos_ruta;
+        ALTER TABLE archivos RENAME TO files;
+        ALTER TABLE files RENAME COLUMN ruta TO path;
+        ALTER TABLE files RENAME COLUMN tamano TO size;
+        ALTER TABLE files RENAME COLUMN trozos TO chunks;
+        ALTER TABLE trozos RENAME TO chunks;
+        ALTER TABLE chunks RENAME COLUMN ruta TO path;
+        ALTER TABLE chunks RENAME COLUMN numero TO number;
+        ALTER TABLE chunks RENAME COLUMN texto TO text;
+        UPDATE files SET error = 'no_text' WHERE error LIKE 'sin texto%';
+        UPDATE files SET error = 'too_short' WHERE error = 'demasiado corto';
+        UPDATE files SET error = 'unreadable: ' || substr(error, 19)
+            WHERE error LIKE 'no se puede leer: %';
         """
     )
-    # Índice de una versión anterior (se troceaba distinto): se vacía y
-    # la próxima sincronización lo vuelve a hacer entero.
-    if conexion.execute("PRAGMA user_version").fetchone()[0] != VERSION:
-        conexion.execute("DELETE FROM archivos")
-        conexion.execute("DELETE FROM trozos")
-        conexion.execute(f"PRAGMA user_version = {VERSION}")
-        conexion.commit()
-    return conexion
 
 
-def trocear(texto: str) -> list[str]:
-    """Parte un texto en fragmentos de ~TROZO caracteres que se solapan un poco,
-    cortando por un espacio para no partir palabras."""
-    texto = re.sub(r"[ \t]+", " ", texto)
-    # Algunos PDF salen con una palabra por línea ("Escribirlas\n \na\n \nmano"):
-    # si casi todas las líneas tienen una sola palabra, se junta todo.
-    lineas = [linea for linea in texto.split("\n") if linea.strip()]
-    if lineas and sum(len(linea.split()) == 1 for linea in lineas) > 0.6 * len(lineas):
-        texto = " ".join(texto.split())
-    texto = re.sub(r"\n\s*\n\s*", "\n\n", texto).strip()
-    trozos, inicio = [], 0
-    while inicio < len(texto):
-        fin = min(inicio + TROZO, len(texto))
-        if fin < len(texto):
-            espacio = texto.rfind(" ", inicio + TROZO // 2, fin)
-            fin = espacio if espacio > 0 else fin
-        trozo = texto[inicio:fin].strip()
-        if len(trozo) > 40:  # un trozo de 3 palabras no dice nada
-            trozos.append(trozo)
-        if fin >= len(texto):
+def _connect() -> sqlite3.Connection:
+    DATABASE.parent.mkdir(exist_ok=True)
+    connection = sqlite3.connect(DATABASE)
+    _migrate_spanish_tables(connection)
+    connection.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS files (
+            path TEXT PRIMARY KEY,   -- full path on disk
+            mtime REAL,              -- modification date
+            size INTEGER,
+            chunks INTEGER,
+            error TEXT               -- why it couldn't be read (or NULL)
+        );
+        CREATE TABLE IF NOT EXISTS chunks (
+            path TEXT,
+            number INTEGER,
+            text TEXT,
+            vector BLOB              -- the 1024 numbers, in binary
+        );
+        CREATE INDEX IF NOT EXISTS chunks_path ON chunks(path);
+        """
+    )
+    # An index from an older version (split differently): emptied, and the
+    # next sync builds it again from scratch.
+    if connection.execute("PRAGMA user_version").fetchone()[0] != VERSION:
+        connection.execute("DELETE FROM files")
+        connection.execute("DELETE FROM chunks")
+        connection.execute(f"PRAGMA user_version = {VERSION}")
+        connection.commit()
+    return connection
+
+
+def split_into_chunks(text: str) -> list[str]:
+    """Splits a text into chunks of ~CHUNK characters that overlap a little,
+    cutting at a space so words aren't broken."""
+    text = re.sub(r"[ \t]+", " ", text)
+    # Some PDFs come out with one word per line ("Escribirlas\n \na\n \nmano"):
+    # if almost every line has a single word, it's all joined.
+    lines = [line for line in text.split("\n") if line.strip()]
+    if lines and sum(len(line.split()) == 1 for line in lines) > 0.6 * len(lines):
+        text = " ".join(text.split())
+    text = re.sub(r"\n\s*\n\s*", "\n\n", text).strip()
+    chunks, start = [], 0
+    while start < len(text):
+        end = min(start + CHUNK, len(text))
+        if end < len(text):
+            space = text.rfind(" ", start + CHUNK // 2, end)
+            end = space if space > 0 else end
+        chunk = text[start:end].strip()
+        if len(chunk) > 40:  # a 3-word chunk says nothing
+            chunks.append(chunk)
+        if end >= len(text):
             break
-        inicio = max(fin - SOLAPE, inicio + 1)
-    return trozos
+        start = max(end - OVERLAP, start + 1)
+    return chunks
 
 
-def vectores(textos: list[str]) -> list[list[float]]:
-    """Los embeddings de unos textos. También los usa la memoria (memory.py)."""
-    respuesta = _cliente().embed(
-        model=MODELO, input=textos, options=OPCIONES, keep_alive="5m"
+def embed(texts: list[str]) -> list[list[float]]:
+    """The embeddings of some texts. The memory uses them too (memory.py)."""
+    response = _client().embed(
+        model=MODEL, input=texts, options=OPTIONS, keep_alive="5m"
     )
-    return respuesta.embeddings
+    return response.embeddings
 
 
-def a_bytes(vector: list[float]) -> bytes:
-    """Un vector en binario, para guardarlo en SQLite (4 bytes por número)."""
+def to_bytes(vector: list[float]) -> bytes:
+    """A vector in binary, to store it in SQLite (4 bytes per number)."""
     return array("f", vector).tobytes()
 
 
-def parecido(consulta: list[float], guardado: bytes) -> float:
-    """De -1 a 1: cuánto se parecen dos vectores (uno ya en binario).
+def similarity(query: list[float], stored: bytes) -> float:
+    """From -1 to 1: how similar two vectors are (one already in binary).
 
-    Los vectores de Ollama vienen normalizados (longitud 1): el producto
-    escalar es directamente el parecido (coseno).
+    Ollama's vectors come normalized (length 1): the dot product is the
+    similarity (cosine) directly.
     """
     vector = array("f")
-    vector.frombytes(guardado)
-    return sum(a * b for a, b in zip(consulta, vector, strict=True))
+    vector.frombytes(stored)
+    return sum(a * b for a, b in zip(query, vector, strict=True))
 
 
-def documentos_en_disco() -> dict[Path, tuple[float, int]]:
-    """{ruta: (fecha de modificación, tamaño)} de los documentos permitidos,
-    sin los que estén dentro de una carpeta de documentos.excluir."""
-    # En las carpetas excluidas ni se entra: recorrer los ~1000 archivos de
-    # unos datos de práctica tardaba 0,7 s en cada búsqueda.
-    excluir = frozenset(
-        str(nombre).strip().lower()
-        for nombre in load_config().get("documents", {}).get("exclude") or []
+def documents_on_disk() -> dict[Path, tuple[float, int]]:
+    """{path: (modification date, size)} of the allowed documents, without
+    those inside a folder of documents.exclude."""
+    # Excluded folders aren't even entered: walking the ~1000 files of some
+    # practice data took 0.7 s on every search.
+    exclude = frozenset(
+        str(name).strip().lower()
+        for name in load_config().get("documents", {}).get("exclude") or []
     )
-    encontrados = {}
-    for carpeta in files.PERMITIDAS.values():
-        for ruta in files.recorrer(carpeta, excluir=excluir):
-            if ruta.suffix.lower() not in EXTENSIONES:
+    found = {}
+    for folder in files.PERMITIDAS.values():
+        for path in files.recorrer(folder, excluir=exclude):
+            if path.suffix.lower() not in EXTENSIONS:
                 continue
             try:
-                datos = ruta.stat()
+                info = path.stat()
             except OSError:
                 continue
-            if 0 < datos.st_size <= MAX_TAMANO:
-                encontrados[ruta] = (datos.st_mtime, datos.st_size)
-    return encontrados
+            if 0 < info.st_size <= MAX_SIZE:
+                found[path] = (info.st_mtime, info.st_size)
+    return found
 
 
-def sincronizar(avisar=None) -> dict[str, int]:
-    """Pone el índice al día: indexa lo nuevo y lo cambiado, quita lo borrado.
+def sync(report=None) -> dict[str, int]:
+    """Updates the index: indexes what's new and changed, removes what's gone.
 
-    'avisar' (opcional) recibe un texto por cada archivo que se indexa
-    ("indexando Escritorio/ModelosIA/tema2.pdf"), para enseñar el progreso.
-    Devuelve cuántos hay de cada: {"nuevos", "cambiados", "borrados", "errores"}.
+    'report' (optional) receives the path of every file being indexed, to show
+    the progress. Returns how many of each: {"new", "changed", "deleted",
+    "errors"}.
     """
-    with _candado, _conectar() as conexion:
-        en_disco = documentos_en_disco()
-        guardados = {
-            Path(ruta): (mtime, tamano)
-            for ruta, mtime, tamano in conexion.execute(
-                "SELECT ruta, mtime, tamano FROM archivos"
+    with _lock, _connect() as connection:
+        on_disk = documents_on_disk()
+        stored = {
+            Path(path): (mtime, size)
+            for path, mtime, size in connection.execute(
+                "SELECT path, mtime, size FROM files"
             )
         }
-        resumen = {"nuevos": 0, "cambiados": 0, "borrados": 0, "errores": 0}
+        summary = {"new": 0, "changed": 0, "deleted": 0, "errors": 0}
 
-        for ruta in guardados.keys() - en_disco.keys():
-            conexion.execute("DELETE FROM archivos WHERE ruta = ?", (str(ruta),))
-            conexion.execute("DELETE FROM trozos WHERE ruta = ?", (str(ruta),))
-            resumen["borrados"] += 1
+        for path in stored.keys() - on_disk.keys():
+            connection.execute("DELETE FROM files WHERE path = ?", (str(path),))
+            connection.execute("DELETE FROM chunks WHERE path = ?", (str(path),))
+            summary["deleted"] += 1
 
-        for ruta, (mtime, tamano) in en_disco.items():
-            if guardados.get(ruta) == (mtime, tamano):
-                continue  # igual que la última vez: nada que hacer
-            resumen["cambiados" if ruta in guardados else "nuevos"] += 1
-            if avisar:
-                avisar(f"indexando {files.mostrar(ruta)}")
-            error = _indexar(conexion, ruta)
+        for path, (mtime, size) in on_disk.items():
+            if stored.get(path) == (mtime, size):
+                continue  # the same as last time: nothing to do
+            summary["changed" if path in stored else "new"] += 1
+            if report:
+                report(files.mostrar(path))
+            error = _index(connection, path)
             if error:
-                resumen["errores"] += 1
-            conexion.execute(
-                "INSERT OR REPLACE INTO archivos VALUES (?, ?, ?, "
-                "(SELECT COUNT(*) FROM trozos WHERE ruta = ?), ?)",
-                (str(ruta), mtime, tamano, str(ruta), error),
+                summary["errors"] += 1
+            connection.execute(
+                "INSERT OR REPLACE INTO files VALUES (?, ?, ?, "
+                "(SELECT COUNT(*) FROM chunks WHERE path = ?), ?)",
+                (str(path), mtime, size, str(path), error),
             )
-            conexion.commit()  # archivo a archivo: si se corta, lo hecho se queda
-        return resumen
+            connection.commit()  # file by file: if it's interrupted, what's done stays
+        return summary
 
 
-def _indexar(conexion: sqlite3.Connection, ruta: Path) -> str | None:
-    """Trocea un archivo y guarda sus vectores. Devuelve el error, si lo hay."""
-    conexion.execute("DELETE FROM trozos WHERE ruta = ?", (str(ruta),))
+def _index(connection: sqlite3.Connection, path: Path) -> str | None:
+    """Splits a file and stores its vectors. Returns the error, if any."""
+    connection.execute("DELETE FROM chunks WHERE path = ?", (str(path),))
     try:
-        texto = files.leer_texto(ruta)
-    except Exception as error:  # noqa: BLE001 (PDF roto, protegido...: se apunta y se sigue)
-        return f"no se puede leer: {error}"
-    trozos = trocear(texto)
-    if not trozos:
-        if not texto.replace("[Página", "").strip(" \n0123456789]"):
-            # Típico de un PDF escaneado: son fotos de páginas, sin texto.
-            return SIN_TEXTO
-        return MUY_CORTO  # unas pocas palabras: nada que buscar
-    for inicio in range(0, len(trozos), POR_LOTE):
-        lote = trozos[inicio : inicio + POR_LOTE]
-        for numero, (trozo, vector) in enumerate(
-            zip(lote, vectores(lote), strict=True), start=inicio
+        text = files.leer_texto(path)
+    except Exception as error:  # noqa: BLE001 (broken PDF, protected...: noted, and on we go)
+        return f"{UNREADABLE}{error}"
+    chunks = split_into_chunks(text)
+    if not chunks:
+        if not text.replace("[Página", "").strip(" \n0123456789]"):
+            # Typical of a scanned PDF: they're pictures of pages, without text.
+            return NO_TEXT
+        return TOO_SHORT  # a few words: nothing to search
+    for start in range(0, len(chunks), PER_BATCH):
+        batch = chunks[start : start + PER_BATCH]
+        for number, (chunk, vector) in enumerate(
+            zip(batch, embed(batch), strict=True), start=start
         ):
-            conexion.execute(
-                "INSERT INTO trozos VALUES (?, ?, ?, ?)",
-                (str(ruta), numero, trozo, a_bytes(vector)),
+            connection.execute(
+                "INSERT INTO chunks VALUES (?, ?, ?, ?)",
+                (str(path), number, chunk, to_bytes(vector)),
             )
     return None
 
 
-def buscar(pregunta: str, cuantos: int = 3) -> list[Fragmento]:
-    """Los fragmentos de mis documentos que más tienen que ver con la pregunta.
+def search(question: str, count: int = 3) -> list[Fragment]:
+    """The chunks of the user's documents most related to the question.
 
-    3 y no más: con 38 herramientas y la memoria, 4 fragmentos dejaban el
-    prompt en ~7700 de 8192 tokens, sin sitio para respuestas largas.
+    3 and no more: with 38 tools and the memory, 4 chunks left the prompt at
+    ~7700 of 8192 tokens, with no room for long answers.
     """
-    sincronizar()  # por si he añadido o cambiado algo desde la última vez
-    consulta = vectores([INDICACION + pregunta])[0]
-    with _conectar() as conexion:
-        resultados = [
-            (parecido(consulta, blob), ruta, texto)
-            for ruta, texto, blob in conexion.execute(
-                "SELECT ruta, texto, vector FROM trozos"
+    sync()  # in case something was added or changed since last time
+    query = embed([QUERY_INSTRUCTION + question])[0]
+    with _connect() as connection:
+        results = [
+            (similarity(query, blob), path, text)
+            for path, text, blob in connection.execute(
+                "SELECT path, text, vector FROM chunks"
             )
         ]
-    resultados.sort(reverse=True)
-    elegidos, vistos = [], set()
-    for nota, ruta, texto in resultados:
-        if nota < UMBRAL or len(elegidos) == cuantos:
+    results.sort(reverse=True)
+    chosen, seen = [], set()
+    for score, path, text in results:
+        if score < THRESHOLD or len(chosen) == count:
             break
-        if texto in vistos:
-            continue  # el mismo archivo copiado en dos carpetas: una vez basta
-        vistos.add(texto)
-        elegidos.append(Fragmento(files.mostrar(Path(ruta)), texto, nota))
-    return elegidos
+        if text in seen:
+            continue  # the same file copied in two folders: once is enough
+        seen.add(text)
+        chosen.append(Fragment(files.mostrar(Path(path)), text, score))
+    return chosen
 
 
-def indexados() -> list[tuple[str, int, str | None]]:
-    """[(ruta para mostrar, nº de fragmentos, error)] de lo que hay en el índice."""
-    with _conectar() as conexion:
-        filas = conexion.execute(
-            "SELECT ruta, trozos, error FROM archivos ORDER BY ruta"
+def indexed() -> list[tuple[str, int, str | None]]:
+    """[(path to show, number of chunks, error)] of what's in the index."""
+    with _connect() as connection:
+        rows = connection.execute(
+            "SELECT path, chunks, error FROM files ORDER BY path"
         ).fetchall()
-    return [(files.mostrar(Path(r)), t, e) for r, t, e in filas]
+    return [(files.mostrar(Path(p)), c, e) for p, c, e in rows]

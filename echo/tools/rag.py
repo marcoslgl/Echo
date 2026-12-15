@@ -12,7 +12,7 @@ def buscar_en_documentos(pregunta: str) -> str:
         pregunta: La pregunta con palabras clave claras, por ejemplo "comandos de HDFS de la clase 5".
     """
     try:
-        fragmentos = documents.buscar(pregunta)
+        fragmentos = documents.search(pregunta)
     except Exception as error:  # noqa: BLE001 (Ollama cerrado, índice roto...: se cuenta, no se rompe)
         return f"No he podido buscar en los documentos: {error}"
     if not fragmentos:
@@ -20,9 +20,7 @@ def buscar_en_documentos(pregunta: str) -> str:
             "No hay nada sobre eso en los documentos del usuario. Díselo; no lo "
             "completes con lo que tú sepas."
         )
-    bloques = [
-        f"[{i}] Fuente: {f.ruta}\n{f.texto}" for i, f in enumerate(fragmentos, 1)
-    ]
+    bloques = [f"[{i}] Fuente: {f.path}\n{f.text}" for i, f in enumerate(fragmentos, 1)]
     return (
         "Fragmentos de los documentos del usuario:\n\n"
         + "\n\n".join(bloques)

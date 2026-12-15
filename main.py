@@ -13,7 +13,7 @@ from ollama import ResponseError
 from prompt_toolkit.completion import merge_completers
 
 from echo import documents, language, memory, server
-from echo.attachments import CompletadorArchivos, ErrorAdjunto, expandir
+from echo.attachments import AttachmentError, FileCompleter, expand
 from echo.brain import Brain
 from echo.commands import CommandCompleter, Context, run_command
 from echo.config import LOGS, load_config
@@ -21,7 +21,7 @@ from echo.console import Console
 from echo.dates import now
 from echo.direct_commands import summary_due
 from echo.language import t
-from echo.notify import notificar
+from echo.notify import notify
 from echo.tools.calendar import iniciar_sincronizacion, resumen_proximo_evento
 from echo.tools.control import apagar
 from echo.tools.reminders import iniciar_avisos, resumen_pendientes
@@ -67,7 +67,7 @@ def main() -> None:
         )
 
     # Tab completes commands (/...) and file paths (@...).
-    completer = merge_completers([CommandCompleter(), CompletadorArchivos()])
+    completer = merge_completers([CommandCompleter(), FileCompleter()])
     console = Console(config, completer=completer, bar=bar)
     # The first time: choose Spanish or English (stored in data/language.txt).
     if not language.chosen():
@@ -86,7 +86,7 @@ def main() -> None:
         """A reminder going off: in the console, with a sound and a Windows
         notification (in case the window is minimized)."""
         console.alert(text)
-        notificar("Echo", text)
+        notify("Echo", text)
 
     # Background thread for reminders and timers. Started before the welcome
     # so the bar already knows how many there are.
@@ -102,8 +102,8 @@ def main() -> None:
     # open, own_ollama stays None and it's left alone.
     host = config["brain"]["host"]
     own_ollama = None
-    if not server.abierto(host):
-        own_ollama = server.abrir(host)
+    if not server.is_open(host):
+        own_ollama = server.start(host)
         if own_ollama:
             console.info(t("main.ollama_opened"))
         else:
@@ -114,7 +114,7 @@ def main() -> None:
         to start (if Echo opened it), load the model on the graphics card and
         update the documents index (only what's new or changed)."""
         model_state["key"] = "main.loading"
-        if own_ollama and not server.esperar(host, own_ollama):
+        if own_ollama and not server.wait(host, own_ollama):
             model_state["key"] = "main.no_ollama"
             console.error(t("main.ollama_didnt_start"))
             return
@@ -126,7 +126,7 @@ def main() -> None:
         model_state["key"] = "main.indexing"
         # If it fails, no problem: it's tried again before every search.
         with suppress(Exception):
-            documents.sincronizar()
+            documents.sync()
         model_state["key"] = ""
 
     # daemon: closing Echo halfway through loading isn't held up by the thread.
@@ -142,7 +142,7 @@ def main() -> None:
         # Free the graphics card right away, without waiting Ollama's 5 minutes,
         # and close Ollama if Echo opened it.
         brain.unload()
-        server.cerrar(own_ollama)
+        server.stop(own_ollama)
     console.info(t("main.goodbye"))
 
 
@@ -166,8 +166,8 @@ def chat(console: Console, brain: Brain, context: Context) -> None:
 
             # Files attached with @: they are read and pasted into the message.
             try:
-                message, attachments = expandir(text)
-            except ErrorAdjunto as error:
+                message, attachments = expand(text)
+            except AttachmentError as error:
                 console.error(str(error))
                 console.info(t("main.attachment_not_sent"))
                 continue

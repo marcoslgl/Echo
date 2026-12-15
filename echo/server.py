@@ -1,8 +1,8 @@
-"""Abrir Ollama si está cerrado, y cerrarlo al salir si lo abrió Echo.
+"""Opening Ollama if it's closed, and closing it on exit if Echo opened it.
 
-Echo arranca el servidor de Ollama (`ollama serve`) en segundo plano, sin
-ventana. Al cerrar Echo, solo cierra el Ollama que abrió él: si ya estaba
-abierto (por ejemplo, desde el icono junto al reloj), lo deja como estaba.
+Echo starts the Ollama server (`ollama serve`) in the background, without a
+window. When Echo closes, it only closes the Ollama it opened: if it was
+already open (e.g. from the icon next to the clock), it's left as it was.
 """
 
 import os
@@ -12,93 +12,94 @@ import time
 from pathlib import Path
 from urllib.parse import urlparse
 
-import httpx  # viene con la librería ollama
+import httpx  # comes with the ollama library
 import psutil
 
 from echo.config import LOGS
 
-# Cuánto esperar como mucho a que Ollama esté listo tras abrirlo.
-ESPERA_MAXIMA = 60  # segundos
+# How long, at most, to wait for Ollama to be ready after opening it.
+MAX_WAIT = 60  # seconds
 
-LOCALES = ("localhost", "127.0.0.1")
+LOCAL = ("localhost", "127.0.0.1")
 
 
-def abierto(host: str) -> bool:
-    """¿Está Ollama abierto? Al instante: mira si algo escucha en su puerto.
+def is_open(host: str) -> bool:
+    """Is Ollama open? At once: it checks whether something listens on its port.
 
-    Preguntarle directamente (responde()) tarda ~4 s si está cerrado, porque
-    Windows reintenta las conexiones rechazadas antes de darse por vencido.
+    Asking it directly (answers()) takes ~4 s if it's closed, because Windows
+    retries refused connections before giving up.
     """
-    direccion = urlparse(host)
-    if direccion.hostname not in LOCALES:
-        return responde(host)  # en otro ordenador: no queda otra que preguntar
-    puerto = direccion.port or 11434
+    address = urlparse(host)
+    if address.hostname not in LOCAL:
+        return answers(host)  # on another computer: asking is the only way
+    port = address.port or 11434
     return any(
-        c.status == psutil.CONN_LISTEN and c.laddr and c.laddr.port == puerto
+        c.status == psutil.CONN_LISTEN and c.laddr and c.laddr.port == port
         for c in psutil.net_connections("tcp")
     )
 
 
-def responde(host: str) -> bool:
-    """¿Está Ollama abierto y contestando en esa dirección?"""
+def answers(host: str) -> bool:
+    """Is Ollama open and answering at that address?"""
     try:
         return httpx.get(f"{host}/api/version", timeout=2).is_success
     except httpx.HTTPError:
         return False
 
 
-def _ejecutable() -> str | None:
-    """Dónde está ollama.exe: en el PATH o donde lo deja su instalador."""
-    encontrado = shutil.which("ollama")
-    if encontrado:
-        return encontrado
-    instalado = Path(os.environ.get("LOCALAPPDATA", "")) / "Programs/Ollama/ollama.exe"
-    return str(instalado) if instalado.exists() else None
+def _executable() -> str | None:
+    """Where ollama.exe is: in the PATH or where its installer puts it."""
+    found = shutil.which("ollama")
+    if found:
+        return found
+    installed = Path(os.environ.get("LOCALAPPDATA", "")) / "Programs/Ollama/ollama.exe"
+    return str(installed) if installed.exists() else None
 
 
-def abrir(host: str) -> subprocess.Popen | None:
-    """Abre Ollama en segundo plano, sin esperar a que esté listo (para eso,
-    esperar()). Devuelve el proceso para poder cerrarlo luego, o None si no
-    se puede abrir (no está instalado o es un servidor de otro ordenador)."""
-    if urlparse(host).hostname not in LOCALES:
-        return None  # un Ollama de otro ordenador no lo podemos abrir
-    ejecutable = _ejecutable()
-    if ejecutable is None:
+def start(host: str) -> subprocess.Popen | None:
+    """Opens Ollama in the background, without waiting for it to be ready (for
+    that, wait()). Returns the process to close it later, or None if it can't
+    be opened (not installed, or a server on another computer)."""
+    if urlparse(host).hostname not in LOCAL:
+        return None  # an Ollama on another computer can't be opened from here
+    executable = _executable()
+    if executable is None:
         return None
 
-    # Lo que escribe Ollama va a logs/ollama.log (por si hay que mirar algo).
-    registro = LOGS / "ollama.log"
-    registro.parent.mkdir(exist_ok=True)
-    with registro.open("a", encoding="utf-8") as salida:
+    # What Ollama writes goes to logs/ollama.log (in case something must be checked).
+    log = LOGS / "ollama.log"
+    log.parent.mkdir(exist_ok=True)
+    with log.open("a", encoding="utf-8") as output:
         return subprocess.Popen(
-            [ejecutable, "serve"],
-            stdout=salida,
+            [executable, "serve"],
+            stdout=output,
             stderr=subprocess.STDOUT,
             stdin=subprocess.DEVNULL,
-            # Sin abrir otra ventana de consola.
+            # Without opening another console window.
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
 
 
-def esperar(host: str, proceso: subprocess.Popen) -> bool:
-    """Espera a que el Ollama recién abierto conteste. Al arrancar tarda unos
-    15 s buscando la tarjeta gráfica. False si se cierra solo o no llega."""
-    limite = time.monotonic() + ESPERA_MAXIMA
-    while time.monotonic() < limite:
-        if responde(host):
+def wait(host: str, process: subprocess.Popen) -> bool:
+    """Waits for the Ollama just opened to answer. On startup it takes about
+    15 s looking for the graphics card. False if it closes by itself or never
+    answers."""
+    limit = time.monotonic() + MAX_WAIT
+    while time.monotonic() < limit:
+        if answers(host):
             return True
-        if proceso.poll() is not None:
-            return False  # se ha cerrado solo: no ha podido arrancar
+        if process.poll() is not None:
+            return False  # it closed by itself: it couldn't start
         time.sleep(0.5)
     return False
 
 
-def cerrar(proceso: subprocess.Popen | None) -> None:
-    """Cierra el Ollama que abrió Echo (si no abrió ninguno, no hace nada)."""
-    if proceso is None or proceso.poll() is not None:
+def stop(process: subprocess.Popen | None) -> None:
+    """Closes the Ollama Echo opened (if it opened none, does nothing)."""
+    if process is None or process.poll() is not None:
         return
-    proceso.terminate()
+    process.terminate()
     try:
-        proceso.wait(timeout=5)
+        process.wait(timeout=5)
     except subprocess.TimeoutExpired:
-        proceso.kill()
+        process.kill()

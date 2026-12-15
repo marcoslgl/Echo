@@ -1,11 +1,12 @@
-"""Adjuntar archivos al mensaje con @: "resume @Escritorio/apuntes.txt".
+"""Attaching files to the message with @: "resume @Escritorio/apuntes.txt".
 
-- Al escribir @, Tab completa la ruta (solo carpetas y archivos permitidos).
-- Nombres con espacios van entre comillas: @"Escritorio/factura luz.docx".
-- Al enviar, Echo lee cada archivo y se lo pasa al modelo pegado al mensaje.
-- Un @ pegado a otra palabra (juan@gmail.com) no es un adjunto.
+- When typing @, Tab completes the path (only allowed folders and files).
+- Names with spaces go in quotes: @"Escritorio/factura luz.docx".
+- When sending, Echo reads each file and gives it to the model pasted into
+  the message.
+- An @ stuck to another word (juan@gmail.com) is not an attachment.
 
-Usa las mismas reglas de seguridad que las herramientas de archivos.
+It uses the same safety rules as the file tools.
 """
 
 import re
@@ -13,133 +14,134 @@ import re
 from prompt_toolkit.completion import Completer, Completion
 
 from echo.dates import strip_accents
+from echo.language import t
 from echo.tools import files
 
-# Como mucho este texto de adjuntos por mensaje (unos 1700 tokens): más no
-# cabe en la memoria de trabajo del modelo junto a todo lo demás.
-MAX_CARACTERES = 6000
+# At most this much attached text per message (about 1700 tokens): more doesn't
+# fit in the model's working memory together with everything else.
+MAX_CHARACTERS = 6000
 
 
-class ErrorAdjunto(Exception):
-    """Un @adjunto que no se puede usar (no existe, no está permitido...)."""
+class AttachmentError(Exception):
+    """An @attachment that can't be used (it doesn't exist, isn't allowed...)."""
 
 
-# @"ruta con espacios" o @ruta_sin_espacios, al principio o tras un espacio.
-# Los signos del final no son parte de la ruta: en "¿qué pone en @notas.md?"
-# el archivo es "notas.md" (el +? coge lo mínimo y lo de detrás mira si sigue
-# solo puntuación y luego un espacio o el final).
-PATRON = re.compile(r'(?:(?<=\s)|^)@(?:"([^"]+)"|([^\s"]+?)(?=[?!,;:.)]*(?:\s|$)))')
+# @"path with spaces" or @path_without_spaces, at the start or after a space.
+# Trailing punctuation isn't part of the path: in "¿qué pone en @notas.md?" the
+# file is "notas.md" (+? takes the least, and the lookahead checks that only
+# punctuation and then a space or the end follow).
+PATTERN = re.compile(r'(?:(?<=\s)|^)@(?:"([^"]+)"|([^\s"]+?)(?=[?!,;:.)]*(?:\s|$)))')
 
 
-def expandir(texto: str) -> tuple[str, list[str]]:
-    """Lee los adjuntos del mensaje y los pega al final.
+def expand(text: str) -> tuple[str, list[str]]:
+    """Reads the message's attachments and pastes them at the end.
 
-    Devuelve (mensaje para el modelo, descripciones de los adjuntos).
-    Lanza ErrorAdjunto con la explicación si algún archivo no se puede leer.
+    Returns (message for the model, descriptions of the attachments).
+    Raises AttachmentError with the explanation if a file can't be read.
     """
-    referencias = [m.group(1) or m.group(2) for m in PATRON.finditer(texto)]
-    if not referencias:
-        return texto, []
+    references = [m.group(1) or m.group(2) for m in PATTERN.finditer(text)]
+    if not references:
+        return text, []
 
-    rutas = []
-    for referencia in referencias:
-        ruta = files.resolver(referencia)
-        if isinstance(ruta, str):  # un texto: el motivo por el que no se puede
-            raise ErrorAdjunto(f"@{referencia}: {ruta}")
-        rutas.append(ruta)
+    paths = []
+    for reference in references:
+        path = files.resolver(reference)
+        if isinstance(path, str):  # a text: the reason it can't be used
+            raise AttachmentError(f"@{reference}: {path}")
+        paths.append(path)
 
-    por_archivo = MAX_CARACTERES // len(rutas)  # el espacio se reparte
-    bloques, descripciones = [], []
-    for ruta in rutas:
-        nombre = files.mostrar(ruta)
+    per_file = MAX_CHARACTERS // len(paths)  # the room is shared
+    blocks, descriptions = [], []
+    for path in paths:
+        name = files.mostrar(path)
         try:
-            contenido = files.leer_texto(ruta)
+            content = files.leer_texto(path)
         except ValueError as error:
-            raise ErrorAdjunto(f"@{nombre}: {error}.") from None
-        except Exception as error:  # noqa: BLE001 (PDF roto...: lo contamos sin cerrar Echo)
-            raise ErrorAdjunto(
-                f"@{nombre}: está dañado o protegido ({error})."
+            raise AttachmentError(f"@{name}: {error}.") from None
+        except Exception as error:  # noqa: BLE001 (broken PDF...: said without closing Echo)
+            raise AttachmentError(
+                f"@{name}: {t('attach.damaged', error=error)}"
             ) from None
-        if not contenido.strip():
-            raise ErrorAdjunto(f"@{nombre}: no tiene texto que pueda leer.")
+        if not content.strip():
+            raise AttachmentError(f"@{name}: {t('attach.no_text')}")
 
-        aviso = ""
-        if len(contenido) > por_archivo:
-            parte = por_archivo // files.CARACTERES_POR_PARTE + 1
-            aviso = (
-                f"\n[Adjunto cortado: solo el principio ({por_archivo} de {len(contenido)} "
-                f"caracteres). Si hace falta más, usa leer_archivo desde la parte {parte}.]"
+        notice = ""
+        if len(content) > per_file:
+            part = per_file // files.CARACTERES_POR_PARTE + 1
+            notice = "\n" + t(
+                "attach.cut", shown=per_file, total=len(content), part=part
             )
-            contenido = contenido[:por_archivo]
-        bloques.append(
-            f"--- Archivo adjunto: {nombre} ---\n{contenido}{aviso}\n--- Fin de {nombre} ---"
+            content = content[:per_file]
+        blocks.append(
+            f"--- {t('attach.start')}: {name} ---\n{content}{notice}\n"
+            f"--- {t('attach.end')} {name} ---"
         )
-        descripciones.append(
-            f"{nombre} · {files.tamano(ruta.stat().st_size)}"
-            + (" · solo el principio" if aviso else "")
+        descriptions.append(
+            f"{name} · {files.tamano(path.stat().st_size)}"
+            + (f" · {t('attach.only_start')}" if notice else "")
         )
 
-    # En el mensaje, cada @referencia pasa a ser el nombre del archivo.
-    mensaje = PATRON.sub(lambda m: files.mostrar(rutas.pop(0)), texto)
-    return mensaje + "\n\n" + "\n\n".join(bloques), descripciones
+    # In the message, every @reference becomes the file's name.
+    message = PATTERN.sub(lambda m: files.mostrar(paths.pop(0)), text)
+    return message + "\n\n" + "\n\n".join(blocks), descriptions
 
 
-def _normalizar(texto: str) -> str:
-    return strip_accents(texto.lower())
+def _normalize(text: str) -> str:
+    return strip_accents(text.lower())
 
 
-class CompletadorArchivos(Completer):
-    """Tab tras @: carpetas permitidas y lo que hay dentro."""
+class FileCompleter(Completer):
+    """Tab after @: the allowed folders and what's inside them."""
 
-    def get_completions(self, documento, _evento):
-        texto = documento.text_before_cursor
-        # El último @ que empieza una palabra, con o sin comillas.
-        encontrado = re.search(r'(?:(?<=\s)|^)@("?)([^"@]*)$', texto)
-        if not encontrado:
+    def get_completions(self, document, _event):
+        text = document.text_before_cursor
+        # The last @ that starts a word, with or without quotes.
+        found = re.search(r'(?:(?<=\s)|^)@("?)([^"@]*)$', text)
+        if not found:
             return
-        comillas, escrito = encontrado.groups()
-        if not comillas and " " in escrito:
-            return  # sin comillas, un espacio termina la ruta
-        reemplazar = len(comillas) + len(escrito)  # lo que hay tras la @
-        carpeta, _, prefijo = escrito.rpartition("/")
+        quotes, typed = found.groups()
+        if not quotes and " " in typed:
+            return  # without quotes, a space ends the path
+        replace = len(quotes) + len(typed)  # what's after the @
+        folder, _, prefix = typed.rpartition("/")
 
-        if not carpeta:  # todavía no hay carpeta: las permitidas
-            for etiqueta in files.PERMITIDAS:
-                if _normalizar(etiqueta).startswith(_normalizar(prefijo)):
+        if not folder:  # no folder yet: the allowed ones
+            for label in files.PERMITIDAS:
+                if _normalize(label).startswith(_normalize(prefix)):
                     yield Completion(
-                        f"{etiqueta}/",
-                        start_position=-reemplazar,
-                        display_meta="carpeta",
+                        f"{label}/",
+                        start_position=-replace,
+                        display_meta=t("attach.folder"),
                     )
             return
 
-        base = files.resolver(carpeta, carpeta_valida=True)
+        base = files.resolver(folder, carpeta_valida=True)
         if isinstance(base, str):
-            return  # no existe o no está permitida
+            return  # it doesn't exist or isn't allowed
         try:
-            elementos = sorted(
+            entries = sorted(
                 base.iterdir(), key=lambda e: (e.is_file(), e.name.lower())
             )
         except OSError:
             return
-        for elemento in elementos[:300]:
-            if elemento.name.startswith(".") or not files.permitido(elemento):
+        for entry in entries[:300]:
+            if entry.name.startswith(".") or not files.permitido(entry):
                 continue
-            if not _normalizar(elemento.name).startswith(_normalizar(prefijo)):
+            if not _normalize(entry.name).startswith(_normalize(prefix)):
                 continue
-            es_carpeta = elemento.is_dir()
-            ruta = f"{carpeta}/{elemento.name}" + ("/" if es_carpeta else "")
-            if " " in ruta or comillas:
-                # Con espacios, entre comillas. Si es carpeta, se dejan abiertas
-                # para seguir completando dentro.
-                insertar = f'"{ruta}' + ("" if es_carpeta else '"')
+            is_folder = entry.is_dir()
+            path = f"{folder}/{entry.name}" + ("/" if is_folder else "")
+            if " " in path or quotes:
+                # With spaces, in quotes. A folder's are left open, to keep
+                # completing inside it.
+                insert = f'"{path}' + ("" if is_folder else '"')
             else:
-                insertar = ruta
+                insert = path
             yield Completion(
-                insertar,
-                start_position=-reemplazar,
-                display=elemento.name + ("/" if es_carpeta else ""),
-                display_meta="carpeta"
-                if es_carpeta
-                else files.tamano(elemento.stat().st_size),
+                insert,
+                start_position=-replace,
+                display=entry.name + ("/" if is_folder else ""),
+                display_meta=t("attach.folder")
+                if is_folder
+                else files.tamano(entry.stat().st_size),
             )

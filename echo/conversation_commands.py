@@ -37,10 +37,10 @@ def _save(ctx: Context, argument: str) -> None:
 
     if argument:  # with a name
         title = argument
-        name = conversations.nombre_de_archivo(argument)
+        name = conversations.file_name(argument)
         if (
             name != ctx.conversation
-            and conversations.existe(name)
+            and conversations.exists(name)
             and not ctx.console.confirm(t("save.replace", name=name))
         ):
             ctx.console.info(t("save.not_saved"))
@@ -48,15 +48,15 @@ def _save(ctx: Context, argument: str) -> None:
     elif ctx.conversation:  # it was already saved: update it
         name, title = ctx.conversation, ctx.title
     else:  # no name: the start of the first message, without overwriting another
-        title = conversations.titulo_automatico(history)
-        base = name = conversations.nombre_de_archivo(title)
+        title = conversations.automatic_title(history)
+        base = name = conversations.file_name(title)
         number = 2
-        while conversations.existe(name):
+        while conversations.exists(name):
             name = f"{base}-{number}"
             number += 1
 
     try:
-        conversations.guardar(name, title, history)
+        conversations.save(name, title, history)
     except OSError as error:
         ctx.console.error(t("save.failed", error=error))
         return
@@ -69,7 +69,7 @@ def _save(ctx: Context, argument: str) -> None:
 
 
 def _list(ctx: Context) -> None:
-    saved = conversations.listar()
+    saved = conversations.list_saved()
     if not saved:
         ctx.console.info(t("load.none"))
         return
@@ -79,18 +79,18 @@ def _list(ctx: Context) -> None:
     tbl.add_column(t("load.saved"), style="muted", no_wrap=True)
     tbl.add_column(t("load.messages"), justify="right", style="muted")
     for s in saved:
-        is_open = f" [muted]{t('load.open')}[/]" if s.nombre == ctx.conversation else ""
-        tbl.add_row(s.nombre + is_open, s.titulo, _when(s.guardada), str(s.mensajes))
+        is_open = f" [muted]{t('load.open')}[/]" if s.name == ctx.conversation else ""
+        tbl.add_row(s.name + is_open, s.title, _when(s.saved), str(s.messages))
     ctx.console.show(tbl)
     ctx.console.info(t("load.how"))
 
 
-@command("/load", options=conversations.nombres)
+@command("/load", options=conversations.names)
 def _load(ctx: Context, argument: str) -> None:
     if not argument:
         _list(ctx)
         return
-    name = conversations.buscar(argument)
+    name = conversations.find(argument)
     if name is None:
         ctx.console.error(t("load.not_found", name=argument))
         ctx.console.info(t("load.see_list"))
@@ -105,7 +105,7 @@ def _load(ctx: Context, argument: str) -> None:
         return
 
     try:
-        title, messages = conversations.cargar(name)
+        title, messages = conversations.load(name)
     except (OSError, ValueError) as error:
         ctx.console.error(t("load.failed", error=error))
         return
@@ -114,7 +114,7 @@ def _load(ctx: Context, argument: str) -> None:
 
     ctx.console.success(t("load.done", title=title))
     # The last thing said, to know where things were.
-    turns = conversations.turnos(messages)
+    turns = conversations.turns(messages)
     mine = next((text for r, text in reversed(turns) if r == "user"), "")
     theirs = next((text for r, text in reversed(turns) if r == "assistant"), "")
     if mine:
@@ -127,29 +127,29 @@ def _load(ctx: Context, argument: str) -> None:
 # ---------------------------------------------------------------- /export
 
 
-@command("/export", options=conversations.nombres)
+@command("/export", options=conversations.names)
 def _export(ctx: Context, argument: str) -> None:
     if argument:  # a saved one
-        name = conversations.buscar(argument)
+        name = conversations.find(argument)
         if name is None:
             ctx.console.error(t("load.not_found", name=argument))
             ctx.console.info(t("load.see_list"))
             return
         try:
-            title, messages = conversations.cargar(name)
+            title, messages = conversations.load(name)
         except (OSError, ValueError) as error:
             ctx.console.error(t("load.failed", error=error))
             return
     else:  # the current one
         messages = ctx.brain.history
-        title = ctx.title or conversations.titulo_automatico(messages)
+        title = ctx.title or conversations.automatic_title(messages)
 
-    if not conversations.turnos(messages):
+    if not conversations.turns(messages):
         ctx.console.info(t("export.nothing"))
         return
     user = ctx.config.get("user", {}).get("name", "")
     try:
-        file = conversations.exportar(title, messages, user)
+        file = conversations.export(title, messages, user)
     except OSError as error:
         ctx.console.error(t("export.failed", error=error))
         return
