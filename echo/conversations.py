@@ -14,8 +14,8 @@ from datetime import datetime
 from pathlib import Path
 
 from echo.config import RAIZ
-from echo.fechas import ahora, sin_tildes
-from echo.tools.archivos import CARPETAS_DE_WINDOWS, _carpeta_de_windows
+from echo.dates import ahora, sin_tildes
+from echo.tools.files import CARPETAS_DE_WINDOWS, _carpeta_de_windows
 
 CARPETA = RAIZ / "data" / "conversaciones"
 

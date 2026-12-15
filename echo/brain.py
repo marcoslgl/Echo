@@ -8,8 +8,8 @@ from contextlib import suppress
 import httpx  # viene con la librería ollama (la usa para hablar con el servidor)
 from ollama import Client, Message
 
-from echo import idioma
-from echo.idioma import t
+from echo import language
+from echo.language import t
 from echo.tools import HERRAMIENTAS, ejecutar
 from echo.tools.system import fecha_de_hoy
 
@@ -206,7 +206,7 @@ class Cerebro:
     @property
     def system_prompt(self) -> str:
         """La personalidad en el idioma de ahora, con el nombre del usuario."""
-        return PERSONALIDADES[idioma.actual()].format(nombre=self.nombre)
+        return PERSONALIDADES[language.actual()].format(nombre=self.nombre)
 
     def _mensajes_para_el_modelo(self, nota: str | None = None) -> list:
         """La personalidad + los últimos mensajes del historial (+ la nota del

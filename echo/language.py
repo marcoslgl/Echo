@@ -9,8 +9,8 @@
 """
 
 from echo.config import RAIZ
-from echo.fechas import sin_tildes
-from echo.textos import en, es
+from echo.dates import sin_tildes
+from echo.texts import en, es
 
 ARCHIVO = RAIZ / "data" / "idioma.txt"
 POR_DEFECTO = "es"

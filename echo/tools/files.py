@@ -21,7 +21,7 @@ from datetime import datetime
 from pathlib import Path
 
 from echo.config import RAIZ, cargar_config
-from echo.fechas import sin_tildes
+from echo.dates import sin_tildes
 from echo.tools import herramienta
 
 # pypdf escribe avisos ("EOF marker not found"...) que saldrían en medio de la

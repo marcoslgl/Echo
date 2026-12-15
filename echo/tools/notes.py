@@ -11,7 +11,7 @@ import json
 from datetime import date
 
 from echo.config import RAIZ
-from echo.fechas import hoy, nombre_dia, sin_tildes
+from echo.dates import hoy, nombre_dia, sin_tildes
 from echo.tools import herramienta, requiere_confirmacion
 
 ARCHIVO = RAIZ / "data" / "notas.json"

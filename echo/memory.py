@@ -19,9 +19,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 
-from echo import documentos
+from echo import documents
 from echo.config import RAIZ
-from echo.fechas import ahora, sin_tildes
+from echo.dates import ahora, sin_tildes
 
 BASE = RAIZ / "data" / "memoria.sqlite"
 # Hasta este número de recuerdos, se le pasan todos al modelo (unos 400 tokens).
@@ -85,7 +85,7 @@ def _comparar(vector: list[float]) -> list[tuple[float, Recuerdo]]:
             "SELECT id, texto, fecha, vector FROM recuerdos"
         ).fetchall()
     resultado = [
-        (documentos.parecido(vector, blob), Recuerdo(i, t, datetime.fromisoformat(f)))
+        (documents.parecido(vector, blob), Recuerdo(i, t, datetime.fromisoformat(f)))
         for i, t, f, blob in filas
     ]
     return sorted(resultado, key=lambda par: par[0], reverse=True)
@@ -94,7 +94,7 @@ def _comparar(vector: list[float]) -> list[tuple[float, Recuerdo]]:
 def _parecidos(pregunta: str) -> list[tuple[float, Recuerdo]]:
     """Los recuerdos de más a menos parecidos a una pregunta mía. La pregunta
     lleva la indicación que ayuda a Qwen3-Embedding a buscar."""
-    return _comparar(documentos.vectores([documentos.INDICACION + pregunta])[0])
+    return _comparar(documents.vectores([documents.INDICACION + pregunta])[0])
 
 
 def guardar(texto: str, confirmar: Callable[[str], bool] | None = None) -> str:
@@ -105,7 +105,7 @@ def guardar(texto: str, confirmar: Callable[[str], bool] | None = None) -> str:
     preguntar, guarda los dos.
     """
     texto = " ".join(texto.split()).strip(" .")
-    vector = documentos.vectores([texto])[0]
+    vector = documents.vectores([texto])[0]
     parecidos = _comparar(vector)
     nota, anterior = parecidos[0] if parecidos else (0.0, None)
     fecha = ahora().isoformat(timespec="seconds")
@@ -120,12 +120,12 @@ def guardar(texto: str, confirmar: Callable[[str], bool] | None = None) -> str:
         ):
             conexion.execute(
                 "UPDATE recuerdos SET texto = ?, fecha = ?, vector = ? WHERE id = ?",
-                (texto, fecha, documentos.a_bytes(vector), anterior.id),
+                (texto, fecha, documents.a_bytes(vector), anterior.id),
             )
             return f"Guardado «{texto}» en lugar de «{anterior.texto}»."
         conexion.execute(
             "INSERT INTO recuerdos (texto, fecha, vector) VALUES (?, ?, ?)",
-            (texto, fecha, documentos.a_bytes(vector)),
+            (texto, fecha, documents.a_bytes(vector)),
         )
         return f"Guardado en la memoria: «{texto}»."
 

@@ -4,8 +4,8 @@ from datetime import datetime
 
 import psutil
 
-from echo import idioma
-from echo.fechas import DIAS, MESES
+from echo import language
+from echo.dates import DIAS, MESES
 from echo.tools import herramienta
 
 # Los mismos nombres en inglés (escritos a mano: no dependen del idioma de Windows).
@@ -24,7 +24,7 @@ def fecha_de_hoy() -> str:
     No es una herramienta: la usan obtener_fecha_hora y el system prompt del cerebro.
     """
     hoy = datetime.now().astimezone()  # hora local, con zona horaria
-    if idioma.actual() == "en":
+    if language.actual() == "en":
         return f"Today is {DAYS[hoy.weekday()]}, {hoy.day} {MONTHS[hoy.month - 1]} {hoy.year}"
     return f"Hoy es {DIAS[hoy.weekday()]}, {hoy.day} de {MESES[hoy.month - 1]} de {hoy.year}"
 

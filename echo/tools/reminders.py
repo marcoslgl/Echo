@@ -15,7 +15,7 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 
 from echo.config import RAIZ
-from echo.fechas import (
+from echo.dates import (
     ahora,
     calcular_dia,
     completar_dia,

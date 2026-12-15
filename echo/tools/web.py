@@ -7,7 +7,7 @@ from datetime import datetime
 from ddgs import DDGS
 from ddgs.exceptions import DDGSException
 
-from echo.fechas import ahora
+from echo.dates import ahora
 from echo.tools import herramienta
 
 # Cuántos resultados le pasamos al modelo. Más resultados = más contexto

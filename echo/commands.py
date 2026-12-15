@@ -16,17 +16,17 @@ from prompt_toolkit.completion import Completer, Completion
 from rich.box import ROUNDED
 from rich.table import Table
 
-from echo import idioma
-from echo.consola import ATAJOS, TEMAS
-from echo.fechas import sin_tildes
-from echo.idioma import t
+from echo import language
+from echo.console import ATAJOS, TEMAS
+from echo.dates import sin_tildes
+from echo.language import t
 
 
 @dataclass
 class Contexto:
     """Lo que necesitan los comandos para trabajar."""
 
-    consola: object  # echo.consola.Consola
+    consola: object  # echo.console.Consola
     cerebro: object  # echo.brain.Cerebro
     config: dict
     # La conversación guardada que tengo abierta (/save, /load), si hay alguna,
@@ -251,15 +251,15 @@ def _tema(ctx: Contexto, argumento: str) -> None:
 )
 def _idioma(ctx: Contexto, argumento: str) -> None:
     if not argumento:
-        ctx.consola.info(t("idioma_uso", idioma=t(f"nombre_{idioma.actual()}")))
+        ctx.consola.info(t("idioma_uso", idioma=t(f"nombre_{language.actual()}")))
         return
-    codigo = idioma.leer_idioma(argumento)
+    codigo = language.leer_idioma(argumento)
     if codigo is None:
         ctx.consola.error(t("idioma_no_entiendo"))
-    elif codigo == idioma.actual():
+    elif codigo == language.actual():
         ctx.consola.info(t("idioma_ya", idioma=t(f"nombre_{codigo}")))
     else:
-        idioma.cambiar(codigo)
+        language.cambiar(codigo)
         ctx.consola.exito(t("idioma_cambiado", idioma=t(f"nombre_{codigo}")))
 
 
@@ -267,10 +267,10 @@ def _idioma(ctx: Contexto, argumento: str) -> None:
 # Va aquí abajo porque esos archivos usan el decorador definido arriba, y
 # antes de /exit para que /exit salga el último en /help y al pulsar Tab.
 from echo import (  # noqa: F401
-    comandos_conversaciones,
-    comandos_directos,
-    comandos_documentos,
-    comandos_memoria,
+    conversation_commands,
+    direct_commands,
+    document_commands,
+    memory_commands,
 )
 
 

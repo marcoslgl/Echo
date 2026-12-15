@@ -12,16 +12,16 @@ from contextlib import suppress
 from ollama import ResponseError
 from prompt_toolkit.completion import merge_completers
 
-from echo import documentos, idioma, memory, servidor
-from echo.adjuntos import CompletadorArchivos, ErrorAdjunto, expandir
+from echo import documents, language, memory, server
+from echo.attachments import CompletadorArchivos, ErrorAdjunto, expandir
 from echo.brain import Cerebro
-from echo.comandos import CompletadorComandos, Contexto, ejecutar_comando
-from echo.comandos_directos import toca_resumen
+from echo.commands import CompletadorComandos, Contexto, ejecutar_comando
 from echo.config import RAIZ, cargar_config
-from echo.consola import Consola
-from echo.fechas import ahora
-from echo.notificar import notificar
-from echo.tools.agenda import iniciar_sincronizacion, resumen_proximo_evento
+from echo.console import Consola
+from echo.dates import ahora
+from echo.direct_commands import toca_resumen
+from echo.notify import notificar
+from echo.tools.calendar import iniciar_sincronizacion, resumen_proximo_evento
 from echo.tools.control import apagar
 from echo.tools.reminders import iniciar_avisos, resumen_pendientes
 from echo.tools.system import fecha_de_hoy
@@ -68,8 +68,8 @@ def main() -> None:
     # Tab completa comandos (/...) y rutas de archivos (@...).
     completador = merge_completers([CompletadorComandos(), CompletadorArchivos()])
     consola = Consola(config, completador=completador, barra=barra)
-    # La primera vez: elegir español o inglés (se guarda en data/idioma.txt).
-    if not idioma.elegido():
+    # La primera vez: elegir español o inglés (se guarda en data/language.txt).
+    if not language.elegido():
         consola.elegir_idioma()
     cerebro = Cerebro(
         config,
@@ -103,8 +103,8 @@ def main() -> None:
     # estaba abierto, ollama_propio se queda en None y no lo tocamos.
     host = config["cerebro"]["host"]
     ollama_propio = None
-    if not servidor.abierto(host):
-        ollama_propio = servidor.abrir(host)
+    if not server.abierto(host):
+        ollama_propio = server.abrir(host)
         if ollama_propio:
             consola.info("Ollama estaba cerrado: lo abro yo y lo cerraré al salir.")
         else:
@@ -115,7 +115,7 @@ def main() -> None:
         Ollama arranque (si lo hemos abierto), cargar el modelo en la gráfica
         y poner al día el índice de mis documentos (solo lo nuevo o cambiado)."""
         estado_modelo["texto"] = "cargando…"
-        if ollama_propio and not servidor.esperar(host, ollama_propio):
+        if ollama_propio and not server.esperar(host, ollama_propio):
             estado_modelo["texto"] = "sin Ollama"
             consola.error("Ollama no ha arrancado. Mira logs/ollama.log.")
             return
@@ -127,7 +127,7 @@ def main() -> None:
         estado_modelo["texto"] = "indexando…"
         # Si falla, no pasa nada: se vuelve a intentar antes de cada búsqueda.
         with suppress(Exception):
-            documentos.sincronizar()
+            documents.sincronizar()
         estado_modelo["texto"] = ""
 
     # daemon: si cierro Echo a mitad de la carga, el hilo no lo retiene.
@@ -143,7 +143,7 @@ def main() -> None:
         # Liberar la tarjeta gráfica al momento, sin esperar los 5 minutos de
         # Ollama, y cerrar Ollama si lo abrimos nosotros.
         cerebro.descargar()
-        servidor.cerrar(ollama_propio)
+        server.cerrar(ollama_propio)
     consola.info("Hasta luego.")
 
 

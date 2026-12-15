@@ -8,7 +8,7 @@ from rich.box import ROUNDED
 from rich.table import Table
 
 from echo import memory
-from echo.comandos import Contexto, comando
+from echo.commands import Contexto, comando
 
 
 @comando("/memory", "Lo que Echo recuerda de ti entre conversaciones")

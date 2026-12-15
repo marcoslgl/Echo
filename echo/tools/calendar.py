@@ -19,7 +19,7 @@ from datetime import date, datetime, timedelta
 
 from echo import google_calendar as google
 from echo.config import RAIZ, cargar_config
-from echo.fechas import (
+from echo.dates import (
     ahora,
     calcular_dia,
     completar_dia,

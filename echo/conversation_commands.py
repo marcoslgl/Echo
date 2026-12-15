@@ -4,15 +4,15 @@
 /load    sin nombre, lista las guardadas; con nombre, la retoma.
 /export  la pasa a un .md en Documentos/Echo/ para leerla o compartirla.
 
-El trabajo de verdad (archivos, formato) está en echo/conversaciones.py.
+El trabajo de verdad (archivos, formato) está en echo/conversations.py.
 """
 
 from rich.box import ROUNDED
 from rich.table import Table
 
-from echo import conversaciones
-from echo.comandos import Contexto, comando
-from echo.fechas import ahora
+from echo import conversations
+from echo.commands import Contexto, comando
+from echo.dates import ahora
 
 
 def _sin_guardar(ctx: Contexto) -> bool:
@@ -39,10 +39,10 @@ def _save(ctx: Contexto, argumento: str) -> None:
 
     if argumento:  # con nombre
         titulo = argumento
-        nombre = conversaciones.nombre_de_archivo(argumento)
+        nombre = conversations.nombre_de_archivo(argumento)
         if (
             nombre != ctx.conversacion
-            and conversaciones.existe(nombre)
+            and conversations.existe(nombre)
             and not ctx.consola.confirmar(
                 f"Ya hay una conversación guardada como «{nombre}». ¿La sustituyo?"
             )
@@ -52,15 +52,15 @@ def _save(ctx: Contexto, argumento: str) -> None:
     elif ctx.conversacion:  # ya estaba guardada: se actualiza
         nombre, titulo = ctx.conversacion, ctx.titulo
     else:  # sin nombre: el principio de mi primer mensaje, sin pisar otra
-        titulo = conversaciones.titulo_automatico(historial)
-        base = nombre = conversaciones.nombre_de_archivo(titulo)
+        titulo = conversations.titulo_automatico(historial)
+        base = nombre = conversations.nombre_de_archivo(titulo)
         numero = 2
-        while conversaciones.existe(nombre):
+        while conversations.existe(nombre):
             nombre = f"{base}-{numero}"
             numero += 1
 
     try:
-        conversaciones.guardar(nombre, titulo, historial)
+        conversations.guardar(nombre, titulo, historial)
     except OSError as error:
         ctx.consola.error(f"No he podido guardarla: {error}")
         return
@@ -73,7 +73,7 @@ def _save(ctx: Contexto, argumento: str) -> None:
 
 
 def _listar(ctx: Contexto) -> None:
-    guardadas = conversaciones.listar()
+    guardadas = conversations.listar()
     if not guardadas:
         ctx.consola.info(
             "No hay conversaciones guardadas. Guarda la de ahora con /save."
@@ -95,13 +95,13 @@ def _listar(ctx: Contexto) -> None:
     "/load",
     "Retoma una conversación guardada (sin nombre, las lista)",
     uso="[nombre]",
-    opciones=conversaciones.nombres,
+    opciones=conversations.nombres,
 )
 def _load(ctx: Contexto, argumento: str) -> None:
     if not argumento:
         _listar(ctx)
         return
-    nombre = conversaciones.buscar(argumento)
+    nombre = conversations.buscar(argumento)
     if nombre is None:
         ctx.consola.error(f"No encuentro ninguna conversación «{argumento}».")
         ctx.consola.info("Escribe /load para ver las que hay.")
@@ -118,7 +118,7 @@ def _load(ctx: Contexto, argumento: str) -> None:
         return
 
     try:
-        titulo, mensajes = conversaciones.cargar(nombre)
+        titulo, mensajes = conversations.cargar(nombre)
     except (OSError, ValueError) as error:
         ctx.consola.error(f"No he podido abrirla: {error}")
         return
@@ -127,7 +127,7 @@ def _load(ctx: Contexto, argumento: str) -> None:
 
     ctx.consola.exito(f"Retomada «{titulo}».")
     # Lo último que hablamos, para saber por dónde íbamos.
-    turnos = conversaciones.turnos(mensajes)
+    turnos = conversations.turnos(mensajes)
     mio = next((t for r, t in reversed(turnos) if r == "user"), "")
     suyo = next((t for r, t in reversed(turnos) if r == "assistant"), "")
     if mio:
@@ -144,30 +144,30 @@ def _load(ctx: Contexto, argumento: str) -> None:
     "/export",
     "Exporta la conversación a Markdown (.md) en Documentos/Echo",
     uso="[nombre]",
-    opciones=conversaciones.nombres,
+    opciones=conversations.nombres,
 )
 def _export(ctx: Contexto, argumento: str) -> None:
     if argumento:  # una guardada
-        nombre = conversaciones.buscar(argumento)
+        nombre = conversations.buscar(argumento)
         if nombre is None:
             ctx.consola.error(f"No encuentro ninguna conversación «{argumento}».")
             ctx.consola.info("Escribe /load para ver las que hay.")
             return
         try:
-            titulo, mensajes = conversaciones.cargar(nombre)
+            titulo, mensajes = conversations.cargar(nombre)
         except (OSError, ValueError) as error:
             ctx.consola.error(f"No he podido abrirla: {error}")
             return
     else:  # la de ahora
         mensajes = ctx.cerebro.historial
-        titulo = ctx.titulo or conversaciones.titulo_automatico(mensajes)
+        titulo = ctx.titulo or conversations.titulo_automatico(mensajes)
 
-    if not conversaciones.turnos(mensajes):
+    if not conversations.turnos(mensajes):
         ctx.consola.info("Todavía no hay nada que exportar.")
         return
     usuario = ctx.config.get("usuario", {}).get("nombre", "")
     try:
-        archivo = conversaciones.exportar(titulo, mensajes, usuario)
+        archivo = conversations.exportar(titulo, mensajes, usuario)
     except OSError as error:
         ctx.consola.error(f"No he podido exportarla: {error}")
         return

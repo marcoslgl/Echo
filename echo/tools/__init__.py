@@ -19,7 +19,7 @@ Cómo escribir una herramienta (en su propio archivo dentro de echo/tools/):
 import re
 from collections.abc import Callable
 
-from echo.fechas import sin_tildes
+from echo.dates import sin_tildes
 
 # Lo que recibe el modelo cuando digo que no a una confirmación.
 CANCELADA = (
@@ -204,19 +204,19 @@ def ejecutar(
 # Importamos cada archivo de herramientas para que se registren.
 # Van al final porque esos archivos usan el decorador definido arriba.
 from echo.tools import (  # noqa: F401
-    abrir_archivo,
-    agenda,
     apps,
-    archivos,
-    calculadora,
-    cambiar_idioma,
-    cerrar,
+    calculator,
+    calendar,
+    clipboard,
+    close,
     control,
-    conversiones,
+    conversions,
+    files,
+    language,
     media,
-    memoria,
+    memory,
     notes,
-    portapapeles,
+    open_file,
     rag,
     reminders,
     spotify,

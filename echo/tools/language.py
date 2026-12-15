@@ -4,8 +4,8 @@ Lo mismo que el comando /language. El cambio vale al momento: en esta misma
 respuesta el modelo ya recibe la personalidad del idioma nuevo.
 """
 
-from echo import idioma
-from echo.idioma import t
+from echo import language
+from echo.language import t
 from echo.tools import herramienta
 
 
@@ -16,11 +16,11 @@ def cambiar_idioma(idioma_nuevo: str) -> str:
     Args:
         idioma_nuevo: "español" o "inglés" ("spanish" o "english").
     """
-    codigo = idioma.leer_idioma(idioma_nuevo)
+    codigo = language.leer_idioma(idioma_nuevo)
     if codigo is None:
         return t("idioma_no_entiendo")
-    if codigo == idioma.actual():
+    if codigo == language.actual():
         return t("idioma_ya", idioma=t(f"nombre_{codigo}"))
-    idioma.cambiar(codigo)
+    language.cambiar(codigo)
     # Ya en el idioma nuevo: la orden para el modelo y el nombre del idioma.
     return t("idioma_herramienta", idioma=t(f"nombre_{codigo}"))

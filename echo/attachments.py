@@ -12,8 +12,8 @@ import re
 
 from prompt_toolkit.completion import Completer, Completion
 
-from echo.fechas import sin_tildes
-from echo.tools import archivos
+from echo.dates import sin_tildes
+from echo.tools import files
 
 # Como mucho este texto de adjuntos por mensaje (unos 1700 tokens): más no
 # cabe en la memoria de trabajo del modelo junto a todo lo demás.
@@ -43,7 +43,7 @@ def expandir(texto: str) -> tuple[str, list[str]]:
 
     rutas = []
     for referencia in referencias:
-        ruta = archivos.resolver(referencia)
+        ruta = files.resolver(referencia)
         if isinstance(ruta, str):  # un texto: el motivo por el que no se puede
             raise ErrorAdjunto(f"@{referencia}: {ruta}")
         rutas.append(ruta)
@@ -51,9 +51,9 @@ def expandir(texto: str) -> tuple[str, list[str]]:
     por_archivo = MAX_CARACTERES // len(rutas)  # el espacio se reparte
     bloques, descripciones = [], []
     for ruta in rutas:
-        nombre = archivos.mostrar(ruta)
+        nombre = files.mostrar(ruta)
         try:
-            contenido = archivos.leer_texto(ruta)
+            contenido = files.leer_texto(ruta)
         except ValueError as error:
             raise ErrorAdjunto(f"@{nombre}: {error}.") from None
         except Exception as error:  # noqa: BLE001 (PDF roto...: lo contamos sin cerrar Echo)
@@ -65,7 +65,7 @@ def expandir(texto: str) -> tuple[str, list[str]]:
 
         aviso = ""
         if len(contenido) > por_archivo:
-            parte = por_archivo // archivos.CARACTERES_POR_PARTE + 1
+            parte = por_archivo // files.CARACTERES_POR_PARTE + 1
             aviso = (
                 f"\n[Adjunto cortado: solo el principio ({por_archivo} de {len(contenido)} "
                 f"caracteres). Si hace falta más, usa leer_archivo desde la parte {parte}.]"
@@ -75,12 +75,12 @@ def expandir(texto: str) -> tuple[str, list[str]]:
             f"--- Archivo adjunto: {nombre} ---\n{contenido}{aviso}\n--- Fin de {nombre} ---"
         )
         descripciones.append(
-            f"{nombre} · {archivos.tamano(ruta.stat().st_size)}"
+            f"{nombre} · {files.tamano(ruta.stat().st_size)}"
             + (" · solo el principio" if aviso else "")
         )
 
     # En el mensaje, cada @referencia pasa a ser el nombre del archivo.
-    mensaje = PATRON.sub(lambda m: archivos.mostrar(rutas.pop(0)), texto)
+    mensaje = PATRON.sub(lambda m: files.mostrar(rutas.pop(0)), texto)
     return mensaje + "\n\n" + "\n\n".join(bloques), descripciones
 
 
@@ -104,7 +104,7 @@ class CompletadorArchivos(Completer):
         carpeta, _, prefijo = escrito.rpartition("/")
 
         if not carpeta:  # todavía no hay carpeta: las permitidas
-            for etiqueta in archivos.PERMITIDAS:
+            for etiqueta in files.PERMITIDAS:
                 if _normalizar(etiqueta).startswith(_normalizar(prefijo)):
                     yield Completion(
                         f"{etiqueta}/",
@@ -113,7 +113,7 @@ class CompletadorArchivos(Completer):
                     )
             return
 
-        base = archivos.resolver(carpeta, carpeta_valida=True)
+        base = files.resolver(carpeta, carpeta_valida=True)
         if isinstance(base, str):
             return  # no existe o no está permitida
         try:
@@ -123,7 +123,7 @@ class CompletadorArchivos(Completer):
         except OSError:
             return
         for elemento in elementos[:300]:
-            if elemento.name.startswith(".") or not archivos.permitido(elemento):
+            if elemento.name.startswith(".") or not files.permitido(elemento):
                 continue
             if not _normalizar(elemento.name).startswith(_normalizar(prefijo)):
                 continue
@@ -141,5 +141,5 @@ class CompletadorArchivos(Completer):
                 display=elemento.name + ("/" if es_carpeta else ""),
                 display_meta="carpeta"
                 if es_carpeta
-                else archivos.tamano(elemento.stat().st_size),
+                else files.tamano(elemento.stat().st_size),
             )

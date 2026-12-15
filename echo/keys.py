@@ -20,7 +20,7 @@ from prompt_toolkit.filters import Condition, has_selection
 from prompt_toolkit.key_binding import KeyBindings
 from prompt_toolkit.selection import SelectionType
 
-from echo.tools import portapapeles
+from echo.tools import clipboard
 
 
 @Condition
@@ -141,8 +141,8 @@ def teclas_de_edicion() -> KeyBindings:
         if buffer.selection_state:
             buffer.cut_selection()
         try:
-            texto = portapapeles.leer()
-        except portapapeles.ErrorPortapapeles:
+            texto = clipboard.leer()
+        except clipboard.ErrorPortapapeles:
             return
         # Una sola línea: Intro enviaría el mensaje.
         buffer.insert_text(" ".join(texto.split("\n")).replace("\r", ""))
@@ -165,6 +165,6 @@ def teclas_de_edicion() -> KeyBindings:
 def _copiar(texto: str) -> None:
     if texto:
         try:
-            portapapeles.copiar(texto)
-        except portapapeles.ErrorPortapapeles:
+            clipboard.copiar(texto)
+        except clipboard.ErrorPortapapeles:
             pass  # si otro programa lo tiene bloqueado, no pasa nada grave

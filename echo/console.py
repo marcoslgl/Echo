@@ -29,10 +29,10 @@ from rich.table import Table
 from rich.text import Text
 from rich.theme import Theme
 
-from echo import idioma
+from echo import language
 from echo.config import RAIZ
-from echo.idioma import t
-from echo.teclas import teclas_de_edicion
+from echo.keys import teclas_de_edicion
+from echo.language import t
 
 # Respuestas que cuentan como "sí" en una confirmación, en los dos idiomas
 # (en inglés también vale "sí": así nadie dice que no sin querer).
@@ -331,18 +331,18 @@ class Consola:
         """
         self.consola.print()
         self.consola.print(f"[titulo]{t('elegir_idioma')}[/]")
-        for numero, (codigo, nombre) in enumerate(idioma.IDIOMAS.items(), 1):
+        for numero, (codigo, nombre) in enumerate(language.IDIOMAS.items(), 1):
             self.consola.print(f"  [tecla]{numero}[/] {nombre}")
         codigo = None
         try:
             while codigo is None:
-                codigo = idioma.leer_idioma(
+                codigo = language.leer_idioma(
                     preguntar([("class:simbolo", "  ❯ ")], style=self.sesion.style)
                 )
         except (KeyboardInterrupt, EOFError):
             return
-        idioma.cambiar(codigo)
-        self.consola.print(f"  [exito]✓ {idioma.IDIOMAS[codigo]}[/]")
+        language.cambiar(codigo)
+        self.consola.print(f"  [exito]✓ {language.IDIOMAS[codigo]}[/]")
 
     # ------------------------------------------------------------ salida
 

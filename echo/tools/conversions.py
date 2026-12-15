@@ -13,9 +13,9 @@ import json
 import urllib.error
 import urllib.request
 
-from echo.fechas import MESES, sin_tildes
+from echo.dates import MESES, sin_tildes
 from echo.tools import herramienta
-from echo.tools.calculadora import formatear
+from echo.tools.calculator import formatear
 
 # tipo -> {unidad: cuánto vale en la unidad base}. Primero el nombre con el
 # que se muestra; los demás nombres posibles van en ALIAS.

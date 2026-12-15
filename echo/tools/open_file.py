@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 from echo.tools import herramienta
-from echo.tools.archivos import mostrar, resolver
+from echo.tools.files import mostrar, resolver
 
 # Lo único que se abre: documentos, imágenes, audio y vídeo. Nada que se
 # ejecute ni que pueda llevar macros (.docm, .xlsm...).

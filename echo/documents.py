@@ -26,7 +26,7 @@ from pathlib import Path
 from ollama import Client
 
 from echo.config import RAIZ, cargar_config
-from echo.tools import archivos
+from echo.tools import files
 
 BASE = RAIZ / "data" / "documentos.sqlite"
 MODELO = "qwen3-embedding:0.6b"
@@ -159,8 +159,8 @@ def documentos_en_disco() -> dict[Path, tuple[float, int]]:
         for nombre in cargar_config().get("documentos", {}).get("excluir") or []
     )
     encontrados = {}
-    for carpeta in archivos.PERMITIDAS.values():
-        for ruta in archivos.recorrer(carpeta, excluir=excluir):
+    for carpeta in files.PERMITIDAS.values():
+        for ruta in files.recorrer(carpeta, excluir=excluir):
             if ruta.suffix.lower() not in EXTENSIONES:
                 continue
             try:
@@ -199,7 +199,7 @@ def sincronizar(avisar=None) -> dict[str, int]:
                 continue  # igual que la última vez: nada que hacer
             resumen["cambiados" if ruta in guardados else "nuevos"] += 1
             if avisar:
-                avisar(f"indexando {archivos.mostrar(ruta)}")
+                avisar(f"indexando {files.mostrar(ruta)}")
             error = _indexar(conexion, ruta)
             if error:
                 resumen["errores"] += 1
@@ -216,7 +216,7 @@ def _indexar(conexion: sqlite3.Connection, ruta: Path) -> str | None:
     """Trocea un archivo y guarda sus vectores. Devuelve el error, si lo hay."""
     conexion.execute("DELETE FROM trozos WHERE ruta = ?", (str(ruta),))
     try:
-        texto = archivos.leer_texto(ruta)
+        texto = files.leer_texto(ruta)
     except Exception as error:  # noqa: BLE001 (PDF roto, protegido...: se apunta y se sigue)
         return f"no se puede leer: {error}"
     trozos = trocear(texto)
@@ -260,7 +260,7 @@ def buscar(pregunta: str, cuantos: int = 3) -> list[Fragmento]:
         if texto in vistos:
             continue  # el mismo archivo copiado en dos carpetas: una vez basta
         vistos.add(texto)
-        elegidos.append(Fragmento(archivos.mostrar(Path(ruta)), texto, nota))
+        elegidos.append(Fragmento(files.mostrar(Path(ruta)), texto, nota))
     return elegidos
 
 
@@ -270,4 +270,4 @@ def indexados() -> list[tuple[str, int, str | None]]:
         filas = conexion.execute(
             "SELECT ruta, trozos, error FROM archivos ORDER BY ruta"
         ).fetchall()
-    return [(archivos.mostrar(Path(r)), t, e) for r, t, e in filas]
+    return [(files.mostrar(Path(r)), t, e) for r, t, e in filas]

@@ -1,6 +1,6 @@
-"""Buscar dentro de mis documentos (RAG). El motor está en echo/documentos.py."""
+"""Buscar dentro de mis documentos (RAG). El motor está en echo/documents.py."""
 
-from echo import documentos
+from echo import documents
 from echo.tools import herramienta
 
 
@@ -12,7 +12,7 @@ def buscar_en_documentos(pregunta: str) -> str:
         pregunta: La pregunta con palabras clave claras, por ejemplo "comandos de HDFS de la clase 5".
     """
     try:
-        fragmentos = documentos.buscar(pregunta)
+        fragmentos = documents.buscar(pregunta)
     except Exception as error:  # noqa: BLE001 (Ollama cerrado, índice roto...: se cuenta, no se rompe)
         return f"No he podido buscar en los documentos: {error}"
     if not fragmentos:

@@ -14,15 +14,15 @@ from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
-from echo.comandos import Contexto, comando
+from echo.commands import Contexto, comando
 from echo.config import RAIZ
-from echo.fechas import DIAS, MESES, ahora
+from echo.dates import DIAS, MESES, ahora
 from echo.tools import (
-    agenda,
-    calculadora,
-    conversiones,
+    calculator,
+    calendar,
+    clipboard,
+    conversions,
     notes,
-    portapapeles,
     reminders,
     weather,
 )
@@ -65,24 +65,24 @@ def _cuanto_falta(momento: datetime) -> str:
     "/calendar",
     "Tu agenda (sin nada: los próximos 7 días)",
     uso="[periodo]",
-    opciones=agenda.PERIODOS,
+    opciones=calendar.PERIODOS,
 )
 def _agenda(ctx: Contexto, periodo: str) -> None:
-    resultado = agenda.eventos_del_periodo(periodo)
+    resultado = calendar.eventos_del_periodo(periodo)
     if resultado is None:
         ctx.consola.error(f"No entiendo el periodo «{periodo}».")
         ctx.consola.info(
-            "Prueba con: " + ", ".join(agenda.PERIODOS) + ", o un día (lunes, 15/10)."
+            "Prueba con: " + ", ".join(calendar.PERIODOS) + ", o un día (lunes, 15/10)."
         )
         return
     eventos, _desde, hasta = resultado
-    titulo = periodo or f"próximos {agenda.DIAS_POR_DEFECTO} días"
+    titulo = periodo or f"próximos {calendar.DIAS_POR_DEFECTO} días"
 
     if not eventos:
         ctx.consola.info(f"Nada en la agenda ({titulo}).")
-        siguiente = agenda.siguiente_evento_despues(hasta)
+        siguiente = calendar.siguiente_evento_despues(hasta)
         if siguiente:
-            ctx.consola.info(f"Lo siguiente: {agenda.describir_evento(siguiente)}.")
+            ctx.consola.info(f"Lo siguiente: {calendar.describir_evento(siguiente)}.")
         return
 
     tabla = _tabla("Día", "Hora", "Qué")
@@ -240,7 +240,7 @@ def _calc(ctx: Contexto, expresion: str) -> None:
     if not expresion:
         ctx.consola.info("Escribe la cuenta detrás: /calc (1200 - 350) * 1,21")
         return
-    resultado = calculadora.calcular_texto(expresion)
+    resultado = calculator.calcular_texto(expresion)
     if " = " not in resultado:  # no se ha podido calcular: es un mensaje de error
         ctx.consola.error(resultado)
         return
@@ -268,7 +268,7 @@ def _convert(ctx: Contexto, texto: str) -> None:
         return
     cantidad, de, a = partes.groups()
     with ctx.consola.pensando("convirtiendo…"):  # las monedas tardan un poco (internet)
-        resultado = conversiones.convertir(cantidad, de, a)
+        resultado = conversions.convertir(cantidad, de, a)
     if " = " not in resultado:
         ctx.consola.error(resultado)
         return
@@ -298,8 +298,8 @@ def _copy(ctx: Contexto, _argumento: str) -> None:
         ctx.consola.info("Todavía no hay ninguna respuesta que copiar.")
         return
     try:
-        portapapeles.copiar(ultima.strip())
-    except portapapeles.ErrorPortapapeles as error:
+        clipboard.copiar(ultima.strip())
+    except clipboard.ErrorPortapapeles as error:
         ctx.consola.error(f"No he podido copiar: {error}.")
         return
     ctx.consola.exito(
@@ -333,7 +333,7 @@ def _linea_tiempo() -> str:
 
 def _lineas_agenda(periodo: str) -> list[str]:
     """Los eventos de 'hoy' o 'mañana', una línea cada uno."""
-    eventos, _desde, _hasta = agenda.eventos_del_periodo(periodo)
+    eventos, _desde, _hasta = calendar.eventos_del_periodo(periodo)
     return [
         # Ancho fijo, para que "todo el día" no descuadre las horas.
         f"  [acento]{(e['hora'] or 'todo el día'):<11}[/]  [texto]{e['titulo']}[/]"
@@ -352,10 +352,10 @@ def resumen_del_dia(nombre: str = "") -> tuple[str, str]:
         partes += agenda_hoy
     else:
         partes.append("  [tenue]Nada apuntado.[/]")
-        siguiente = agenda.siguiente_evento_despues(hoy.date())
+        siguiente = calendar.siguiente_evento_despues(hoy.date())
         if siguiente:
             partes.append(
-                f"  [tenue]Lo siguiente: {agenda.describir_evento(siguiente)}.[/]"
+                f"  [tenue]Lo siguiente: {calendar.describir_evento(siguiente)}.[/]"
             )
 
     partes += ["", "[titulo]Recordatorios de hoy[/]"]

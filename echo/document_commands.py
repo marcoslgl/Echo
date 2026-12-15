@@ -13,8 +13,8 @@ from pathlib import PurePosixPath
 from rich.box import ROUNDED
 from rich.table import Table
 
-from echo import documentos
-from echo.comandos import Contexto, comando
+from echo import documents
+from echo.commands import Contexto, comando
 
 # Hasta cuántos documentos sin texto se listan uno a uno en /docs.
 MAX_LISTADOS = 5
@@ -23,7 +23,7 @@ MAX_LISTADOS = 5
 def _reindexar(ctx: Contexto) -> None:
     with ctx.consola.pensando("revisando tus documentos…"):
         try:
-            resumen = documentos.sincronizar(avisar=ctx.consola.progreso)
+            resumen = documents.sincronizar(avisar=ctx.consola.progreso)
         except Exception as error:  # noqa: BLE001 (Ollama cerrado...: se cuenta y se sigue)
             ctx.consola.error(f"No he podido indexar: {error}")
             return
@@ -50,7 +50,7 @@ def _docs(ctx: Contexto, argumento: str) -> None:
         ctx.consola.error(f"No conozco «{argumento}». Usa /docs o /docs reindex.")
         return
 
-    filas = documentos.indexados()
+    filas = documents.indexados()
     if not filas:
         ctx.consola.info(
             "Todavía no hay nada indexado. Se hace solo al abrir Echo; "
