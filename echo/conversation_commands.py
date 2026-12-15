@@ -15,7 +15,7 @@ from echo.language import t
 
 def _unsaved(ctx: Context) -> bool:
     """Does the current conversation have messages that aren't saved?"""
-    return len(ctx.brain.historial) > ctx.saved
+    return len(ctx.brain.history) > ctx.saved
 
 
 def _when(moment) -> str:
@@ -30,7 +30,7 @@ def _when(moment) -> str:
 
 @command("/save")
 def _save(ctx: Context, argument: str) -> None:
-    history = ctx.brain.historial
+    history = ctx.brain.history
     if not history:
         ctx.console.info(t("save.nothing"))
         return
@@ -109,7 +109,7 @@ def _load(ctx: Context, argument: str) -> None:
     except (OSError, ValueError) as error:
         ctx.console.error(t("load.failed", error=error))
         return
-    ctx.brain.historial = messages
+    ctx.brain.history = messages
     ctx.conversation, ctx.title, ctx.saved = name, title, len(messages)
 
     ctx.console.success(t("load.done", title=title))
@@ -141,7 +141,7 @@ def _export(ctx: Context, argument: str) -> None:
             ctx.console.error(t("load.failed", error=error))
             return
     else:  # the current one
-        messages = ctx.brain.historial
+        messages = ctx.brain.history
         title = ctx.title or conversations.titulo_automatico(messages)
 
     if not conversations.turnos(messages):

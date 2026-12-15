@@ -261,7 +261,7 @@ def _copy(ctx: Context, _argument: str) -> None:
     last = next(
         (
             m["content"]
-            for m in reversed(ctx.brain.historial)
+            for m in reversed(ctx.brain.history)
             if m["role"] == "assistant" and (m["content"] or "").strip()
         ),
         None,

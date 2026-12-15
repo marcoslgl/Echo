@@ -30,7 +30,7 @@ class Context:
     """What the commands need to work."""
 
     console: object  # echo.console.Console
-    brain: object  # echo.brain.Cerebro
+    brain: object  # echo.brain.Brain
     config: dict
     # The saved conversation that is open (/save, /load), if any, and how many
     # messages it had when saved: if there are more, something is unsaved.
@@ -177,7 +177,7 @@ def _help(ctx: Context, _argument: str) -> None:
 
 @command("/forget")
 def _forget(ctx: Context, _argument: str) -> None:
-    ctx.brain.olvidar()
+    ctx.brain.forget()
     ctx.conversation, ctx.title, ctx.saved = None, "", 0
     ctx.console.success(t("forget.done"))
 
@@ -210,15 +210,15 @@ def _model(ctx: Context, _argument: str) -> None:
     info = table(show_header=False)
     info.add_column(style="accent")
     info.add_column(style="text")
-    info.add_row(t("model.model"), brain.modelo)
-    info.add_row(t("model.context"), t("model.tokens", count=brain.contexto))
+    info.add_row(t("model.model"), brain.model)
+    info.add_row(t("model.context"), t("model.tokens", count=brain.context))
     info.add_row(
         t("model.messages"),
-        t("model.messages_value", count=len(brain.historial), max=brain.historial_max),
+        t("model.messages_value", count=len(brain.history), max=brain.history_max),
     )
     try:
-        loaded = brain.cliente.ps().models
-        mine = next((m for m in loaded if m.model == brain.modelo), None)
+        loaded = brain.client.ps().models
+        mine = next((m for m in loaded if m.model == brain.model), None)
         if mine:
             gpu = mine.size_vram / mine.size * 100 if mine.size else 0
             state = t("model.loaded", size=mine.size / 1e9, gpu=gpu)

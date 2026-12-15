@@ -14,7 +14,7 @@ from prompt_toolkit.completion import merge_completers
 
 from echo import documents, language, memory, server
 from echo.attachments import CompletadorArchivos, ErrorAdjunto, expandir
-from echo.brain import Cerebro
+from echo.brain import Brain
 from echo.commands import CommandCompleter, Context, run_command
 from echo.config import LOGS, load_config
 from echo.console import Console
@@ -72,13 +72,13 @@ def main() -> None:
     # The first time: choose Spanish or English (stored in data/language.txt).
     if not language.chosen():
         console.choose_language()
-    brain = Cerebro(
+    brain = Brain(
         config,
-        al_usar_herramienta=console.using_tool,
-        confirmar=console.confirm,
-        mostrar=console.show_text,
+        on_tool=console.using_tool,
+        confirm=console.confirm,
+        show=console.show_text,
         # What Echo remembers that is relevant (and saving "recuerda que...").
-        notas=lambda text: memory.nota(text, brain.nombre, console.confirm),
+        notes=lambda text: memory.note(text, brain.name, console.confirm),
     )
     context = Context(console, brain, config)
 
@@ -119,7 +119,7 @@ def main() -> None:
             console.error(t("main.ollama_didnt_start"))
             return
         try:
-            brain.precargar()
+            brain.preload()
         except Exception:  # noqa: BLE001 (if it fails, it shows when asking; it doesn't bring Echo down)
             model_state["key"] = "main.no_ollama"
             return
@@ -141,12 +141,12 @@ def main() -> None:
     finally:
         # Free the graphics card right away, without waiting Ollama's 5 minutes,
         # and close Ollama if Echo opened it.
-        brain.descargar()
+        brain.unload()
         server.cerrar(own_ollama)
     console.info(t("main.goodbye"))
 
 
-def chat(console: Console, brain: Cerebro, context: Context) -> None:
+def chat(console: Console, brain: Brain, context: Context) -> None:
     """The chat loop: read what the user types and answer, until exiting."""
     while True:
         try:
@@ -177,7 +177,7 @@ def chat(console: Console, brain: Cerebro, context: Context) -> None:
             # The answer arrives in pieces; it's joined and shown whole in a
             # panel, already formatted (markdown, tables...).
             with console.thinking():
-                answer = "".join(brain.pensar(message))
+                answer = "".join(brain.think(message))
             console.answer(answer)
         except ConnectionError:
             console.error(t("main.ollama_unreachable"))

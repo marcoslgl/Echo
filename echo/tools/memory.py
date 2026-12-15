@@ -18,8 +18,8 @@ def recordar(dato: str) -> str:
     if not dato:
         return "Falta qué hay que recordar."
     try:
-        # Si se parece a algo que ya recordaba, guardar() me pregunta si lo cambia.
-        return memory.guardar(dato, preguntar_al_usuario)
+        # Si se parece a algo que ya recordaba, save() me pregunta si lo cambia.
+        return memory.save(dato, preguntar_al_usuario)
     except Exception as error:  # noqa: BLE001 (Ollama cerrado...: se cuenta, no se rompe)
         return f"No he podido guardarlo: {error}"
 
@@ -34,7 +34,7 @@ def olvidar(texto: str, todos: bool = False) -> str:
     """
     try:
         encontrados = [
-            r for nota, r in memory.buscar(texto, cuantos=5) if nota >= UMBRAL_OLVIDAR
+            r for nota, r in memory.search(texto, count=5) if nota >= UMBRAL_OLVIDAR
         ]
     except Exception as error:  # noqa: BLE001
         return f"No he podido mirar la memoria: {error}"
@@ -43,8 +43,8 @@ def olvidar(texto: str, todos: bool = False) -> str:
     if not (es_si(todos) or pide_varios()):
         encontrados = encontrados[:1]  # el que más se parece
 
-    lista = "; ".join(f"«{r.texto}»" for r in encontrados)
+    lista = "; ".join(f"«{r.text}»" for r in encontrados)
     if not preguntar_al_usuario(f"¿Olvido {lista}?"):
         return CANCELADA
-    memory.borrar([r.id for r in encontrados])
+    memory.delete([r.id for r in encontrados])
     return f"Olvidado: {lista}."

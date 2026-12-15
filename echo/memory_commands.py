@@ -11,7 +11,7 @@ from echo.language import t
 
 @command("/memory")
 def _memory(ctx: Context, _argument: str) -> None:
-    memories = memory.todos()
+    memories = memory.every_memory()
     if not memories:
         ctx.console.info(t("memory.none"))
         return
@@ -19,7 +19,7 @@ def _memory(ctx: Context, _argument: str) -> None:
     tbl.add_column(t("memory.memory"), style="text")
     tbl.add_column(t("memory.since"), style="muted", no_wrap=True)
     for m in memories:
-        tbl.add_row(m.texto, f"{m.fecha:%d/%m/%Y}")
+        tbl.add_row(m.text, f"{m.date:%d/%m/%Y}")
     ctx.console.show(tbl)
     count = (
         t("memory.one") if len(memories) == 1 else t("memory.many", count=len(memories))
