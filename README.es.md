@@ -7,10 +7,9 @@ inspirado en Jarvis. Funciona **100 % en local y gratis**: le escribes, entiende
 quieres, usa herramientas (abrir programas, buscar en internet, el tiempo, la música, tu
 agenda...) y te responde.
 
-> **Estado:** las fases 0 a 6 están terminadas (`v0.6.0`): chat por texto con herramientas,
-> consola con comandos `/`, archivos, documentos (RAG) y memoria. La Fase 7, Echo bilingüe,
-> está casi terminada. Ahora toca usarlo en el día a día y pulir lo que falle antes de la
-> `v1.0.0`.
+> **Estado:** todas las fases del plan están terminadas (`v0.7.0`): chat por texto con
+> herramientas, consola con comandos `/`, archivos, documentos (RAG), memoria, y español e
+> inglés. Ahora toca usarlo en el día a día y pulir lo que falle antes de la `v1.0.0`.
 
 ## Qué sabe hacer
 
@@ -420,7 +419,7 @@ que hay ya va justo, así que mejor descripciones cortas.
 - [x] **Fase 4** – Más herramientas: archivos, portapapeles, calculadora, conversaciones guardadas
 - [x] **Fase 5** – Documentos (RAG): que Echo consulte tus documentos y cite la fuente
 - [x] **Fase 6** – Memoria a largo plazo y resumen diario
-- [ ] **Fase 7** – Echo bilingüe (español e inglés)
+- [x] **Fase 7** – Echo bilingüe (español e inglés)
 
 Al principio Echo iba a ser por voz. Se descartó para centrarse en el texto, que es más
 rápido, más fiable y permite más cosas. Ese trabajo está guardado en la rama `archivo/voz`.

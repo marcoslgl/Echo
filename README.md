@@ -7,9 +7,9 @@ inspired by Jarvis. It runs **100 % locally and for free**: you write to it, it 
 what you want, uses tools (opening programs, searching the internet, the weather, music,
 your calendar...) and answers you.
 
-> **Status:** phases 0 to 6 are done (`v0.6.0`): text chat with tools, a console with `/`
-> commands, files, documents (RAG) and memory. Phase 7, a bilingual Echo, is almost
-> finished. Next: using it every day and polishing what fails before `v1.0.0`.
+> **Status:** every phase of the plan is done (`v0.7.0`): text chat with tools, a console
+> with `/` commands, files, documents (RAG), memory, and Spanish and English. Next: using it
+> every day and polishing what fails before `v1.0.0`.
 
 ## What it can do
 
@@ -410,7 +410,7 @@ are it's already tight, so short descriptions are better.
 - [x] **Phase 4** – More tools: files, clipboard, calculator, saved conversations
 - [x] **Phase 5** – Documents (RAG): Echo checks your documents and cites the source
 - [x] **Phase 6** – Long-term memory and daily summary
-- [ ] **Phase 7** – Bilingual Echo (Spanish and English)
+- [x] **Phase 7** – Bilingual Echo (Spanish and English)
 
 At first Echo was going to work by voice. That was dropped to focus on text, which is
 faster, more reliable and allows more. That work is kept in the `archivo/voz` branch.

@@ -3,7 +3,7 @@
 All the notable changes to Echo, grouped by version.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.7.0] - 2026-12-15
 
 Phase 7: bilingual Echo. Echo speaks Spanish and English, and the whole project
 (code, documentation and commits) is now written in English.

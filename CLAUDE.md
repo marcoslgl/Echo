@@ -271,7 +271,7 @@ Decided (15/12/2026): the user picks the language the first time they open Echo 
 - [x] Step 3 – What the code understands in English: dates ("tomorrow", "next Friday", "October 16"), times ("3pm"), "remember that...", plurals and periods ("this week").
 - [x] Step 4 – Tools: descriptions per language (`DESCRIPTIONS` in `tools_es.py`, `for_model()`) and the messages they return; weather, `/morning`, memory and RAG. The whole code translated to English (modules, functions, variables, config keys, data files).
 - [x] Step 5 – Documentation in English with Spanish copies (`README.md` / `README.es.md`, `INSTALL.md` / `INSTALL.es.md`), CHANGELOG and this file in English.
-- [ ] Merge `refactor/english` into `main`, GitHub description in English and tag `v0.7.0`.
+- [x] Merge `refactor/english` into `main` and tag `v0.7.0`.
 
 **Done when:** I open Echo for the first time, choose English, and everything (interface, answers, "remind me tomorrow at 10", `/calendar this week`) works in English; I say "cambia el idioma a español" and everything is in Spanish again.
 
@@ -443,9 +443,9 @@ GitHub repository: **public** (`marcoslgl/Echo`). On 15 December 2026 the whole 
 - **Installed software:** Python 3.12.10 (default for `python`) and 3.14.7 (default for `py`) · git 2.55 · Ollama 0.35.0 · pre-commit 4.6 (inside `.venv`)
 - **Virtual environment:** `.venv` with Python 3.12
 - **Chosen model:** `qwen3:8b`. Fits entirely in the GPU (100 % GPU, ~5.6 GB) and answers in ~1 s once loaded.
-- **Current phase:** Phase 7 (bilingual Echo), steps 1 to 5 done in the `refactor/english` branch (on top of `feat/idioma`), not merged into `main` yet. Phases 0 to 6 are finished (`v0.6.0`).
+- **Current phase:** all phases of the plan are finished (Phase 7, bilingual Echo: `v0.7.0`).
 - **Last task done:** translating the whole project to English, by groups: interface texts in both languages; the brain and the memory; RAG, conversations, attachments, server, notifications and Google Calendar; the tools (English names, parameters and values, descriptions per language); dates and times in English; and the documentation (README, INSTALL, CHANGELOG and this file in English, with Spanish copies of README and INSTALL). Every group tested with real chats in both languages. The old data files and config keys are migrated by `echo/config.py`. Before that: Phase 7 step 1; preparing the project to share it (`INSTALL.md`, MIT license, history cleaned of personal data); two-way Google Calendar sync with Apps Script; `open_file`; removing emojis from the answers. The history of earlier phases is in `CHANGELOG.md`.
-- **Next step:** merge `refactor/english` into `main`, update the GitHub description in English and tag `v0.7.0` (I push). Then use Echo every day and fix what fails; when everything really works, `v1.0.0`. Pending ideas: make Echo detect when the model promises to use a tool without calling it; watch the context with 40 tools.
+- **Next step:** update the GitHub description in English and push `main` and the `v0.7.0` tag (I do it). Then use Echo every day and fix what fails; when everything really works, `v1.0.0`. Pending ideas: make Echo detect when the model promises to use a tool without calling it; watch the context with 40 tools.
 
 ## 9. Notes and problems found
 
