@@ -316,3 +316,7 @@ El hook `commit-msg` rechaza los mensajes que no cumplen el formato.
 - **La primera respuesta del modelo tarda mucho:** es normal; la primera vez lo carga en memoria. Las siguientes son mucho más rápidas.
 - **Se ven símbolos raros o sin colores:** abre Echo en Windows Terminal o en la terminal de VS Code; la consola clásica (`conhost`) no muestra bien los bordes.
 - **Windows dice que la gráfica tiene 4 GB:** es una limitación de Windows al mostrarlo; usa `nvidia-smi` para ver la memoria real.
+
+## Licencia
+
+[MIT](LICENSE): puedes usar, cambiar y compartir Echo libremente, manteniendo el aviso de copyright.
